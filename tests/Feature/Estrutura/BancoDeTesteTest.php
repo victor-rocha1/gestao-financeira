@@ -16,3 +16,13 @@ it('o usuário só enxerga os dois bancos', function () {
 
     expect($bancos)->toBe(['gestao_financeira', 'gestao_financeira_teste', 'information_schema']);
 });
+
+it('ignora o cache de config do desenvolvimento', function () {
+    expect(str_replace('\\', '/', app()->getCachedConfigPath()))->toEndWith('bootstrap/cache/config.testing.php');
+});
+
+it('aborta se o teste apontar para outro banco', function () {
+    config(['database.connections.mariadb.database' => 'gestao_financeira']);
+
+    expect(fn () => $this->garantirBancoDeTeste())->toThrow(RuntimeException::class, 'gestao_financeira_teste');
+});

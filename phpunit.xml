@@ -32,7 +32,8 @@
         <env name="CACHE_STORE" value="array"/>
         <env name="DB_CONNECTION" value="mariadb" force="true"/>
         <env name="DB_DATABASE" value="gestao_financeira_teste" force="true"/>
-        <env name="DB_URL" value=""/>
+        <env name="DB_URL" value="" force="true"/>
+        <env name="APP_CONFIG_CACHE" value="bootstrap/cache/config.testing.php" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
