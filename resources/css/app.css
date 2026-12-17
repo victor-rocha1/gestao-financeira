@@ -2,8 +2,20 @@
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
+@source '../../Plugins/**/*.blade.php';
 
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+/*
+ * As cores do Tailwind só leem variáveis. Os valores de --cor-* vêm do Figma
+ * e de cada perfil (tema.css em Plugins/Victor e Plugins/VR). Cor fixa aqui reprova a revisão.
+ */
+@theme inline {
+    --color-principal: var(--cor-principal);
+    --color-secundaria: var(--cor-secundaria);
+    --color-fundo: var(--cor-fundo);
+    --color-texto: var(--cor-texto);
+    --color-borda: var(--cor-borda);
+    --color-sucesso: var(--cor-sucesso);
+    --color-atencao: var(--cor-atencao);
+    --color-erro: var(--cor-erro);
+    --color-info: var(--cor-info);
 }
