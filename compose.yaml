@@ -1,0 +1,28 @@
+# MariaDB local, na mesma versão de suporte longo indicada pela Arquitetura.
+# Usuário e senhas vêm do .env (DB_USERNAME, DB_PASSWORD e DB_ROOT_PASSWORD).
+# Subir: docker compose up -d
+name: gestao-financeira
+
+services:
+  mariadb:
+    image: mariadb:11.4
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?preencha DB_ROOT_PASSWORD no .env}
+      MARIADB_DATABASE: gestao_financeira
+      MARIADB_USER: ${DB_USERNAME:?preencha DB_USERNAME no .env}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?preencha DB_PASSWORD no .env}
+      TZ: America/Sao_Paulo
+    volumes:
+      - dados-mariadb:/var/lib/mysql
+      - ./docker/mariadb/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  dados-mariadb:
