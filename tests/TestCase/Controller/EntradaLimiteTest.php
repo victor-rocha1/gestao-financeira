@@ -32,8 +32,22 @@ class EntradaLimiteTest extends TestCase
         parent::tearDown();
     }
 
+    /**
+     * O limitador conta por minuto cheio do relógio (janela fixa do CakePHP, com time()).
+     * Se o minuto vira no meio das 11 tentativas, a 11ª cai numa janela nova e passa.
+     * Perto da virada, espera o minuto novo começar.
+     */
+    private function comecarLongeDaViradaDoMinuto(): void
+    {
+        $resta = 60 - fmod(microtime(true), 60);
+        if ($resta < 3) {
+            usleep((int)ceil($resta * 1000000) + 10000);
+        }
+    }
+
     public function testOnzeTentativasNoMinutoRecebe429(): void
     {
+        $this->comecarLongeDaViradaDoMinuto();
         for ($vez = 1; $vez <= 10; $vez++) {
             $this->get('/entrar');
             $this->assertResponseOk("Tentativa $vez");
