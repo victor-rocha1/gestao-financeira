@@ -1,12 +1,11 @@
 @import 'tailwindcss';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
-@source '../../Plugins/**/*.blade.php';
+@source '../../templates/**/*.php';
+@source '../../plugins/**/*.php';
 
 /*
  * As cores do Tailwind só leem variáveis. Os valores de --cor-* vêm do Figma
- * e de cada perfil (tema.css em Plugins/Victor e Plugins/VR). Cor fixa aqui reprova a revisão.
+ * e de cada perfil (webroot/css/tema.css em plugins/Victor e plugins/VR). Cor fixa aqui reprova a revisão.
  */
 @theme inline {
     --color-principal: var(--cor-principal);
