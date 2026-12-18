@@ -15,8 +15,10 @@ declare(strict_types=1);
  * @license   https://opensource.org/licenses/mit-license.php MIT License
  */
 
+use App\Test\BancoDeTeste;
 use Cake\Chronos\Chronos;
 use Cake\Core\Configure;
+use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\ConnectionHelper;
 
 /**
@@ -40,6 +42,9 @@ Chronos::setTestNow(Chronos::now());
 // does not allow the sessionid to be set after stdout
 // has been written to.
 session_id('cli');
+
+// Trava: os testes só rodam no banco de teste.
+BancoDeTeste::garantir(ConnectionManager::getConfig('test')['database'] ?? null);
 
 // Connection aliasing needs to happen before migrations are run.
 // Otherwise, table objects inside migrations would use the default datasource

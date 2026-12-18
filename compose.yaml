@@ -1,6 +1,6 @@
 # MariaDB local, na mesma versão de suporte longo indicada pela Arquitetura.
 # Usuário e senhas vêm do .env (DB_USERNAME, DB_PASSWORD e DB_ROOT_PASSWORD).
-# Subir: docker compose up -d
+# Subir: docker compose up -d (o compose lê o .env da raiz)
 name: gestao-financeira
 
 services:

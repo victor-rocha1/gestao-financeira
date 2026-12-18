@@ -288,6 +288,11 @@ return [
         'default' => [
             'className' => Connection::class,
             'driver' => Mysql::class,
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '3306'),
+            'username' => env('DB_USERNAME'),
+            'password' => env('DB_PASSWORD'),
+            'database' => env('DB_DATABASE', 'gestao_financeira'),
             'persistent' => false,
             'timezone' => 'UTC',
 
@@ -331,6 +336,12 @@ return [
         'test' => [
             'className' => Connection::class,
             'driver' => Mysql::class,
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '3306'),
+            'username' => env('DB_USERNAME'),
+            'password' => env('DB_PASSWORD'),
+            // Fixo de propósito: os testes nunca usam outro banco (ver tests/BancoDeTeste.php).
+            'database' => 'gestao_financeira_teste',
             'persistent' => false,
             'timezone' => 'UTC',
             'encoding' => 'utf8mb4',
