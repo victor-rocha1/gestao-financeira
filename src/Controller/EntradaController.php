@@ -24,6 +24,11 @@ class EntradaController extends AppController
     private const PERFIS = ['pessoal', 'vr'];
 
     /**
+     * Motivos que a tela de entrada sabe explicar (HU-02).
+     */
+    private const AVISOS = ['conta_recusada', 'sessao_encerrada'];
+
+    /**
      * @return void
      */
     public function initialize(): void
@@ -53,7 +58,11 @@ class EntradaController extends AppController
         if ($this->Authentication->getIdentity() !== null) {
             return $this->redirect('/');
         }
-        $this->set('voltar', self::linkInterno($this->request->getQuery('redirect')));
+        $aviso = $this->request->getSession()->consume('Entrada.aviso');
+        $this->set([
+            'voltar' => self::linkInterno($this->request->getQuery('redirect')),
+            'aviso' => in_array($aviso, self::AVISOS, true) ? $aviso : null,
+        ]);
 
         return null;
     }
@@ -117,7 +126,8 @@ class EntradaController extends AppController
             $dono->getEmailVerified() === true,
         );
         if ($usuario === null) {
-            $this->Flash->erro('Esta conta não tem acesso.');
+            // A tela não diz qual é a conta certa nem repete a que tentou (HU-02).
+            $this->request->getSession()->write('Entrada.aviso', 'conta_recusada');
 
             return $this->redirect('/entrar');
         }

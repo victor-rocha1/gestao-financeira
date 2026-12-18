@@ -187,8 +187,22 @@ class EntradaGoogleTest extends TestCase
         $this->voltarDoGoogle();
 
         $this->assertRedirect('/entrar');
-        $this->assertFlashMessage('Esta conta não tem acesso.');
+        $this->assertSession('conta_recusada', 'Entrada.aviso');
         $this->assertSession(null, 'Auth');
+    }
+
+    public function testDepoisDeRecusarNadaAbre(): void
+    {
+        $this->contaGoogle = ['sub' => 'g-9', 'email' => 'outra@exemplo.invalido', 'email_verified' => true];
+        $this->voltarDoGoogle();
+        // Os próximos pedidos levam a sessão que a recusa deixou.
+        $this->session((array)$this->_requestSession->read());
+
+        foreach (['/pessoal', '/vr', '/'] as $rota) {
+            $this->get($rota);
+
+            $this->assertRedirectContains('/entrar', $rota);
+        }
     }
 
     public function testFalhaDoGoogleMostraNaoFoiPossivelEntrar(): void
