@@ -13,6 +13,7 @@
 $classe = empty($vidro) ? 'modal' : 'modal modal--vidro vidro';
 ?>
 <dialog id="<?= h($id) ?>" class="<?= $classe ?>" aria-labelledby="<?= h($id) ?>-titulo" x-data="modal" x-on:click="fecharFora">
+    <div class="modal__caixa">
     <div class="modal__topo">
         <h2 class="modal__titulo" id="<?= h($id) ?>-titulo"><?= h($titulo) ?></h2>
         <button type="button" class="modal__fechar" aria-label="Fechar" x-on:click="fechar">
@@ -21,5 +22,6 @@ $classe = empty($vidro) ? 'modal' : 'modal modal--vidro vidro';
     </div>
     <div class="modal__corpo">
         <?= $conteudo ?>
+    </div>
     </div>
 </dialog>

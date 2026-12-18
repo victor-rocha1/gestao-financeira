@@ -36,4 +36,17 @@ class MenuItemTest extends TestCase
 
         $this->assertStringContainsString('&lt;x&gt;', $html);
     }
+
+    /**
+     * O contorno azul do foco some sobre o menu: no item, ele é branco.
+     */
+    public function testFocoDoItemAparecesobreOMenu(): void
+    {
+        $css = (string)file_get_contents(ROOT . DS . 'resources' . DS . 'css' . DS . 'componentes.css');
+
+        $this->assertMatchesRegularExpression(
+            '/\.menu-item:focus-visible\s*\{[^}]*outline-color:\s*var\(--cor-sobre-principal\)/',
+            $css,
+        );
+    }
 }

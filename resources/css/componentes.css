@@ -163,6 +163,11 @@ body {
     font-size: 20px;
 }
 
+.menu-item:focus-visible {
+    /* O azul do foco some sobre o menu escuro ou azul. */
+    outline-color: var(--cor-sobre-principal);
+}
+
 .menu-item:hover {
     color: var(--cor-sobre-principal);
 }
@@ -207,12 +212,17 @@ body {
 /* Modal (diálogo): fica por cima, por isso tem sombra. */
 .modal {
     width: min(440px, calc(100vw - 32px));
-    padding: 24px;
+    /* Sem padding: o clique fora (alvo = o próprio dialog) só acontece no fundo. */
+    padding: 0;
     border: 0;
     border-radius: 16px;
     background: var(--cor-painel);
     color: var(--cor-texto);
     box-shadow: 0 24px 48px color-mix(in srgb, var(--cor-menu) 22%, transparent);
+}
+
+.modal__caixa {
+    padding: 24px;
 }
 
 .modal::backdrop {

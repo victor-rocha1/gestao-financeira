@@ -7,6 +7,7 @@ use App\View\AppView;
 use Cake\Controller\Controller;
 use Cake\Http\ServerRequest;
 use Cake\TestSuite\TestCase;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -119,5 +120,30 @@ class AvisoTest extends TestCase
         $controller->Flash->{$tipo}('x');
 
         $this->assertSame("flash/$tipo", $controller->getRequest()->getSession()->read('Flash.flash.0.element'));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function enderecosPerigosos(): array
+    {
+        return [
+            'javascript' => ['javascript:alert(1)'],
+            'maiúsculas' => ['JavaScript:alert(1)'],
+            'outro site' => ['//exemplo.invalido/x'],
+            'endereço completo' => ['https://exemplo.invalido/x'],
+            'barra invertida' => ['/\\exemplo.invalido'],
+        ];
+    }
+
+    /**
+     * Desfazer só aceita endereço do próprio sistema (rota ou caminho com /).
+     */
+    #[DataProvider('enderecosPerigosos')]
+    public function testDesfazerRecusaEnderecoDeFora(string $endereco): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->aviso('sucesso', 'Excluída', ['desfazer' => $endereco]);
     }
 }

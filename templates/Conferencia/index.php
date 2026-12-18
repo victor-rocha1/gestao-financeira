@@ -161,7 +161,7 @@ $painel = 'rounded-[16px] bg-painel p-6';
         </p>
         <div class="grid max-w-[480px] gap-3">
             <?= $this->element('aviso', ['tipo' => 'sucesso', 'message' => 'Despesa salva.', 'params' => []]) ?>
-            <?= $this->element('aviso', ['tipo' => 'sucesso', 'message' => 'Movimentação excluída.', 'params' => ['desfazer' => '#']]) ?>
+            <?= $this->element('aviso', ['tipo' => 'sucesso', 'message' => 'Movimentação excluída.', 'params' => ['desfazer' => '/conferencia#avisos']]) ?>
             <?= $this->element('aviso', ['tipo' => 'info', 'message' => 'Exemplo de informação.', 'params' => []]) ?>
             <?= $this->element('aviso', ['tipo' => 'atencao', 'message' => 'Exemplo de atenção.', 'params' => []]) ?>
             <?= $this->element('aviso', ['tipo' => 'erro', 'message' => 'Não foi possível salvar.', 'params' => []]) ?>

@@ -6,3 +6,11 @@
     --cor-menu: #1A55A8;
     --cor-menu-ativo: #123F80;
 }
+
+/* Escuro: o Design não define outro azul, então vale o mesmo. Precisa estar aqui,
+   porque o tema entra depois do cores.css e venceria o escuro do sistema. */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --cor-menu: #1A55A8;
+    }
+}

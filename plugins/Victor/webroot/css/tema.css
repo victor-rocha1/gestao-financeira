@@ -6,3 +6,10 @@
     --cor-menu: #14233F;
     --cor-menu-ativo: #24385F;
 }
+
+/* Escuro: o menu do Design para o escuro. */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --cor-menu: #0F192C;
+    }
+}

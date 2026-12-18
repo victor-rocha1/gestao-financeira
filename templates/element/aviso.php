@@ -21,6 +21,10 @@ if (!isset($tipos[$tipo])) {
     throw new InvalidArgumentException("Tipo de aviso desconhecido: $tipo");
 }
 $desfazer = $params['desfazer'] ?? null;
+// Só endereço do próprio sistema: rota (array) ou caminho que começa com uma barra só.
+if (is_string($desfazer) && !preg_match('#^/(?![/\\\\])#', $desfazer)) {
+    throw new InvalidArgumentException('Desfazer aceita só endereço do sistema: rota ou caminho com /.');
+}
 $duracao = $tipos[$tipo]['duracao'];
 if ($desfazer !== null && $duracao > 0) {
     $duracao = 8000;
