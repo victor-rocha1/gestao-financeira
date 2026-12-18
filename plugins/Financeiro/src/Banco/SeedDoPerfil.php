@@ -11,8 +11,10 @@ use Migrations\BaseSeed;
  * Base dos seeds de perfil: grava, para cada usuário, o perfil, as categorias e as contas
  * iniciais. Não conhece nenhum perfil; cada um diz as próprias listas no seu plugin.
  *
- * Só grava o que falta, então pode rodar de novo (o `bin/cake usuario criar` roda depois
- * de criar o usuário) sem duplicar nem desfazer ícone, cor ou nome trocados pelo Victor.
+ * Categorias e contas só entram quando o perfil nasce. Assim o seed pode rodar de novo
+ * (o `bin/cake usuario criar` roda depois de criar o usuário) sem duplicar nada e sem
+ * recriar o que o Victor renomeou, arquivou ou trocou. Categoria padrão nova, depois
+ * que houver dados, entra por migration.
  */
 abstract class SeedDoPerfil extends BaseSeed
 {
@@ -50,7 +52,8 @@ abstract class SeedDoPerfil extends BaseSeed
     }
 
     /**
-     * Grava o que falta para cada usuário. Sem usuário, avisa e não grava nada.
+     * Grava o perfil, as categorias e as contas de cada usuário que ainda não tem este
+     * perfil. Sem usuário, avisa e não grava nada.
      */
     public function run(): void
     {
@@ -66,11 +69,11 @@ abstract class SeedDoPerfil extends BaseSeed
 
         $conexao->transactional(function () use ($usuarios): void {
             foreach ($usuarios as $usuario) {
-                $perfilId = $this->idOuGravar(
-                    'perfis',
-                    ['user_id' => (int)$usuario['id'], 'codigo' => $this->codigo()],
-                    ['livre_ate' => $this->livreAte()],
-                );
+                $chave = ['user_id' => (int)$usuario['id'], 'codigo' => $this->codigo()];
+                if ($this->buscarId('perfis', $chave) !== null) {
+                    continue;
+                }
+                $perfilId = $this->idOuGravar('perfis', $chave, ['livre_ate' => $this->livreAte()]);
                 $this->gravarCategorias($perfilId);
                 foreach ($this->contas() as $conta) {
                     $this->idOuGravar(

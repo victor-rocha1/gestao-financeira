@@ -206,6 +206,32 @@ abstract class SeedDoPerfilTestCase extends TestCase
         $this->assertSame('azul', $this->gasto($primeira)['cor']);
     }
 
+    public function testNaoRecriaCategoriaNemContaRenomeadas(): void
+    {
+        $this->semearComUsuario();
+        $antes = [$this->contar('categorias'), $this->contar('contas')];
+        $primeira = $this->principais('gasto')[0];
+        $this->conexao()->update('categorias', ['nome' => 'Renomeada'], ['nome' => $primeira, 'categoria_pai_id IS' => null]);
+        $this->conexao()->update('contas', ['nome' => 'Abertura'], ['tipo' => 'patrimonio_inicial']);
+
+        $this->semear();
+
+        $this->assertSame($antes, [$this->contar('categorias'), $this->contar('contas')]);
+        $this->assertNotContains($primeira, $this->principais('gasto'));
+    }
+
+    public function testDoisUsuariosGanhamCadaUmOSeuPerfil(): void
+    {
+        $this->semearComUsuario();
+        $categoriasDeUm = $this->contar('categorias');
+        $this->conexao()->insert('users', ['name' => 'Outra pessoa de teste', 'email' => 'outra@exemplo.invalido']);
+
+        $this->semear();
+
+        $this->assertSame(2, $this->contar('perfis'));
+        $this->assertSame(2 * $categoriasDeUm, $this->contar('categorias'));
+    }
+
     public function testNenhumValorFinanceiro(): void
     {
         $this->criarUsuario();
