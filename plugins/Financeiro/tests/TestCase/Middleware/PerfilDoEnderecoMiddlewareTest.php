@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 namespace Financeiro\Test\TestCase\Middleware;
 
+use Authentication\Authenticator\UnauthenticatedException;
 use Cake\Database\Connection;
 use Cake\Datasource\ConnectionManager;
-use Cake\Http\Exception\ForbiddenException;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\Http\ServerRequest;
@@ -137,9 +137,9 @@ class PerfilDoEnderecoMiddlewareTest extends TestCase
         $this->assertTrue($tela->abriu);
     }
 
-    public function testSemUsuarioRecusa(): void
+    public function testSemUsuarioPedeLogin(): void
     {
-        $this->expectException(ForbiddenException::class);
+        $this->expectException(UnauthenticatedException::class);
 
         $this->middleware()->process($this->requisicao('pessoal', null), $this->tela());
     }

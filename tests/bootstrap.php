@@ -16,6 +16,8 @@ declare(strict_types=1);
  */
 
 use App\Test\BancoDeTeste;
+use Cake\Cache\Cache;
+use Cake\Cache\Engine\NullEngine;
 use Cake\Chronos\Chronos;
 use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
@@ -35,6 +37,10 @@ require dirname(__DIR__) . '/config/bootstrap.php';
 if (empty($_SERVER['HTTP_HOST']) && !Configure::read('App.fullBaseUrl')) {
     Configure::write('App.fullBaseUrl', 'http://localhost');
 }
+
+// Limite de tentativas da entrada desligado nos testes: o EntradaLimiteTest liga o dele.
+Cache::drop('limite_entrada');
+Cache::setConfig('limite_entrada', ['className' => NullEngine::class]);
 
 // Fixate now to avoid one-second-leap-issues
 Chronos::setTestNow(Chronos::now());

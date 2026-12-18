@@ -13,6 +13,17 @@ use Cake\Http\Exception\NotFoundException;
 class ConferenciaController extends AppController
 {
     /**
+     * A conferência só mostra componentes com números de exemplo: abre sem login, só com debug.
+     *
+     * @return void
+     */
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->Authentication->addUnauthenticatedActions(['index']);
+    }
+
+    /**
      * Mostra cores, tipografia e componentes, com números marcados como exemplo.
      *
      * @return void

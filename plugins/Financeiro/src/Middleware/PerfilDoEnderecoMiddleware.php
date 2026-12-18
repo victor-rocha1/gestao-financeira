@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace Financeiro\Middleware;
 
+use Authentication\Authenticator\UnauthenticatedException;
 use Cake\Http\Cookie\Cookie;
-use Cake\Http\Exception\ForbiddenException;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\Http\ServerRequest;
@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Abre o perfil do endereço (/pessoal/..., /vr/...) para a tela, se o usuário o tiver.
  *
  * As rotas de cada perfil levam o parâmetro `perfil` com o código. Rota sem ele passa
- * direto. Sem usuário, 403; perfil que o usuário não tem, 404, sem dizer se existe.
+ * direto. Sem usuário, vai para a entrada; perfil que o usuário não tem, 404, sem dizer se existe.
  * O perfil fica aberto só enquanto a tela roda, e o código vai para o cookie
  * `ultimo_perfil`, que a entrada usa para abrir o último perfil daquele aparelho.
  *
@@ -44,7 +44,8 @@ class PerfilDoEnderecoMiddleware implements MiddlewareInterface
 
         $usuario = $this->usuario($request);
         if ($usuario === null) {
-            throw new ForbiddenException();
+            // O AuthenticationMiddleware transforma em ida para /entrar, guardando o link pedido.
+            throw new UnauthenticatedException();
         }
 
         $perfil = $this->fetchTable('Financeiro.Perfis')

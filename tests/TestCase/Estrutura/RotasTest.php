@@ -44,21 +44,24 @@ class RotasTest extends TestCase
         return $rotas;
     }
 
-    public function testSemDebugSoAEntradaEOInicioDosPerfis(): void
+    public function testSemDebugSoAEntradaOGoogleEOInicioDosPerfis(): void
     {
-        $this->assertSame(['/', '/pessoal', '/vr'], $this->rotas(false));
+        $this->assertSame(['/', '/entrar', '/entrar/google', '/entrar/google/retorno', '/pessoal', '/vr'], $this->rotas(false));
     }
 
     public function testComDebugAConferenciaTambem(): void
     {
-        $this->assertSame(['/', '/conferencia', '/pessoal', '/vr'], $this->rotas(true));
+        $this->assertSame(
+            ['/', '/conferencia', '/entrar', '/entrar/google', '/entrar/google/retorno', '/pessoal', '/vr'],
+            $this->rotas(true),
+        );
     }
 
     public function testTodaRotaInternaTemOPerfil(): void
     {
         $semPerfil = [];
         foreach ($this->colecao(true) as $rota) {
-            if (in_array($rota->template, ['/', '/conferencia'], true)) {
+            if (in_array($rota->template, ['/', '/conferencia', '/entrar', '/entrar/google', '/entrar/google/retorno'], true)) {
                 continue;
             }
             $perfil = $rota->defaults['perfil'] ?? null;

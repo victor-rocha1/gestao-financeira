@@ -8,6 +8,7 @@
 return [
     'Bake' => ['onlyCli' => true, 'optional' => true],
     'Migrations' => ['onlyCli' => true],
+    'Authentication' => [],
 
     // Módulos do sistema (Arquitetura, seção 3).
     'Financeiro' => [],

@@ -82,6 +82,14 @@ return [
     ],
 
     /*
+     * Cliente OAuth do Google (HU-01). Os valores ficam só no .env.
+     */
+    'Google' => [
+        'clientId' => env('GOOGLE_CLIENT_ID', ''),
+        'clientSecret' => env('GOOGLE_CLIENT_SECRET', ''),
+    ],
+
+    /*
      * Apply timestamps with the last modified time to static assets (js, css, images).
      * Will append a querystring parameter containing the time the file was modified.
      * This is useful for busting browser caches.
@@ -110,6 +118,16 @@ return [
          * Duration will be set to '+2 minutes' in bootstrap.php when debug = true
          * If you set 'className' => 'Null' core cache will be disabled.
          */
+        /*
+         * Contagem de tentativas na entrada (HU-01): 10 por minuto por IP.
+         */
+        'limite_entrada' => [
+            'className' => FileEngine::class,
+            'prefix' => 'limite_entrada_',
+            'path' => CACHE . 'limite' . DS,
+            'duration' => '+2 minutes',
+        ],
+
         '_cake_translations_' => [
             'className' => FileEngine::class,
             'prefix' => 'myapp_cake_translations_',

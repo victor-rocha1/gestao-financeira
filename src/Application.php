@@ -17,6 +17,10 @@ declare(strict_types=1);
 namespace App;
 
 use App\Middleware\HostHeaderMiddleware;
+use Authentication\AuthenticationService;
+use Authentication\AuthenticationServiceInterface;
+use Authentication\AuthenticationServiceProviderInterface;
+use Authentication\Middleware\AuthenticationMiddleware;
 use Cake\Core\Configure;
 use Cake\Core\ContainerInterface;
 use Cake\Datasource\FactoryLocator;
@@ -25,10 +29,14 @@ use Cake\Event\EventManagerInterface;
 use Cake\Http\BaseApplication;
 use Cake\Http\Middleware\BodyParserMiddleware;
 use Cake\Http\Middleware\CsrfProtectionMiddleware;
+use Cake\Http\Middleware\RateLimitMiddleware;
 use Cake\Http\MiddlewareQueue;
 use Cake\ORM\Locator\TableLocator;
 use Cake\Routing\Middleware\AssetMiddleware;
 use Cake\Routing\Middleware\RoutingMiddleware;
+use Cake\Routing\Router;
+use League\OAuth2\Client\Provider\Google;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * Application setup class.
@@ -38,7 +46,7 @@ use Cake\Routing\Middleware\RoutingMiddleware;
  *
  * @extends \Cake\Http\BaseApplication<\App\Application>
  */
-class Application extends BaseApplication
+class Application extends BaseApplication implements AuthenticationServiceProviderInterface
 {
     /**
      * Load all the application configuration and bootstrap logic.
@@ -75,6 +83,18 @@ class Application extends BaseApplication
             // the incoming Host header against it.
             ->add(new HostHeaderMiddleware())
 
+            // Limite de tentativas na entrada (HU-01): 10 por minuto por IP, só em /entrar.
+            ->add(new RateLimitMiddleware([
+                'limit' => 10,
+                'window' => 60,
+                'strategy' => RateLimitMiddleware::STRATEGY_FIXED_WINDOW,
+                'cache' => 'limite_entrada',
+                'message' => 'Muitas tentativas. Espere um minuto e tente de novo.',
+                'skipCheck' => function (ServerRequestInterface $pedido): bool {
+                    return !str_starts_with($pedido->getUri()->getPath(), '/entrar');
+                },
+            ]))
+
             // Handle plugin/theme assets like CakePHP normally does.
             ->add(new AssetMiddleware([
                 'cacheTime' => Configure::read('Asset.cacheTime'),
@@ -95,9 +115,30 @@ class Application extends BaseApplication
             // https://book.cakephp.org/5/en/security/csrf.html#cross-site-request-forgery-csrf-middleware
             ->add(new CsrfProtectionMiddleware([
                 'httponly' => true,
-            ]));
+            ]))
+
+            // Login (HU-01): quem não entrou vai para /entrar e depois volta para o link pedido.
+            // Fica antes do PerfilDoEnderecoMiddleware, que o plugin Financeiro põe no fim da fila.
+            ->add(new AuthenticationMiddleware($this));
 
         return $middlewareQueue;
+    }
+
+    /**
+     * Login só pela sessão. A sessão nasce no retorno do Google (EntradaController).
+     *
+     * @param \Psr\Http\Message\ServerRequestInterface $request Requisição
+     * @return \Authentication\AuthenticationServiceInterface
+     */
+    public function getAuthenticationService(ServerRequestInterface $request): AuthenticationServiceInterface
+    {
+        $servico = new AuthenticationService([
+            'unauthenticatedRedirect' => '/entrar',
+            'queryParam' => 'redirect',
+        ]);
+        $servico->loadAuthenticator('Authentication.Session');
+
+        return $servico;
     }
 
     /**
@@ -109,8 +150,12 @@ class Application extends BaseApplication
      */
     public function services(ContainerInterface $container): void
     {
-        // Allow your Tables to be dependency injected
-        //$container->delegate(new \Cake\ORM\Locator\TableContainer());
+        // Cliente do Google da entrada (HU-01). Montado só quando uma ação pede.
+        $container->add(Google::class, fn(): Google => new Google([
+            'clientId' => (string)Configure::read('Google.clientId'),
+            'clientSecret' => (string)Configure::read('Google.clientSecret'),
+            'redirectUri' => Router::url('/entrar/google/retorno', true),
+        ]));
     }
 
     /**

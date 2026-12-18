@@ -33,7 +33,7 @@ class CorFixaTest extends TestCase
         foreach ($pastas as $pasta) {
             $iterador = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pasta, RecursiveDirectoryIterator::SKIP_DOTS));
             foreach ($iterador as $arquivo) {
-                if (in_array($arquivo->getExtension(), ['php', 'css', 'js'], true)) {
+                if (in_array($arquivo->getExtension(), ['php', 'ctp', 'css', 'js'], true)) {
                     $arquivos[] = $arquivo->getPathname();
                 }
             }

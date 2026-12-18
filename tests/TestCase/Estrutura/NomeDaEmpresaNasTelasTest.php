@@ -68,7 +68,7 @@ class NomeDaEmpresaNasTelasTest extends TestCase
         foreach ($pastas as $pasta) {
             $arquivos = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pasta, RecursiveDirectoryIterator::SKIP_DOTS));
             foreach ($arquivos as $arquivo) {
-                if ($arquivo->getExtension() !== 'php') {
+                if (!in_array($arquivo->getExtension(), ['php', 'ctp'], true)) {
                     continue;
                 }
                 $relativo = substr($arquivo->getPathname(), strlen(ROOT) + 1);

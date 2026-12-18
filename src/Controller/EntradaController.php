@@ -3,11 +3,18 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Cake\Core\Configure;
 use Cake\Http\Response;
+use Cake\Log\Log;
 use Financeiro\Middleware\PerfilDoEnderecoMiddleware;
+use League\OAuth2\Client\Provider\Google;
+use League\OAuth2\Client\Provider\GoogleUser;
+use League\OAuth2\Client\Token\AccessToken;
+use Throwable;
 
 /**
- * Entrada do sistema: abre o último perfil usado naquele aparelho (Arquitetura, perfis).
+ * Entrada do sistema: a tela com o botão do Google (HU-01) e, depois do login,
+ * o último perfil usado naquele aparelho (Arquitetura, perfis).
  */
 class EntradaController extends AppController
 {
@@ -15,6 +22,15 @@ class EntradaController extends AppController
      * Códigos aceitos no cookie. Qualquer outro valor abre o Pessoal.
      */
     private const PERFIS = ['pessoal', 'vr'];
+
+    /**
+     * @return void
+     */
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->Authentication->addUnauthenticatedActions(['entrar', 'google', 'retorno']);
+    }
 
     /**
      * Redireciona para o último perfil, ou para o Pessoal na primeira vez.
@@ -27,5 +43,111 @@ class EntradaController extends AppController
         }
 
         return $this->redirect('/' . $codigo);
+    }
+
+    /**
+     * Tela de entrada. Quem já entrou vai direto para o Início.
+     */
+    public function entrar(): ?Response
+    {
+        if ($this->Authentication->getIdentity() !== null) {
+            return $this->redirect('/');
+        }
+        $this->set('voltar', self::linkInterno($this->request->getQuery('redirect')));
+
+        return null;
+    }
+
+    /**
+     * Botão "Entrar com o Google": guarda o state e o link de volta e vai para o Google.
+     */
+    public function google(Google $google): Response
+    {
+        if ((string)Configure::read('Google.clientId') === '') {
+            return $this->naoFoiPossivelEntrar();
+        }
+        $url = $google->getAuthorizationUrl(['scope' => ['openid', 'email', 'profile']]);
+        $this->request->getSession()->write('Entrada', [
+            'state' => $google->getState(),
+            'voltar' => self::linkInterno($this->request->getData('redirect')),
+        ]);
+
+        return $this->redirect($url);
+    }
+
+    /**
+     * Volta do Google. O state vale uma vez só; a conta precisa ser a autorizada.
+     */
+    public function retorno(Google $google): Response
+    {
+        $salvo = $this->request->getSession()->consume('Entrada');
+        $state = $this->request->getQuery('state');
+        $code = $this->request->getQuery('code');
+        if (
+            !is_array($salvo)
+            || !is_string($salvo['state'] ?? null)
+            || $salvo['state'] === ''
+            || !is_string($state)
+            || !is_string($code)
+            || $this->request->getQuery('error') !== null
+            || !hash_equals($salvo['state'], $state)
+        ) {
+            return $this->naoFoiPossivelEntrar();
+        }
+
+        try {
+            $token = $google->getAccessToken('authorization_code', ['code' => $code]);
+            $dono = $token instanceof AccessToken ? $google->getResourceOwner($token) : null;
+        } catch (Throwable $erro) {
+            // Só o tipo e a mensagem do erro: nunca o code nem o token.
+            $motivo = $erro::class . ': ' . mb_substr($erro->getMessage(), 0, 300);
+            Log::warning('Entrada com o Google falhou: ' . $motivo);
+
+            return $this->naoFoiPossivelEntrar();
+        }
+        if (!$dono instanceof GoogleUser) {
+            return $this->naoFoiPossivelEntrar();
+        }
+
+        /** @var \App\Model\Table\UsuariosTable $usuarios */
+        $usuarios = $this->fetchTable('Usuarios');
+        $usuario = $usuarios->autorizado(
+            (string)$dono->getId(),
+            (string)$dono->getEmail(),
+            $dono->getEmailVerified() === true,
+        );
+        if ($usuario === null) {
+            $this->Flash->erro('Esta conta não tem acesso.');
+
+            return $this->redirect('/entrar');
+        }
+
+        $this->Authentication->setIdentity(['id' => $usuario->id, 'versao_sessao' => $usuario->versao_sessao]);
+
+        return $this->redirect(self::linkInterno($salvo['voltar'] ?? '/'));
+    }
+
+    /**
+     * Tela de entrada com "Não foi possível entrar." e o botão "Tente de novo".
+     */
+    private function naoFoiPossivelEntrar(): Response
+    {
+        $this->set(['voltar' => '/', 'erro' => true]);
+
+        return $this->render('entrar');
+    }
+
+    /**
+     * Só aceita caminho do próprio sistema ("/vr/..."). Endereço de fora, "//outro", "/\outro" ou
+     * qualquer caractere de controle, espaço ou barra invertida (o navegador apaga TAB e quebra de
+     * linha do endereço, e "/<TAB>/outro" viraria "//outro") vira "/".
+     */
+    private static function linkInterno(mixed $link): string
+    {
+        if (!is_string($link) || !preg_match('#^/(?!/)[^\x00-\x20\x7F\\\\]*$#D', $link)) {
+            return '/';
+        }
+
+        return $link;
     }
 }

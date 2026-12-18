@@ -15,6 +15,8 @@ declare(strict_types=1);
  */
 namespace App\View;
 
+use Cake\View\Exception\MissingLayoutException;
+use Cake\View\Exception\MissingTemplateException;
 use Cake\View\View;
 
 /**
@@ -28,11 +30,71 @@ use Cake\View\View;
 class AppView extends View
 {
     /**
+     * Telas do sistema em .ctp (escolha do Victor). As páginas do próprio CakePHP,
+     * em vendor (erros do modo debug), são .php: sem o .ctp, procura o .php.
+     */
+    protected string $_ext = '.ctp';
+
+    /**
+     * @inheritDoc
+     */
+    protected function _getTemplateFileName(?string $name = null): string
+    {
+        try {
+            return parent::_getTemplateFileName($name);
+        } catch (MissingTemplateException $semCtp) {
+            try {
+                return $this->emPhp(fn(): string => parent::_getTemplateFileName($name));
+            } catch (MissingTemplateException) {
+                throw $semCtp;
+            }
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    protected function _getLayoutFileName(?string $name = null): string
+    {
+        try {
+            return parent::_getLayoutFileName($name);
+        } catch (MissingLayoutException $semCtp) {
+            try {
+                return $this->emPhp(fn(): string => parent::_getLayoutFileName($name));
+            } catch (MissingLayoutException) {
+                throw $semCtp;
+            }
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    protected function _getElementFileName(string $name, bool $pluginCheck = true): string|false
+    {
+        return parent::_getElementFileName($name, $pluginCheck)
+            ?: $this->emPhp(fn(): string|false => parent::_getElementFileName($name, $pluginCheck));
+    }
+
+    /**
+     * Procura com a extensão .php e volta para .ctp.
+     *
+     * @template T
+     * @param callable(): T $procura
+     * @return T
+     */
+    private function emPhp(callable $procura): mixed
+    {
+        $this->_ext = '.php';
+        try {
+            return $procura();
+        } finally {
+            $this->_ext = '.ctp';
+        }
+    }
+
+    /**
      * Initialization hook method.
-     *
-     * Use this method to add common initialization code like adding helpers.
-     *
-     * e.g. `$this->addHelper('Html');`
      *
      * @return void
      */
