@@ -7,11 +7,25 @@ use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 
 /**
- * A entrada abre o último perfil usado naquele aparelho (cookie ultimo_perfil).
+ * Depois do login, a entrada abre o último perfil usado naquele aparelho (cookie ultimo_perfil).
  */
 class EntradaControllerTest extends TestCase
 {
     use IntegrationTestTrait;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->session(['Auth' => ['id' => 1]]);
+    }
+
+    public function testSemLoginVaiParaAEntrada(): void
+    {
+        $this->session(['Auth' => null]);
+        $this->get('/');
+
+        $this->assertRedirectContains('/entrar');
+    }
 
     public function testSemCookieAbreOPessoal(): void
     {

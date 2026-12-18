@@ -18,6 +18,7 @@ namespace App\Test\TestCase;
 
 use App\Application;
 use App\Middleware\HostHeaderMiddleware;
+use Authentication\Middleware\AuthenticationMiddleware;
 use Cake\Core\Configure;
 use Cake\Error\Middleware\ErrorHandlerMiddleware;
 use Cake\Http\MiddlewareQueue;
@@ -101,5 +102,20 @@ class ApplicationTest extends TestCase
 
         $fila->seek($fila->count() - 1);
         $this->assertInstanceOf(PerfilDoEnderecoMiddleware::class, $fila->current());
+    }
+
+    public function testAutenticacaoAntesDoPerfil(): void
+    {
+        $app = new Application(dirname(__DIR__, 2) . '/config');
+        $app->bootstrap();
+        $app->pluginBootstrap();
+        $classes = [];
+        foreach ($app->pluginMiddleware($app->middleware(new MiddlewareQueue())) as $middleware) {
+            $classes[] = $middleware::class;
+        }
+
+        $autenticacao = array_search(AuthenticationMiddleware::class, $classes, true);
+        $this->assertIsInt($autenticacao, 'Falta o AuthenticationMiddleware na fila.');
+        $this->assertLessThan(array_search(PerfilDoEnderecoMiddleware::class, $classes, true), $autenticacao);
     }
 }
