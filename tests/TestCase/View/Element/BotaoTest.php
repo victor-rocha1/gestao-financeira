@@ -109,4 +109,11 @@ class BotaoTest extends TestCase
         $this->assertStringContainsString('type="button"', $html);
         $this->assertStringNotContainsString('outra', $html);
     }
+
+    public function testComImagemAntesDoTexto(): void
+    {
+        $html = $this->botao(['variacao' => 'secundario', 'imagem' => 'img/google.svg', 'texto' => 'Entrar com o Google']);
+
+        $this->assertMatchesRegularExpression('#<img src="/img/google\.svg" alt="" width="20" height="20"[^>]*><span>Entrar com o Google</span>#', $html);
+    }
 }

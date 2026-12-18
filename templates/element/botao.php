@@ -8,6 +8,7 @@
  * @var string $texto
  * @var string $variacao principal (padrão), secundario, perigo, discreto ou pequeno
  * @var string|null $icone Nome do ícone Phosphor, antes do texto
+ * @var string|null $imagem Imagem de 20 px antes do texto, a partir do webroot (ex.: img/google.svg)
  * @var string $tipo button (padrão) ou submit
  * @var array|string|null $url Com url, vira link
  * @var bool $desativado
@@ -31,6 +32,8 @@ if ($carregando) {
     $conteudo .= '<span class="botao__carregando">' . $this->element('icone', ['nome' => 'circle-notch']) . '</span>';
 } elseif (!empty($icone)) {
     $conteudo .= $this->element('icone', ['nome' => $icone]);
+} elseif (!empty($imagem)) {
+    $conteudo .= '<img src="' . h($this->Url->webroot($imagem)) . '" alt="" width="20" height="20">';
 }
 $conteudo .= '<span>' . h($texto) . '</span>';
 $classe = "botao botao--$variacao";
