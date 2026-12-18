@@ -203,3 +203,53 @@ body {
         animation: none;
     }
 }
+
+/* Modal (diálogo): fica por cima, por isso tem sombra. */
+.modal {
+    width: min(440px, calc(100vw - 32px));
+    padding: 24px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--cor-painel);
+    color: var(--cor-texto);
+    box-shadow: 0 24px 48px color-mix(in srgb, var(--cor-menu) 22%, transparent);
+}
+
+.modal::backdrop {
+    background: color-mix(in srgb, var(--cor-menu) 40%, transparent);
+}
+
+.modal--vidro {
+    border-radius: 28px;
+}
+
+.modal__topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.modal__titulo {
+    margin: 0;
+    font: 600 18px/24px var(--font-sans);
+}
+
+.modal__fechar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--cor-texto-secundario);
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.modal__fechar:hover {
+    background: var(--cor-rebaixada);
+}
