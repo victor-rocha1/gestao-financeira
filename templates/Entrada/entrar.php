@@ -4,10 +4,12 @@
  *
  * @var \App\View\AppView $this
  * @var string $voltar Link interno pedido antes do login ('/' quando não houve)
+ * @var bool $erro Verdadeiro quando a ida ao Google falhou
  */
 use Cake\Core\Configure;
 
 $this->assign('title', 'Entrar');
+$erro ??= false;
 ?>
 <div class="entrada">
     <div class="entrada__marca vidro-menu">
@@ -20,6 +22,12 @@ $this->assign('title', 'Entrar');
                 <h1 id="entrada-titulo" class="entrada__titulo">Entrar</h1>
                 <p class="entrada__texto">Use a sua conta Google.</p>
             </div>
+            <?php if ($erro) : ?>
+                <p class="entrada__erro" role="alert">
+                    <?= $this->element('icone', ['nome' => 'x-circle', 'preenchido' => true]) ?>
+                    <span>Não foi possível entrar.</span>
+                </p>
+            <?php endif; ?>
             <?= $this->Form->create(null, ['url' => '/entrar/google', 'class' => 'entrada__formulario']) ?>
             <?php if ($voltar !== '/') : ?>
                 <?= $this->Form->hidden('redirect', ['value' => $voltar]) ?>
@@ -28,7 +36,7 @@ $this->assign('title', 'Entrar');
                 'variacao' => 'secundario',
                 'tipo' => 'submit',
                 'imagem' => 'img/google.svg',
-                'texto' => 'Entrar com o Google',
+                'texto' => $erro ? 'Tente de novo' : 'Entrar com o Google',
             ]) ?>
             <?= $this->Form->end() ?>
             <p class="entrada__rodape">Só a conta autorizada tem acesso.</p>

@@ -33,6 +33,8 @@ use Cake\Http\MiddlewareQueue;
 use Cake\ORM\Locator\TableLocator;
 use Cake\Routing\Middleware\AssetMiddleware;
 use Cake\Routing\Middleware\RoutingMiddleware;
+use Cake\Routing\Router;
+use League\OAuth2\Client\Provider\Google;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
@@ -135,8 +137,12 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
      */
     public function services(ContainerInterface $container): void
     {
-        // Allow your Tables to be dependency injected
-        //$container->delegate(new \Cake\ORM\Locator\TableContainer());
+        // Cliente do Google da entrada (HU-01). Montado só quando uma ação pede.
+        $container->add(Google::class, fn(): Google => new Google([
+            'clientId' => (string)Configure::read('Google.clientId'),
+            'clientSecret' => (string)Configure::read('Google.clientSecret'),
+            'redirectUri' => Router::url('/entrar/google/retorno', true),
+        ]));
     }
 
     /**
