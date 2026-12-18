@@ -54,4 +54,14 @@ class EnvExampleTest extends TestCase
             $this->assertSame('', $variaveis[$nome], "$nome deveria estar vazio no .env.example.");
         }
     }
+
+    public function testTemAsChavesDoGoogleVazias(): void
+    {
+        $variaveis = $this->variaveis();
+
+        foreach (['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] as $nome) {
+            $this->assertArrayHasKey($nome, $variaveis);
+            $this->assertSame('', $variaveis[$nome], "$nome deveria estar vazio no .env.example.");
+        }
+    }
 }
