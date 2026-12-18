@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace VR\Controller;
 
 /**
- * Início do perfil da empresa. O resumo do mês entra na etapa 9; o menu, na HU-04.
+ * Início do perfil da empresa. O resumo do mês entra na etapa 9.
  */
 class InicioController extends AppController
 {
@@ -13,5 +13,6 @@ class InicioController extends AppController
      */
     public function index(): void
     {
+        $this->set(['titulo' => 'Início', 'secao' => 'inicio']);
     }
 }

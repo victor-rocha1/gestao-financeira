@@ -41,4 +41,13 @@ class BolinhaPerfilTest extends TestCase
 
         $this->assertStringContainsString('&lt;x&gt;', $html);
     }
+
+    public function testDecorativaNaoTemNome(): void
+    {
+        $html = (new AppView())->element('Financeiro.bolinha_perfil', ['nome' => 'Pessoal', 'decorativa' => true]);
+
+        $this->assertStringContainsString('aria-hidden="true"', $html);
+        $this->assertStringNotContainsString('role="img"', $html);
+        $this->assertStringNotContainsString('aria-label', $html);
+    }
 }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace Victor\Test\TestCase\Controller;
 
 use App\View\AppView;
-use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -43,15 +42,14 @@ class InicioControllerTest extends TestCase
         }
     }
 
-    public function testMostraOPerfilEOEstadoVazio(): void
+    public function testMostraOEstadoVazio(): void
     {
         $view = new AppView();
         $view->setPlugin('Victor');
         $view->setTemplatePath('Inicio');
         $html = $view->render('index', false);
 
-        $this->assertStringContainsString('>Início</h1>', $html);
-        $this->assertStringContainsString(h(Configure::read('identidade.pessoal.nome')), $html);
+        // O título e o nome do perfil vêm do layout `perfil` e do menu (MenuControllerTest).
         $this->assertStringContainsString('Nada lançado ainda', $html);
     }
 }
