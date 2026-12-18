@@ -1,0 +1,8 @@
+/*
+ * Tema do perfil da empresa: a cor do menu mostra qual perfil está aberto.
+ * Valores do Design (seção 4, Troca de perfil).
+ */
+:root {
+    --cor-menu: #1A55A8;
+    --cor-menu-ativo: #123F80;
+}

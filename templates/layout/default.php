@@ -5,6 +5,12 @@
  * @var \App\View\AppView $this
  */
 use Cake\Core\Configure;
+use Cake\Core\Plugin;
+
+// Tema do perfil aberto: o plugin da tela traz o seu webroot/css/tema.css (cor do menu).
+$plugin = $this->request->getParam('plugin');
+$temTema = $plugin && Plugin::isLoaded($plugin)
+    && is_file(Plugin::path($plugin) . 'webroot' . DS . 'css' . DS . 'tema.css');
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -13,6 +19,7 @@ use Cake\Core\Configure;
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= h(Configure::read('identidade.sistema')) ?></title>
     <?= $this->Vite->recursos(['resources/css/app.css', 'resources/js/app.js']) ?>
+    <?= $temTema ? $this->Html->css($plugin . '.tema') : '' ?>
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
 </head>
