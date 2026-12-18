@@ -29,6 +29,7 @@ use Cake\Event\EventManagerInterface;
 use Cake\Http\BaseApplication;
 use Cake\Http\Middleware\BodyParserMiddleware;
 use Cake\Http\Middleware\CsrfProtectionMiddleware;
+use Cake\Http\Middleware\RateLimitMiddleware;
 use Cake\Http\MiddlewareQueue;
 use Cake\ORM\Locator\TableLocator;
 use Cake\Routing\Middleware\AssetMiddleware;
@@ -81,6 +82,18 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             // In production, ensures App.fullBaseUrl is configured and validates
             // the incoming Host header against it.
             ->add(new HostHeaderMiddleware())
+
+            // Limite de tentativas na entrada (HU-01): 10 por minuto por IP, só em /entrar.
+            ->add(new RateLimitMiddleware([
+                'limit' => 10,
+                'window' => 60,
+                'strategy' => RateLimitMiddleware::STRATEGY_FIXED_WINDOW,
+                'cache' => 'limite_entrada',
+                'message' => 'Muitas tentativas. Espere um minuto e tente de novo.',
+                'skipCheck' => function (ServerRequestInterface $pedido): bool {
+                    return !str_starts_with($pedido->getUri()->getPath(), '/entrar');
+                },
+            ]))
 
             // Handle plugin/theme assets like CakePHP normally does.
             ->add(new AssetMiddleware([
