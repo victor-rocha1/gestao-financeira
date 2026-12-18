@@ -37,7 +37,7 @@ class ModulosTest extends TestCase
             }
         }
 
-        return array_combine($pastas, array_map(fn (string $pasta): array => [$pasta], $pastas));
+        return array_combine($pastas, array_map(fn(string $pasta): array => [$pasta], $pastas));
     }
 
     #[DataProvider('pastas')]

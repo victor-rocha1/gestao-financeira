@@ -24,6 +24,6 @@ class RotasTest extends TestCase
         $app->routes($rotas);
         $app->pluginRoutes($rotas);
 
-        $this->assertSame([], array_map(fn ($rota) => $rota->template, $colecao->routes()));
+        $this->assertSame([], array_map(fn($rota) => $rota->template, $colecao->routes()));
     }
 }

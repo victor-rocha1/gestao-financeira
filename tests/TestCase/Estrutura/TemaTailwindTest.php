@@ -22,7 +22,7 @@ class TemaTailwindTest extends TestCase
     {
         preg_match_all('/^\s*(--color-[a-z0-9-]+)\s*:\s*([^;]+);/m', $this->css(), $partes, PREG_SET_ORDER);
 
-        return array_column(array_map(fn (array $parte): array => [$parte[1], trim($parte[2])], $partes), 1, 0);
+        return array_column(array_map(fn(array $parte): array => [$parte[1], trim($parte[2])], $partes), 1, 0);
     }
 
     public function testLigaOsPapeisDeCorAsVariaveis(): void
