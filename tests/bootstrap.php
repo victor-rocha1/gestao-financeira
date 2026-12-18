@@ -20,6 +20,7 @@ use Cake\Chronos\Chronos;
 use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\ConnectionHelper;
+use Migrations\TestSuite\Migrator;
 
 /**
  * Test runner bootstrap.
@@ -44,10 +45,15 @@ Chronos::setTestNow(Chronos::now());
 session_id('cli');
 
 // Trava: os testes só rodam no banco de teste.
-BancoDeTeste::garantir(ConnectionManager::getConfig('test')['database'] ?? null);
+$configDeTeste = ConnectionManager::getConfig('test');
+BancoDeTeste::garantir($configDeTeste['database'] ?? null, $configDeTeste['driver'] ?? null);
 
 // Connection aliasing needs to happen before migrations are run.
 // Otherwise, table objects inside migrations would use the default datasource
 ConnectionHelper::addTestAliases();
 
-// As migrations entram na HT-02. Até lá, nenhum teste usa o banco.
+// Cria as tabelas no banco de teste: primeiro as do app (users), depois as do Financeiro.
+(new Migrator())->runMany([
+    ['connection' => 'test'],
+    ['plugin' => 'Financeiro', 'connection' => 'test'],
+]);

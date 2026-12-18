@@ -68,3 +68,6 @@ yarn-error.log
 /webroot/build/
 
 superpowers/
+
+# Gerado pelo bin/cake migrations migrate em cada máquina
+schema-dump-*.lock

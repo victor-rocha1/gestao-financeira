@@ -5,6 +5,7 @@ namespace App\Test\TestCase\Estrutura;
 
 use App\Test\BancoDeTeste;
 use Cake\Database\Driver\Mysql;
+use Cake\Database\Driver\Sqlite;
 use Cake\Datasource\ConnectionManager;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -12,7 +13,7 @@ use function Cake\Core\env;
 
 /**
  * Os testes nunca podem tocar no banco principal.
- * Nenhum destes testes conecta no banco: eles conferem a configuração.
+ * Só o último conecta no banco: os outros conferem a configuração.
  */
 class BancoDeTesteTest extends TestCase
 {
@@ -53,5 +54,27 @@ class BancoDeTesteTest extends TestCase
         $this->expectExceptionMessage('gestao_financeira_teste');
 
         BancoDeTeste::garantir('gestao_financeira');
+    }
+
+    public function testRecusaOutroDriver(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('driver Mysql');
+
+        BancoDeTeste::garantir('gestao_financeira_teste', Sqlite::class);
+    }
+
+    public function testAceitaMysql(): void
+    {
+        BancoDeTeste::garantir('gestao_financeira_teste', Mysql::class);
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function testOsTestesRodamNoMariadb(): void
+    {
+        $versao = ConnectionManager::get('test')->execute('SELECT VERSION()')->fetchColumn(0);
+
+        $this->assertStringContainsString('MariaDB', (string)$versao);
     }
 }
