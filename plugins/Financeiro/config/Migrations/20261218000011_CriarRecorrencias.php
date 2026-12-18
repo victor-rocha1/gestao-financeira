@@ -42,6 +42,7 @@ class CriarRecorrencias extends BaseMigration
             ->addForeignKey(['perfil_id', 'conta_id'], 'contas', ['perfil_id', 'id'], ['constraint' => 'recorrencias_conta_id_fk', 'delete' => 'RESTRICT', 'update' => 'RESTRICT'])
             ->addCheckConstraint('dia_vencimento BETWEEN 1 AND 31', ['name' => 'recorrencias_dia_valido'])
             ->addCheckConstraint('intervalo_meses >= 1', ['name' => 'recorrencias_intervalo_valido'])
+            ->addCheckConstraint('DAYOFMONTH(inicia_em) = 1', ['name' => 'recorrencias_inicia_em_dia_1'])
             ->create();
     }
 

@@ -44,6 +44,7 @@ class CriarLinhasLancamento extends BaseMigration
             ->addCheckConstraint('(conta_id IS NULL) <> (categoria_id IS NULL)', ['name' => 'linhas_lancamento_conta_ou_categoria'])
             ->addCheckConstraint('valor_centavos <> 0', ['name' => 'linhas_lancamento_valor_nao_zero'])
             ->addCheckConstraint('categoria_id IS NULL OR competencia IS NOT NULL', ['name' => 'linhas_lancamento_competencia_na_categoria'])
+            ->addCheckConstraint('competencia IS NULL OR DAYOFMONTH(competencia) = 1', ['name' => 'linhas_lancamento_competencia_dia_1'])
             ->create();
     }
 

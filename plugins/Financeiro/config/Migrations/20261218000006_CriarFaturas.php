@@ -35,6 +35,7 @@ class CriarFaturas extends BaseMigration
             ->addIndex(['cartao_id', 'mes'], ['name' => 'faturas_cartao_id_mes_unico', 'unique' => true])
             ->addForeignKey('perfil_id', 'perfis', 'id', ['constraint' => 'faturas_perfil_fk', 'delete' => 'RESTRICT', 'update' => 'RESTRICT'])
             ->addForeignKey(['perfil_id', 'cartao_id'], 'cartoes', ['perfil_id', 'id'], ['constraint' => 'faturas_cartao_id_fk', 'delete' => 'RESTRICT', 'update' => 'RESTRICT'])
+            ->addCheckConstraint('DAYOFMONTH(mes) = 1', ['name' => 'faturas_mes_dia_1'])
             ->create();
     }
 
