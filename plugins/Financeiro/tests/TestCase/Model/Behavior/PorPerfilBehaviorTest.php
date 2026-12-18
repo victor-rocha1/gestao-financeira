@@ -7,6 +7,7 @@ use Cake\Database\Connection;
 use Cake\Datasource\ConnectionManager;
 use Cake\Datasource\Exception\RecordNotFoundException;
 use Cake\TestSuite\TestCase;
+use Financeiro\Model\Entity\Conta;
 use Financeiro\Model\Exception\PerfilErradoException;
 use Financeiro\Model\Exception\PerfilNaoDefinidoException;
 use Financeiro\Model\PerfilAberto;
@@ -143,6 +144,56 @@ class PorPerfilBehaviorTest extends TestCase
 
         $this->expectException(PerfilErradoException::class);
         $this->contas->save($conta);
+    }
+
+    /**
+     * Registro de outro perfil montado à mão, com o perfil aberto na memória.
+     */
+    private function montadaDoSegundo(): Conta
+    {
+        $id = $this->conta($this->segundo, 'Do segundo');
+        $conta = $this->contas->newEntity(
+            ['id' => $id, 'perfil_id' => $this->primeiro, 'tipo' => 'banco', 'nome' => 'Invadida'],
+            ['accessibleFields' => ['id' => true, 'perfil_id' => true]],
+        );
+        $conta->setNew(false);
+
+        return $conta;
+    }
+
+    public function testRecusaGravarRegistroMontadoDeOutroPerfil(): void
+    {
+        PerfilAberto::definir($this->primeiro);
+        $conta = $this->montadaDoSegundo();
+
+        $this->expectException(PerfilErradoException::class);
+        $this->contas->save($conta);
+    }
+
+    public function testRecusaApagarRegistroMontadoDeOutroPerfil(): void
+    {
+        PerfilAberto::definir($this->primeiro);
+        $conta = $this->montadaDoSegundo();
+
+        $this->expectException(PerfilErradoException::class);
+        $this->contas->delete($conta);
+    }
+
+    public function testGravaRegistroCarregadoSemOPerfil(): void
+    {
+        PerfilAberto::definir($this->primeiro);
+        $conta = $this->contas->find()->select(['id', 'nome'])->firstOrFail();
+        $conta->set('nome', 'Renomeada');
+
+        $this->assertNotFalse($this->contas->save($conta));
+    }
+
+    public function testAssociacaoDoPerfilChamaPerfil(): void
+    {
+        PerfilAberto::definir($this->primeiro);
+        $conta = $this->contas->find()->contain('Perfis')->firstOrFail();
+
+        $this->assertSame('pessoal', $conta->perfil->codigo);
     }
 
     public function testRecusaApagarDeOutroPerfil(): void

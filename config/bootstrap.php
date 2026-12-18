@@ -44,6 +44,7 @@ use Cake\Log\Log;
 use Cake\Mailer\Mailer;
 use Cake\Mailer\TransportFactory;
 use Cake\Routing\Router;
+use Cake\Utility\Inflector;
 use Cake\Utility\Security;
 use Detection\MobileDetect;
 use function Cake\Core\env;
@@ -226,6 +227,9 @@ ServerRequest::addDetector('tablet', function ($request) {
 // \Cake\Utility\Inflector::rules('plural', ['/^(inflect)or$/i' => '\1ables']);
 // \Cake\Utility\Inflector::rules('irregular', ['red' => 'redlings']);
 // \Cake\Utility\Inflector::rules('uninflected', ['dontinflectme']);
+
+// Nomes em português que o Inflector inglês erra (Perfis viraria "perfi").
+Inflector::rules('irregular', ['perfil' => 'perfis']);
 
 // set a custom date and time format
 // see https://book.cakephp.org/5/en/core-libraries/time.html#setting-the-default-locale-and-format-string

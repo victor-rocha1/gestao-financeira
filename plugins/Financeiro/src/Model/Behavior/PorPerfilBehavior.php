@@ -17,7 +17,9 @@ use Financeiro\Model\PerfilAberto;
  * - Toda consulta ganha `perfil_id = perfil aberto`. Sem perfil aberto, falha.
  * - Registro novo recebe o perfil aberto. Gravar ou apagar em outro perfil é recusado.
  *
- * `updateAll()` e `deleteAll()` não passam por Behavior: não use nas Tables com perfil.
+ * Fora do alcance do Behavior, e por isso proibidos no código (EscopoDoPerfilTest):
+ * cache de consulta (`->cache()`, `get(cache:)`), que devolve o resultado guardado sem
+ * passar pelo filtro, e `updateAll()`, `deleteAll()`, `updateQuery()` e `deleteQuery()`.
  * Quem grava são as Actions, registro a registro.
  */
 class PorPerfilBehavior extends Behavior
@@ -32,6 +34,7 @@ class PorPerfilBehavior extends Behavior
 
     /**
      * Dá o perfil aberto ao registro novo e recusa gravar em outro perfil.
+     * Registro que já existe é conferido no banco, e não só pelo perfil_id da memória.
      */
     public function beforeSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
     {
@@ -41,20 +44,34 @@ class PorPerfilBehavior extends Behavior
 
             return;
         }
-
-        $original = $entity->isNew() ? $aberto : (int)$entity->getOriginal('perfil_id');
-        if ((int)$entity->get('perfil_id') !== $aberto || $original !== $aberto) {
+        if ($entity->has('perfil_id') && (int)$entity->get('perfil_id') !== $aberto) {
+            throw new PerfilErradoException('O registro é de outro perfil.');
+        }
+        if (!$entity->isNew() && !$this->estaNoPerfilAberto($entity)) {
             throw new PerfilErradoException('O registro é de outro perfil.');
         }
     }
 
     /**
-     * Recusa apagar registro de outro perfil.
+     * Recusa apagar registro de outro perfil, conferindo no banco.
      */
     public function beforeDelete(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
     {
-        if ((int)$entity->get('perfil_id') !== PerfilAberto::id()) {
+        if (!$this->estaNoPerfilAberto($entity)) {
             throw new PerfilErradoException('O registro é de outro perfil.');
         }
+    }
+
+    /**
+     * Se a linha com a chave do registro existe no perfil aberto (a consulta passa pelo filtro).
+     */
+    private function estaNoPerfilAberto(EntityInterface $entity): bool
+    {
+        $chave = [];
+        foreach ((array)$this->_table->getPrimaryKey() as $coluna) {
+            $chave[$this->_table->aliasField($coluna)] = $entity->get($coluna);
+        }
+
+        return $this->_table->exists($chave);
     }
 }
