@@ -9,7 +9,8 @@ use Cake\TestSuite\TestCase;
 use PDOException;
 
 /**
- * As 12 gravações que o banco precisa recusar (página Banco de dados).
+ * As gravações que o banco precisa recusar: as 12 da página Banco de dados e os
+ * meses guardados fora do dia 1 (fatura, competência e início da recorrência).
  * Cada teste confere o código do erro, para não passar por uma falha qualquer:
  * 1062 duplicado, 1451 e 1452 chave estrangeira, 4025 regra CHECK.
  * Tudo roda numa transação desfeita no fim. Dados fictícios.
@@ -167,6 +168,51 @@ class RecusasTest extends TestCase
 
         $this->assertRecusa(self::REGRA_CHECK, fn() => $this->linha($lancamento, [
             'categoria_id' => $this->ids['categoria_pessoal'],
+        ]));
+    }
+
+    public function testAceitaGastoNoDia15ComCompetenciaNoDia1(): void
+    {
+        $lancamento = $this->gravar('lancamentos', [
+            'perfil_id' => $this->ids['perfil_pessoal'], 'chave_envio' => str_pad('dia-15', 36, '0'), 'tipo' => 'gasto',
+            'data' => '2027-01-15', 'valor_total_centavos' => 2000,
+        ]);
+        $this->linha($lancamento, ['categoria_id' => $this->ids['categoria_pessoal'], 'competencia' => '2027-01-01']);
+
+        $data = $this->conexao->execute('SELECT data FROM lancamentos WHERE id = ?', [$lancamento])->fetchColumn(0);
+        $this->assertSame('2027-01-15', $data);
+    }
+
+    public function testRecusaCompetenciaForaDoDia1(): void
+    {
+        $lancamento = $this->lancamento('pessoal');
+
+        $this->assertRecusa(self::REGRA_CHECK, fn() => $this->linha($lancamento, [
+            'categoria_id' => $this->ids['categoria_pessoal'], 'competencia' => '2027-01-15',
+        ]));
+    }
+
+    public function testRecusaRecorrenciaQueNaoComecaNoDia1(): void
+    {
+        $this->assertRecusa(self::REGRA_CHECK, fn() => $this->gravar('recorrencias', [
+            'perfil_id' => $this->ids['perfil_pessoal'], 'nome' => 'Internet', 'tipo' => 'conta_fixa',
+            'categoria_id' => $this->ids['categoria_pessoal'], 'valor_centavos' => 10000, 'dia_vencimento' => 10,
+            'inicia_em' => '2027-01-15',
+        ]));
+    }
+
+    public function testRecusaFaturaForaDoDia1(): void
+    {
+        $perfil = $this->ids['perfil_pessoal'];
+        $contaCartao = $this->gravar('contas', ['perfil_id' => $perfil, 'tipo' => 'cartao', 'nome' => 'Cartão']);
+        $cartao = $this->gravar('cartoes', [
+            'perfil_id' => $perfil, 'conta_id' => $contaCartao, 'limite_centavos' => 100000,
+            'dia_fechamento' => 1, 'dia_vencimento' => 10,
+        ]);
+
+        $this->assertRecusa(self::REGRA_CHECK, fn() => $this->gravar('faturas', [
+            'perfil_id' => $perfil, 'cartao_id' => $cartao, 'mes' => '2027-01-15',
+            'fecha_em' => '2027-01-15', 'vence_em' => '2027-01-22',
         ]));
     }
 

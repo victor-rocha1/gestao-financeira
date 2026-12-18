@@ -138,9 +138,10 @@ class EstruturaTest extends TestCase
             'SELECT CONSTRAINT_NAME AS nome FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = :banco',
         ), 'nome');
         $esperado = [
-            'contas_a_pagar_competencia_dia_1', 'lancamentos_parcelas_validas', 'linhas_lancamento_competencia_na_categoria',
+            'contas_a_pagar_competencia_dia_1', 'faturas_mes_dia_1', 'lancamentos_parcelas_validas',
+            'linhas_lancamento_competencia_dia_1', 'linhas_lancamento_competencia_na_categoria',
             'linhas_lancamento_conta_ou_categoria', 'linhas_lancamento_valor_nao_zero', 'orcamentos_mes_dia_1',
-            'recorrencias_dia_valido', 'recorrencias_intervalo_valido',
+            'recorrencias_dia_valido', 'recorrencias_inicia_em_dia_1', 'recorrencias_intervalo_valido',
         ];
 
         foreach ($esperado as $nome) {
