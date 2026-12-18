@@ -12,6 +12,8 @@
  * @var array|string|null $url Com url, vira link
  * @var bool $desativado
  * @var bool $carregando Desativa e mostra o ícone girando
+ * @var array<string, string> $atributos Extras, como os do Alpine (x-data, x-on:click, data-modal).
+ *   Não trocam classe, tipo, endereço nem o desativado.
  */
 $variacao ??= 'principal';
 $tipo ??= 'button';
@@ -32,9 +34,13 @@ if ($carregando) {
 }
 $conteudo .= '<span>' . h($texto) . '</span>';
 $classe = "botao botao--$variacao";
+$extras = $this->Html->templater()->formatAttributes(
+    $atributos ?? [],
+    ['class', 'type', 'href', 'disabled', 'aria-disabled', 'aria-busy', 'tabindex'],
+);
 ?>
 <?php if (!empty($url)) : ?>
-<a class="<?= $classe ?>"<?= $desativado ? ' aria-disabled="true" tabindex="-1"' : ' href="' . h($this->Url->build($url)) . '"' ?>><?= $conteudo ?></a>
+<a class="<?= $classe ?>"<?= $extras ?><?= $desativado ? ' aria-disabled="true" tabindex="-1"' : ' href="' . h($this->Url->build($url)) . '"' ?>><?= $conteudo ?></a>
 <?php else : ?>
-<button type="<?= $tipo ?>" class="<?= $classe ?>"<?= $desativado ? ' disabled' : '' ?><?= $carregando ? ' aria-busy="true"' : '' ?>><?= $conteudo ?></button>
+<button type="<?= $tipo ?>" class="<?= $classe ?>"<?= $extras ?><?= $desativado ? ' disabled' : '' ?><?= $carregando ? ' aria-busy="true"' : '' ?>><?= $conteudo ?></button>
 <?php endif; ?>

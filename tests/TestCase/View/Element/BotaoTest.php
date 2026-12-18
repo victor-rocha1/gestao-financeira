@@ -92,4 +92,21 @@ class BotaoTest extends TestCase
 
         $this->botao(['variacao' => 'gigante']);
     }
+
+    public function testAceitaAtributosExtrasEscapados(): void
+    {
+        $html = $this->botao(['atributos' => ['x-data' => 'modal', 'data-modal' => 'a"b']]);
+
+        $this->assertStringContainsString('x-data="modal"', $html);
+        $this->assertStringContainsString('data-modal="a&quot;b"', $html);
+    }
+
+    public function testAtributosNaoTrocamAClasseNemOTipo(): void
+    {
+        $html = $this->botao(['atributos' => ['class' => 'outra', 'type' => 'submit']]);
+
+        $this->assertStringContainsString('class="botao botao--principal"', $html);
+        $this->assertStringContainsString('type="button"', $html);
+        $this->assertStringNotContainsString('outra', $html);
+    }
 }

@@ -7,9 +7,15 @@
  * ele abriria qualquer controller pelo endereço, sem passar pela revisão.
  * Os perfis aparecem no endereço (/pessoal/... e /vr/...), pelas rotas dos plugins.
  */
+use Cake\Core\Configure;
 use Cake\Routing\Route\DashedRoute;
 use Cake\Routing\RouteBuilder;
 
 return function (RouteBuilder $routes): void {
     $routes->setRouteClass(DashedRoute::class);
+
+    // Conferência dos componentes com o Figma: só no computador, com debug ligado.
+    if (Configure::read('debug')) {
+        $routes->get('/conferencia', ['controller' => 'Conferencia', 'action' => 'index']);
+    }
 };
