@@ -72,6 +72,9 @@ class CoresTest extends TestCase
 
     /**
      * Só os papéis que o Design já definiu no escuro. Os outros seguem o claro.
+     * Provisórias (o Design diz "a definir"): sucesso-suave, atencao-suave e erro-suave,
+     * com a regra do principal-suave (18% da cor sobre o painel). Sem elas, o texto
+     * claro do escuro some sobre o fundo suave claro dos avisos.
      *
      * @var array<string, string>
      */
@@ -84,8 +87,11 @@ class CoresTest extends TestCase
         'texto' => '#E8EEF9',
         'texto-secundario' => '#A6B4CE',
         'sucesso' => '#4CC9B2',
+        'sucesso-suave' => '#1D3D4A',
         'atencao' => '#EDB45C',
+        'atencao-suave' => '#3A393A',
         'erro' => '#FF9A91',
+        'erro-suave' => '#3E3444',
         'info' => '#4C8DEB',
         'info-suave' => '#1C3157',
         'corte-reservas' => '#9A70DC',

@@ -328,6 +328,8 @@ body {
 }
 
 .aviso__desfazer {
+    /* 4 px de respiro como no Figma; o padding maior e a margem negativa dão os 44 px de toque. */
+    margin: -6px 0;
     padding: 10px 4px;
     color: var(--aviso-cor);
     font: 600 16px/24px var(--font-sans);

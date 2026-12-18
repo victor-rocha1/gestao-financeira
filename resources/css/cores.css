@@ -88,6 +88,10 @@
         --cor-sucesso: #4CC9B2;
         --cor-atencao: #EDB45C;
         --cor-erro: #FF9A91;
+        /* Provisórias até o Design definir: 18% da cor sobre o painel, como o principal-suave. */
+        --cor-sucesso-suave: #1D3D4A;
+        --cor-atencao-suave: #3A393A;
+        --cor-erro-suave: #3E3444;
         --cor-info: #4C8DEB;
         --cor-info-suave: #1C3157;
         --cor-corte-reservas: #9A70DC;
