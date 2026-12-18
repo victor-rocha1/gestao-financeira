@@ -20,23 +20,29 @@ class DockerComposeTest extends TestCase
 
     public function testUsaMariadb114(): void
     {
-        $this->assertStringContainsString('image: mariadb:11.4', $this->arquivo('docker-compose.yml'));
+        $this->assertStringContainsString('image: mariadb:11.4', $this->arquivo('compose.yaml'));
     }
 
     public function testSenhasVemDoEnv(): void
     {
-        $compose = $this->arquivo('docker-compose.yml');
+        $compose = $this->arquivo('compose.yaml');
 
-        $this->assertStringContainsString('${DB_PASSWORD}', $compose);
-        $this->assertStringContainsString('${DB_ROOT_PASSWORD}', $compose);
-        $this->assertDoesNotMatchRegularExpression('/PASSWORD:\s*[^$\s]/', $compose);
+        $this->assertStringContainsString('${DB_PASSWORD:?', $compose);
+        $this->assertStringContainsString('${DB_ROOT_PASSWORD:?', $compose);
+        $this->assertDoesNotMatchRegularExpression('/PASSWORD:\s+[^$\s]/', $compose);
+    }
+
+    public function testUmComposeSo(): void
+    {
+        $this->assertFileDoesNotExist(ROOT . DS . 'docker-compose.yml');
+        $this->assertFileDoesNotExist(ROOT . DS . 'docker' . DS . 'mariadb' . DS . '01-banco-de-teste.sh');
     }
 
     public function testCriaOBancoDeTeste(): void
     {
         $this->assertStringContainsString(
             'gestao_financeira_teste',
-            $this->arquivo('docker' . DS . 'mariadb' . DS . '01-banco-de-teste.sh'),
+            $this->arquivo('docker' . DS . 'mariadb' . DS . 'init' . DS . '01-banco-teste.sh'),
         );
     }
 }
