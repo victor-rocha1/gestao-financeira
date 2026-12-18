@@ -10,6 +10,7 @@
         <ini name="memory_limit" value="-1"/>
         <!-- Valor fictício, só para os testes. O de verdade fica no .env. -->
         <env name="SECURITY_SALT" value="salt-ficticio-so-para-os-testes-0000000000000000"/>
+        <server name="SECURITY_SALT" value="salt-ficticio-so-para-os-testes-0000000000000000"/>
     </php>
 
     <!-- Add any additional test suites you want to run here -->

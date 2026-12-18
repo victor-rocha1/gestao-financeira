@@ -32,6 +32,7 @@ require __DIR__ . DIRECTORY_SEPARATOR . 'paths.php';
  */
 require CORE_PATH . 'config' . DS . 'bootstrap.php';
 
+use App\Ambiente;
 use Cake\Cache\Cache;
 use Cake\Core\Configure;
 use Cake\Core\Configure\Engine\PhpConfig;
@@ -56,13 +57,7 @@ require CAKE . 'functions.php';
  * Lê o .env da raiz do projeto, quando existir (no computador e na Hostinger).
  * Os segredos ficam só nele. Modelo sem valores: .env.example.
  */
-if (file_exists(ROOT . DS . '.env')) {
-    (new \josegonzalez\Dotenv\Loader([ROOT . DS . '.env']))
-        ->parse()
-        ->putenv()
-        ->toEnv()
-        ->toServer();
-}
+Ambiente::carregar(ROOT . DS . '.env');
 
 /*
  * Initializes default Config store and loads the main configuration file (app.php)
