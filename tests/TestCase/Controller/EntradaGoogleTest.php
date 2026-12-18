@@ -123,6 +123,17 @@ class EntradaGoogleTest extends TestCase
         $this->assertSession($id, 'Auth.id');
     }
 
+    public function testEntrarGravaOCookieDeSessaoAberta(): void
+    {
+        $this->voltarDoGoogle();
+
+        $this->assertCookie('1', 'sessao_aberta');
+        $cookie = $this->_response->getCookie('sessao_aberta');
+        $this->assertTrue($cookie['httponly'] ?? false);
+        $this->assertSame('Lax', $cookie['samesite'] ?? null);
+        $this->assertGreaterThan(time() + 300 * 86400, $cookie['expires'] ?? 0);
+    }
+
     public function testVoltaParaOLinkPedido(): void
     {
         $this->post('/entrar/google', ['redirect' => '/vr']);

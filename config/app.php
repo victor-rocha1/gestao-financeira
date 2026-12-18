@@ -447,6 +447,8 @@ return [
      */
     'Session' => [
         'defaults' => 'php',
+        // Termina depois de 24 horas sem uso (HU-02). Em minutos.
+        'timeout' => 1440,
     ],
 
     /**

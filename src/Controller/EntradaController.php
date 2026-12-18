@@ -3,9 +3,13 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Middleware\VersaoDaSessaoMiddleware;
 use Cake\Core\Configure;
+use Cake\Http\Cookie\Cookie;
+use Cake\Http\Cookie\CookieInterface;
 use Cake\Http\Response;
 use Cake\Log\Log;
+use DateTimeImmutable;
 use Financeiro\Middleware\PerfilDoEnderecoMiddleware;
 use League\OAuth2\Client\Provider\Google;
 use League\OAuth2\Client\Provider\GoogleUser;
@@ -59,6 +63,13 @@ class EntradaController extends AppController
             return $this->redirect('/');
         }
         $aviso = $this->request->getSession()->consume('Entrada.aviso');
+        // Sem sessão, mas este aparelho já tinha entrado: a sessão venceu (HU-02).
+        if ($aviso === null && $this->request->getCookie(VersaoDaSessaoMiddleware::COOKIE) !== null) {
+            $aviso = 'sessao_encerrada';
+        }
+        if ($this->request->getCookie(VersaoDaSessaoMiddleware::COOKIE) !== null) {
+            $this->response = $this->response->withExpiredCookie(new Cookie(VersaoDaSessaoMiddleware::COOKIE));
+        }
         $this->set([
             'voltar' => self::linkInterno($this->request->getQuery('redirect')),
             'aviso' => in_array($aviso, self::AVISOS, true) ? $aviso : null,
@@ -133,6 +144,12 @@ class EntradaController extends AppController
         }
 
         $this->Authentication->setIdentity(['id' => $usuario->id, 'versao_sessao' => $usuario->versao_sessao]);
+        $this->response = $this->response->withCookie(Cookie::create(VersaoDaSessaoMiddleware::COOKIE, '1', [
+            'expires' => new DateTimeImmutable('+1 year'),
+            'httponly' => true,
+            'secure' => !Configure::read('debug'),
+            'samesite' => CookieInterface::SAMESITE_LAX,
+        ]));
 
         return $this->redirect(self::linkInterno($salvo['voltar'] ?? '/'));
     }

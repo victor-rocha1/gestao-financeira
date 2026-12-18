@@ -54,7 +54,7 @@ class EntradaLimiteTest extends TestCase
             $conexao->insert('users', ['name' => 'Pessoa de teste', 'email' => 'pessoa@exemplo.invalido']);
             $usuario = (int)$conexao->getDriver()->lastInsertId();
             $conexao->insert('perfis', ['user_id' => $usuario, 'codigo' => 'pessoal']);
-            $this->session(['Auth' => ['id' => $usuario]]);
+            $this->session(['Auth' => ['id' => $usuario, 'versao_sessao' => 1]]);
 
             for ($vez = 1; $vez <= 11; $vez++) {
                 $this->get('/pessoal');

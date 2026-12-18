@@ -36,6 +36,12 @@ $aviso ??= null;
                     'titulo' => 'Esta conta não tem acesso',
                     'texto' => 'Entre com a conta autorizada.',
                 ]) ?>
+            <?php elseif ($aviso === 'sessao_encerrada') : ?>
+                <?= $this->element('aviso_fixo', [
+                    'tipo' => 'info',
+                    'titulo' => 'Sua sessão terminou',
+                    'texto' => 'Entre de novo para continuar.',
+                ]) ?>
             <?php endif; ?>
             <?= $this->Form->create(null, ['url' => '/entrar/google', 'class' => 'entrada__formulario']) ?>
             <?php if ($voltar !== '/') : ?>

@@ -47,8 +47,18 @@ class EntradaTelaTest extends TestCase
 
     public function testQuemJaEntrouVaiParaOInicio(): void
     {
-        $this->session(['Auth' => ['id' => 1]]);
-        $this->get('/entrar');
+        /** @var \Cake\Database\Connection $conexao */
+        $conexao = ConnectionManager::get('test');
+        $conexao->begin();
+        try {
+            $conexao->insert('users', ['name' => 'Pessoa de teste', 'email' => 'pessoa@exemplo.invalido']);
+            $usuario = (int)$conexao->getDriver()->lastInsertId();
+            $this->session(['Auth' => ['id' => $usuario, 'versao_sessao' => 1]]);
+
+            $this->get('/entrar');
+        } finally {
+            $conexao->rollback();
+        }
 
         $this->assertRedirect('/');
     }
