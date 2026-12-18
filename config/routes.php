@@ -14,6 +14,10 @@ use Cake\Routing\RouteBuilder;
 return function (RouteBuilder $routes): void {
     $routes->setRouteClass(DashedRoute::class);
 
+    // Entrada: abre o último perfil usado no aparelho. As telas de cada perfil ficam
+    // nas rotas dos plugins Victor (/pessoal) e VR (/vr).
+    $routes->get('/', ['controller' => 'Entrada', 'action' => 'index']);
+
     // Conferência dos componentes com o Figma: só no computador, com debug ligado.
     if (Configure::read('debug')) {
         $routes->get('/conferencia', ['controller' => 'Conferencia', 'action' => 'index']);

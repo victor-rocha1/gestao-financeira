@@ -10,16 +10,16 @@ use Cake\Routing\RouteCollection;
 use Cake\TestSuite\TestCase;
 
 /**
- * Nenhuma rota existe antes das histórias: sem página inicial do CakePHP
- * e sem fallbacks(), que abririam qualquer controller pelo endereço.
- * A conferência dos componentes só existe com debug ligado.
+ * As rotas nascem com as histórias, sem fallbacks(), que abririam qualquer controller
+ * pelo endereço. Fora a entrada e a conferência (só com debug), toda rota é de um
+ * perfil: começa por /pessoal ou /vr e leva o parâmetro `perfil` que o middleware confere.
  */
 class RotasTest extends TestCase
 {
     /**
-     * @return array<string>
+     * @return array<\Cake\Routing\Route\Route>
      */
-    private function rotas(bool $debug): array
+    private function colecao(bool $debug): array
     {
         $app = new Application(CONFIG);
         $app->bootstrap();
@@ -30,16 +30,43 @@ class RotasTest extends TestCase
         $app->routes($rotas);
         $app->pluginRoutes($rotas);
 
-        return array_map(fn($rota) => $rota->template, $colecao->routes());
+        return $colecao->routes();
     }
 
-    public function testSemDebugNaoHaRotasAntesDasHistorias(): void
+    /**
+     * @return array<string>
+     */
+    private function rotas(bool $debug): array
     {
-        $this->assertSame([], $this->rotas(false));
+        $rotas = array_map(fn($rota) => $rota->template, $this->colecao($debug));
+        sort($rotas);
+
+        return $rotas;
     }
 
-    public function testComDebugSoHaAConferencia(): void
+    public function testSemDebugSoAEntradaEOInicioDosPerfis(): void
     {
-        $this->assertSame(['/conferencia'], $this->rotas(true));
+        $this->assertSame(['/', '/pessoal', '/vr'], $this->rotas(false));
+    }
+
+    public function testComDebugAConferenciaTambem(): void
+    {
+        $this->assertSame(['/', '/conferencia', '/pessoal', '/vr'], $this->rotas(true));
+    }
+
+    public function testTodaRotaInternaTemOPerfil(): void
+    {
+        $semPerfil = [];
+        foreach ($this->colecao(true) as $rota) {
+            if (in_array($rota->template, ['/', '/conferencia'], true)) {
+                continue;
+            }
+            $perfil = $rota->defaults['perfil'] ?? null;
+            if (!is_string($perfil) || !str_starts_with($rota->template, '/' . $perfil)) {
+                $semPerfil[] = $rota->template;
+            }
+        }
+
+        $this->assertSame([], $semPerfil);
     }
 }
