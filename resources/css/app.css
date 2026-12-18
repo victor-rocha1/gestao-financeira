@@ -1,6 +1,11 @@
 @import 'tailwindcss';
 @import './cores.css';
 
+/* Fonte e ícones servidos pelo próprio sistema (pacotes npm, sem CDN). */
+@import '@fontsource-variable/archivo';
+@import '@phosphor-icons/web/bold';
+@import '@phosphor-icons/web/fill';
+
 @source '../../templates/**/*.php';
 @source '../../plugins/**/*.php';
 
@@ -11,6 +16,7 @@
  * Cor fixa fora dessas paletas reprova o CorFixaTest.
  */
 @theme inline {
+    --font-sans: 'Archivo Variable', sans-serif;
     --color-principal: var(--cor-principal);
     --color-principal-forte: var(--cor-principal-forte);
     --color-principal-suave: var(--cor-principal-suave);
@@ -61,4 +67,9 @@
     --color-categoria-laranja-suave: var(--cor-categoria-laranja-suave);
     --color-categoria-petroleo-suave: var(--cor-categoria-petroleo-suave);
     --color-categoria-cinza-suave: var(--cor-categoria-cinza-suave);
+}
+
+/* Números com largura fixa, para alinhar em colunas (Design, Tipografia). */
+body {
+    font-variant-numeric: tabular-nums;
 }
