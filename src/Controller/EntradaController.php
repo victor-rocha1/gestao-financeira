@@ -3,8 +3,11 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Middleware\VersaoDaSessaoMiddleware;
 use Cake\Core\Configure;
+use Cake\Http\Cookie\Cookie;
 use Cake\Http\Response;
+use Cake\I18n\DateTime;
 use Cake\Log\Log;
 use Financeiro\Middleware\PerfilDoEnderecoMiddleware;
 use League\OAuth2\Client\Provider\Google;
@@ -22,6 +25,11 @@ class EntradaController extends AppController
      * Códigos aceitos no cookie. Qualquer outro valor abre o Pessoal.
      */
     private const PERFIS = ['pessoal', 'vr'];
+
+    /**
+     * Motivos que a tela de entrada sabe explicar (HU-02).
+     */
+    private const AVISOS = ['conta_recusada', 'sessao_encerrada'];
 
     /**
      * @return void
@@ -53,7 +61,18 @@ class EntradaController extends AppController
         if ($this->Authentication->getIdentity() !== null) {
             return $this->redirect('/');
         }
-        $this->set('voltar', self::linkInterno($this->request->getQuery('redirect')));
+        $aviso = $this->request->getSession()->consume('Entrada.aviso');
+        // Sem sessão, mas este aparelho já tinha entrado: a sessão venceu (HU-02).
+        if ($aviso === null && $this->request->getCookie(VersaoDaSessaoMiddleware::COOKIE) !== null) {
+            $aviso = 'sessao_encerrada';
+        }
+        if ($this->request->getCookie(VersaoDaSessaoMiddleware::COOKIE) !== null) {
+            $this->response = $this->response->withExpiredCookie(new Cookie(VersaoDaSessaoMiddleware::COOKIE));
+        }
+        $this->set([
+            'voltar' => self::linkInterno($this->request->getQuery('redirect')),
+            'aviso' => in_array($aviso, self::AVISOS, true) ? $aviso : null,
+        ]);
 
         return null;
     }
@@ -117,12 +136,20 @@ class EntradaController extends AppController
             $dono->getEmailVerified() === true,
         );
         if ($usuario === null) {
-            $this->Flash->erro('Esta conta não tem acesso.');
+            // A tela não diz qual é a conta certa nem repete a que tentou (HU-02).
+            $this->request->getSession()->write('Entrada.aviso', 'conta_recusada');
 
             return $this->redirect('/entrar');
         }
 
         $this->Authentication->setIdentity(['id' => $usuario->id, 'versao_sessao' => $usuario->versao_sessao]);
+        $this->response = $this->response->withCookie(Cookie::create(VersaoDaSessaoMiddleware::COOKIE, '1', [
+            'expires' => DateTime::now()->addYears(1),
+            'path' => '/',
+            'httponly' => true,
+            'secure' => $this->request->is('https'),
+            'samesite' => 'Lax',
+        ]));
 
         return $this->redirect(self::linkInterno($salvo['voltar'] ?? '/'));
     }

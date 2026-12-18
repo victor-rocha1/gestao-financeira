@@ -5,11 +5,13 @@
  * @var \App\View\AppView $this
  * @var string $voltar Link interno pedido antes do login ('/' quando não houve)
  * @var bool $erro Verdadeiro quando a ida ao Google falhou
+ * @var string|null $aviso Motivo de não ter entrado: conta_recusada ou sessao_encerrada (HU-02)
  */
 use Cake\Core\Configure;
 
 $this->assign('title', 'Entrar');
 $erro ??= false;
+$aviso ??= null;
 ?>
 <div class="entrada">
     <div class="entrada__marca vidro-menu">
@@ -23,10 +25,23 @@ $erro ??= false;
                 <p class="entrada__texto">Use a sua conta Google.</p>
             </div>
             <?php if ($erro) : ?>
-                <p class="entrada__erro" role="alert">
-                    <?= $this->element('icone', ['nome' => 'x-circle', 'preenchido' => true]) ?>
-                    <span>Não foi possível entrar.</span>
-                </p>
+                <?= $this->element('aviso_fixo', [
+                    'tipo' => 'erro',
+                    'titulo' => 'Não foi possível entrar',
+                    'texto' => 'Tente de novo em instantes.',
+                ]) ?>
+            <?php elseif ($aviso === 'conta_recusada') : ?>
+                <?= $this->element('aviso_fixo', [
+                    'tipo' => 'erro',
+                    'titulo' => 'Esta conta não tem acesso',
+                    'texto' => 'Entre com a conta autorizada.',
+                ]) ?>
+            <?php elseif ($aviso === 'sessao_encerrada') : ?>
+                <?= $this->element('aviso_fixo', [
+                    'tipo' => 'info',
+                    'titulo' => 'Sua sessão terminou',
+                    'texto' => 'Entre de novo para continuar.',
+                ]) ?>
             <?php endif; ?>
             <?= $this->Form->create(null, ['url' => '/entrar/google', 'class' => 'entrada__formulario']) ?>
             <?php if ($voltar !== '/') : ?>
@@ -39,7 +54,9 @@ $erro ??= false;
                 'texto' => $erro ? 'Tente de novo' : 'Entrar com o Google',
             ]) ?>
             <?= $this->Form->end() ?>
-            <p class="entrada__rodape">Só a conta autorizada tem acesso.</p>
+            <?php if ($aviso !== 'conta_recusada') : ?>
+                <p class="entrada__rodape">Só a conta autorizada tem acesso.</p>
+            <?php endif; ?>
         </section>
     </main>
 </div>

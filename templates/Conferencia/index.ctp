@@ -166,6 +166,11 @@ $painel = 'rounded-[16px] bg-painel p-6';
             <?= $this->element('aviso', ['tipo' => 'atencao', 'message' => 'Exemplo de atenção.', 'params' => []]) ?>
             <?= $this->element('aviso', ['tipo' => 'erro', 'message' => 'Não foi possível salvar.', 'params' => []]) ?>
         </div>
+        <h3 class="mt-6 mb-3 text-[16px]/[24px] font-semibold">Aviso fixo (dentro de um cartão, não some)</h3>
+        <div class="grid max-w-[480px] gap-3">
+            <?= $this->element('aviso_fixo', ['tipo' => 'erro', 'titulo' => 'Esta conta não tem acesso', 'texto' => 'Entre com a conta autorizada.']) ?>
+            <?= $this->element('aviso_fixo', ['tipo' => 'info', 'titulo' => 'Sua sessão terminou', 'texto' => 'Entre de novo para continuar.']) ?>
+        </div>
     </section>
 
     <section class="<?= $secao ?>" aria-labelledby="icones">

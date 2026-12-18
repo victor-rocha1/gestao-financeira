@@ -99,7 +99,7 @@ class EntradaGoogleTest extends TestCase
     private function assertNaoFoiPossivelEntrar(): void
     {
         $this->assertResponseOk();
-        $this->assertResponseContains('Não foi possível entrar.');
+        $this->assertResponseContains('<p class="aviso-fixo__titulo">Não foi possível entrar</p>');
         $this->assertResponseContains('<span>Tente de novo</span>');
         $this->assertSession(null, 'Auth');
     }
@@ -121,6 +121,27 @@ class EntradaGoogleTest extends TestCase
         $id = (int)$this->conexao->execute("SELECT id FROM users WHERE google_id = 'g-1'")->fetchColumn(0);
         $this->assertGreaterThan(0, $id);
         $this->assertSession($id, 'Auth.id');
+    }
+
+    public function testEntrarGravaOCookieDeSessaoAberta(): void
+    {
+        $this->voltarDoGoogle();
+
+        $this->assertCookie('1', 'sessao_aberta');
+        $cookie = $this->_response->getCookie('sessao_aberta');
+        $this->assertTrue($cookie['httponly'] ?? false);
+        $this->assertSame('Lax', $cookie['samesite'] ?? null);
+        $this->assertGreaterThan(time() + 300 * 86400, $cookie['expires'] ?? 0);
+    }
+
+    public function testCookieDeSessaoAbertaSoESeguroEmHttps(): void
+    {
+        $this->voltarDoGoogle();
+        $this->assertFalse($this->_response->getCookie('sessao_aberta')['secure'] ?? null);
+
+        $this->configRequest(['environment' => ['HTTPS' => 'on']]);
+        $this->voltarDoGoogle();
+        $this->assertTrue($this->_response->getCookie('sessao_aberta')['secure'] ?? null);
     }
 
     public function testVoltaParaOLinkPedido(): void
@@ -187,8 +208,22 @@ class EntradaGoogleTest extends TestCase
         $this->voltarDoGoogle();
 
         $this->assertRedirect('/entrar');
-        $this->assertFlashMessage('Esta conta não tem acesso.');
+        $this->assertSession('conta_recusada', 'Entrada.aviso');
         $this->assertSession(null, 'Auth');
+    }
+
+    public function testDepoisDeRecusarNadaAbre(): void
+    {
+        $this->contaGoogle = ['sub' => 'g-9', 'email' => 'outra@exemplo.invalido', 'email_verified' => true];
+        $this->voltarDoGoogle();
+        // Os próximos pedidos levam a sessão que a recusa deixou.
+        $this->session((array)$this->_requestSession->read());
+
+        foreach (['/pessoal', '/vr', '/'] as $rota) {
+            $this->get($rota);
+
+            $this->assertRedirectContains('/entrar', $rota);
+        }
     }
 
     public function testFalhaDoGoogleMostraNaoFoiPossivelEntrar(): void

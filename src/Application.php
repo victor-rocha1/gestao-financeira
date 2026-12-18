@@ -17,6 +17,7 @@ declare(strict_types=1);
 namespace App;
 
 use App\Middleware\HostHeaderMiddleware;
+use App\Middleware\VersaoDaSessaoMiddleware;
 use Authentication\AuthenticationService;
 use Authentication\AuthenticationServiceInterface;
 use Authentication\AuthenticationServiceProviderInterface;
@@ -119,7 +120,10 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
 
             // Login (HU-01): quem não entrou vai para /entrar e depois volta para o link pedido.
             // Fica antes do PerfilDoEnderecoMiddleware, que o plugin Financeiro põe no fim da fila.
-            ->add(new AuthenticationMiddleware($this));
+            ->add(new AuthenticationMiddleware($this))
+
+            // Sessão com versão antiga ou de usuário que não existe mais volta para a entrada (HU-02).
+            ->add(new VersaoDaSessaoMiddleware());
 
         return $middlewareQueue;
     }
