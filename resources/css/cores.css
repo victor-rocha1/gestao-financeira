@@ -1,0 +1,95 @@
+/*
+ * Paleta do VR Finanças, copiada do Guia visual do Figma e da Arquitetura.
+ * É o único lugar com cor fixa, junto com o tema.css de cada perfil (cor do menu).
+ * Componentes e telas usam só as variáveis --cor-* (o CorFixaTest confere).
+ */
+:root {
+    color-scheme: light dark;
+
+    /* Marca */
+    --cor-principal: #2167C8;
+    --cor-principal-forte: #1A55A8;
+    --cor-principal-suave: #E3EDFB;
+    --cor-sobre-principal: #FFFFFF;
+
+    /* Superfícies */
+    --cor-fundo: #EDF1F7;
+    --cor-painel: #FFFFFF;
+    --cor-rebaixada: #F5F7FB;
+    --cor-menu: #14233F;
+    --cor-menu-ativo: #24385F;
+
+    /* Linhas */
+    --cor-borda: #DAE1EC;
+    --cor-borda-controle: #8593AB;
+
+    /* Texto */
+    --cor-texto: #14233F;
+    --cor-texto-secundario: #4B5B78;
+    --cor-texto-menu: #C4D0E6;
+
+    /* Estados */
+    --cor-sucesso: #0E7564;
+    --cor-sucesso-suave: #DDF3EE;
+    --cor-atencao: #8A5206;
+    --cor-atencao-suave: #FCEFD9;
+    --cor-erro: #B3261E;
+    --cor-erro-suave: #FBE6E4;
+    --cor-info: #2167C8;
+    --cor-info-suave: #E3EDFB;
+
+    /* Cortes da barra do livre */
+    --cor-corte-pendentes: #2F9E62;
+    --cor-corte-reservas: #8657CC;
+    --cor-corte-mae: #1B7FA8;
+
+    /* Cartões (arte desenhada, decisão de 15/12/2026) */
+    --cor-cartao-inter: #E8700A;
+    --cor-cartao-bradesco: #C8102E;
+    --cor-cartao-bradesco-suave: #FBE4E7;
+    --cor-cartao-arte-inter: #FF7A00;
+    --cor-cartao-arte-inter-2: #EB6A00;
+    --cor-cartao-arte-bradesco: #0F4C81;
+    --cor-cartao-arte-bradesco-2: #2F6EA6;
+    --cor-cartao-chip: #D9DEE6;
+
+    /* Faixas do orçamento */
+    --cor-faixa-verde: #2F9E62;
+    --cor-faixa-amarela: #E3A008;
+    --cor-faixa-vermelha: #DE6B64;
+
+    /* Categorias: ícone e fundo suave */
+    --cor-categoria-azul: #2167C8;
+    --cor-categoria-verde: #2F9E62;
+    --cor-categoria-roxo: #8657CC;
+    --cor-categoria-rosa: #C2417C;
+    --cor-categoria-laranja: #E8700A;
+    --cor-categoria-petroleo: #1B7FA8;
+    --cor-categoria-cinza: #4B5B78;
+    --cor-categoria-azul-suave: #E3EDFB;
+    --cor-categoria-verde-suave: #DDF3EE;
+    --cor-categoria-roxo-suave: #EFE8FA;
+    --cor-categoria-rosa-suave: #FBE6EF;
+    --cor-categoria-laranja-suave: #FDEBDC;
+    --cor-categoria-petroleo-suave: #DFF0F7;
+    --cor-categoria-cinza-suave: #EDF1F7;
+}
+
+/* Tema escuro: só os papéis que o Design já definiu. Os outros seguem o claro. */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --cor-principal: #4C8DEB;
+        --cor-principal-suave: #1C3157;
+        --cor-fundo: #0B1424;
+        --cor-painel: #131E33;
+        --cor-menu: #0F192C;
+        --cor-texto: #E8EEF9;
+        --cor-texto-secundario: #A6B4CE;
+        --cor-sucesso: #4CC9B2;
+        --cor-atencao: #EDB45C;
+        --cor-erro: #FF9A91;
+        --cor-info: #4C8DEB;
+        --cor-info-suave: #1C3157;
+        --cor-corte-reservas: #9A70DC;
+    }
+}

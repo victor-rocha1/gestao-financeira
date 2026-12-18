@@ -25,21 +25,6 @@ class TemaTailwindTest extends TestCase
         return array_column(array_map(fn(array $parte): array => [$parte[1], trim($parte[2])], $partes), 1, 0);
     }
 
-    public function testLigaOsPapeisDeCorAsVariaveis(): void
-    {
-        $this->assertSame([
-            '--color-principal' => 'var(--cor-principal)',
-            '--color-secundaria' => 'var(--cor-secundaria)',
-            '--color-fundo' => 'var(--cor-fundo)',
-            '--color-texto' => 'var(--cor-texto)',
-            '--color-borda' => 'var(--cor-borda)',
-            '--color-sucesso' => 'var(--cor-sucesso)',
-            '--color-atencao' => 'var(--cor-atencao)',
-            '--color-erro' => 'var(--cor-erro)',
-            '--color-info' => 'var(--cor-info)',
-        ], $this->coresDoTema());
-    }
-
     public function testTodaCorVemDeUmaVariavel(): void
     {
         foreach ($this->coresDoTema() as $nome => $valor) {

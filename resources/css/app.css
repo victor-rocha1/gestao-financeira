@@ -1,20 +1,64 @@
 @import 'tailwindcss';
+@import './cores.css';
 
 @source '../../templates/**/*.php';
 @source '../../plugins/**/*.php';
 
+
 /*
- * As cores do Tailwind só leem variáveis. Os valores de --cor-* vêm do Figma
- * e de cada perfil (webroot/css/tema.css em plugins/Victor e plugins/VR). Cor fixa aqui reprova a revisão.
+ * As cores do Tailwind só leem variáveis. Os valores de --cor-* vêm do Figma (cores.css)
+ * e de cada perfil (webroot/css/tema.css em plugins/Victor e plugins/VR).
+ * Cor fixa fora dessas paletas reprova o CorFixaTest.
  */
 @theme inline {
     --color-principal: var(--cor-principal);
-    --color-secundaria: var(--cor-secundaria);
+    --color-principal-forte: var(--cor-principal-forte);
+    --color-principal-suave: var(--cor-principal-suave);
+    --color-sobre-principal: var(--cor-sobre-principal);
     --color-fundo: var(--cor-fundo);
-    --color-texto: var(--cor-texto);
+    --color-painel: var(--cor-painel);
+    --color-rebaixada: var(--cor-rebaixada);
+    --color-menu: var(--cor-menu);
+    --color-menu-ativo: var(--cor-menu-ativo);
     --color-borda: var(--cor-borda);
+    --color-borda-controle: var(--cor-borda-controle);
+    --color-texto: var(--cor-texto);
+    --color-texto-secundario: var(--cor-texto-secundario);
+    --color-texto-menu: var(--cor-texto-menu);
     --color-sucesso: var(--cor-sucesso);
+    --color-sucesso-suave: var(--cor-sucesso-suave);
     --color-atencao: var(--cor-atencao);
+    --color-atencao-suave: var(--cor-atencao-suave);
     --color-erro: var(--cor-erro);
+    --color-erro-suave: var(--cor-erro-suave);
     --color-info: var(--cor-info);
+    --color-info-suave: var(--cor-info-suave);
+    --color-corte-pendentes: var(--cor-corte-pendentes);
+    --color-corte-reservas: var(--cor-corte-reservas);
+    --color-corte-mae: var(--cor-corte-mae);
+    --color-cartao-inter: var(--cor-cartao-inter);
+    --color-cartao-bradesco: var(--cor-cartao-bradesco);
+    --color-cartao-bradesco-suave: var(--cor-cartao-bradesco-suave);
+    --color-cartao-arte-inter: var(--cor-cartao-arte-inter);
+    --color-cartao-arte-inter-2: var(--cor-cartao-arte-inter-2);
+    --color-cartao-arte-bradesco: var(--cor-cartao-arte-bradesco);
+    --color-cartao-arte-bradesco-2: var(--cor-cartao-arte-bradesco-2);
+    --color-cartao-chip: var(--cor-cartao-chip);
+    --color-faixa-verde: var(--cor-faixa-verde);
+    --color-faixa-amarela: var(--cor-faixa-amarela);
+    --color-faixa-vermelha: var(--cor-faixa-vermelha);
+    --color-categoria-azul: var(--cor-categoria-azul);
+    --color-categoria-verde: var(--cor-categoria-verde);
+    --color-categoria-roxo: var(--cor-categoria-roxo);
+    --color-categoria-rosa: var(--cor-categoria-rosa);
+    --color-categoria-laranja: var(--cor-categoria-laranja);
+    --color-categoria-petroleo: var(--cor-categoria-petroleo);
+    --color-categoria-cinza: var(--cor-categoria-cinza);
+    --color-categoria-azul-suave: var(--cor-categoria-azul-suave);
+    --color-categoria-verde-suave: var(--cor-categoria-verde-suave);
+    --color-categoria-roxo-suave: var(--cor-categoria-roxo-suave);
+    --color-categoria-rosa-suave: var(--cor-categoria-rosa-suave);
+    --color-categoria-laranja-suave: var(--cor-categoria-laranja-suave);
+    --color-categoria-petroleo-suave: var(--cor-categoria-petroleo-suave);
+    --color-categoria-cinza-suave: var(--cor-categoria-cinza-suave);
 }
