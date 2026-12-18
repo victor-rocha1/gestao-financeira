@@ -99,7 +99,7 @@ class EntradaGoogleTest extends TestCase
     private function assertNaoFoiPossivelEntrar(): void
     {
         $this->assertResponseOk();
-        $this->assertResponseContains('Não foi possível entrar.');
+        $this->assertResponseContains('<p class="aviso-fixo__titulo">Não foi possível entrar</p>');
         $this->assertResponseContains('<span>Tente de novo</span>');
         $this->assertSession(null, 'Auth');
     }

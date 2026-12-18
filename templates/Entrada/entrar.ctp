@@ -23,10 +23,11 @@ $erro ??= false;
                 <p class="entrada__texto">Use a sua conta Google.</p>
             </div>
             <?php if ($erro) : ?>
-                <p class="entrada__erro" role="alert">
-                    <?= $this->element('icone', ['nome' => 'x-circle', 'preenchido' => true]) ?>
-                    <span>Não foi possível entrar.</span>
-                </p>
+                <?= $this->element('aviso_fixo', [
+                    'tipo' => 'erro',
+                    'titulo' => 'Não foi possível entrar',
+                    'texto' => 'Tente de novo em instantes.',
+                ]) ?>
             <?php endif; ?>
             <?= $this->Form->create(null, ['url' => '/entrar/google', 'class' => 'entrada__formulario']) ?>
             <?php if ($voltar !== '/') : ?>
