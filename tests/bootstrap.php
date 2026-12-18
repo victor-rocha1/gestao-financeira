@@ -16,11 +16,11 @@ declare(strict_types=1);
  */
 
 use App\Test\BancoDeTeste;
-use Migrations\TestSuite\Migrator;
 use Cake\Chronos\Chronos;
 use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\ConnectionHelper;
+use Migrations\TestSuite\Migrator;
 
 /**
  * Test runner bootstrap.
