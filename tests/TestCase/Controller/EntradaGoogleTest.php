@@ -134,6 +134,16 @@ class EntradaGoogleTest extends TestCase
         $this->assertGreaterThan(time() + 300 * 86400, $cookie['expires'] ?? 0);
     }
 
+    public function testCookieDeSessaoAbertaSoESeguroEmHttps(): void
+    {
+        $this->voltarDoGoogle();
+        $this->assertFalse($this->_response->getCookie('sessao_aberta')['secure'] ?? null);
+
+        $this->configRequest(['environment' => ['HTTPS' => 'on']]);
+        $this->voltarDoGoogle();
+        $this->assertTrue($this->_response->getCookie('sessao_aberta')['secure'] ?? null);
+    }
+
     public function testVoltaParaOLinkPedido(): void
     {
         $this->post('/entrar/google', ['redirect' => '/vr']);

@@ -446,7 +446,13 @@ return [
      * To use database sessions, load the SQL file located at config/schema/sessions.sql
      */
     'Session' => [
-        'defaults' => 'php',
+        // Sessões em tmp/sessions, limpas pelo próprio PHP: a pasta padrão do servidor pode ser
+        // limpa por uma rotina da hospedagem a cada ~24 min e cortaria as 24 horas.
+        'defaults' => 'cake',
+        'ini' => [
+            'session.gc_probability' => 1,
+            'session.gc_divisor' => 100,
+        ],
         // Termina depois de 24 horas sem uso (HU-02). Em minutos.
         'timeout' => 1440,
     ],

@@ -6,10 +6,9 @@ namespace App\Controller;
 use App\Middleware\VersaoDaSessaoMiddleware;
 use Cake\Core\Configure;
 use Cake\Http\Cookie\Cookie;
-use Cake\Http\Cookie\CookieInterface;
 use Cake\Http\Response;
+use Cake\I18n\DateTime;
 use Cake\Log\Log;
-use DateTimeImmutable;
 use Financeiro\Middleware\PerfilDoEnderecoMiddleware;
 use League\OAuth2\Client\Provider\Google;
 use League\OAuth2\Client\Provider\GoogleUser;
@@ -145,10 +144,11 @@ class EntradaController extends AppController
 
         $this->Authentication->setIdentity(['id' => $usuario->id, 'versao_sessao' => $usuario->versao_sessao]);
         $this->response = $this->response->withCookie(Cookie::create(VersaoDaSessaoMiddleware::COOKIE, '1', [
-            'expires' => new DateTimeImmutable('+1 year'),
+            'expires' => DateTime::now()->addYears(1),
+            'path' => '/',
             'httponly' => true,
-            'secure' => !Configure::read('debug'),
-            'samesite' => CookieInterface::SAMESITE_LAX,
+            'secure' => $this->request->is('https'),
+            'samesite' => 'Lax',
         ]));
 
         return $this->redirect(self::linkInterno($salvo['voltar'] ?? '/'));
