@@ -178,7 +178,14 @@ ConnectionManager::setConfig(Configure::consume('Datasources'));
 TransportFactory::setConfig(Configure::consume('EmailTransport'));
 Mailer::setConfig(Configure::consume('Email'));
 Log::setConfig(Configure::consume('Log'));
-Security::setSalt(Configure::consume('Security.salt'));
+$salt = (string)Configure::consume('Security.salt');
+if (strlen($salt) < 32) {
+    throw new RuntimeException(
+        'Preencha SECURITY_SALT no .env com pelo menos 32 caracteres (modelo e comando no .env.example).',
+    );
+}
+Security::setSalt($salt);
+unset($salt);
 
 /*
  * Setup detectors for mobile and tablet.
