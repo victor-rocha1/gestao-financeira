@@ -6,8 +6,8 @@ namespace App\Test\TestCase\Estrutura;
 use PHPUnit\Framework\TestCase;
 
 /**
- * O MariaDB do computador roda no Docker, na versão combinada (11.4 até saber a da
- * Hostinger), com usuário e senha lidos do .env e o banco de teste criado junto.
+ * O MariaDB do computador roda no Docker, na mesma versão da Hostinger (12.3,
+ * conferida em 18/12/2026), com usuário e senha lidos do .env e o banco de teste criado junto.
  */
 class DockerComposeTest extends TestCase
 {
@@ -18,9 +18,9 @@ class DockerComposeTest extends TestCase
         return (string)file_get_contents(ROOT . DS . $caminho);
     }
 
-    public function testUsaMariadb114(): void
+    public function testUsaOMariadbDaHostinger(): void
     {
-        $this->assertStringContainsString('image: mariadb:11.4', $this->arquivo('compose.yaml'));
+        $this->assertStringContainsString('image: mariadb:12.3', $this->arquivo('compose.yaml'));
     }
 
     public function testSenhasVemDoEnv(): void
