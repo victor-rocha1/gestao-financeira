@@ -24,4 +24,9 @@ class SessaoTest extends TestCase
         $this->assertSame(1, Configure::read('Session.ini')['session.gc_probability'] ?? null);
         $this->assertSame(100, Configure::read('Session.ini')['session.gc_divisor'] ?? null);
     }
+
+    public function testCookieDaSessaoNaoMorreAoFecharONavegador(): void
+    {
+        $this->assertSame(86400, Configure::read('Session.ini')['session.cookie_lifetime'] ?? null);
+    }
 }

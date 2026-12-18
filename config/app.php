@@ -452,6 +452,8 @@ return [
         'ini' => [
             'session.gc_probability' => 1,
             'session.gc_divisor' => 100,
+            // Fechar o navegador não encerra a sessão (o ManterSessaoMiddleware renova o cookie).
+            'session.cookie_lifetime' => 86400,
         ],
         // Termina depois de 24 horas sem uso (HU-02). Em minutos.
         'timeout' => 1440,

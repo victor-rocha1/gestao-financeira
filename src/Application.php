@@ -17,6 +17,7 @@ declare(strict_types=1);
 namespace App;
 
 use App\Middleware\HostHeaderMiddleware;
+use App\Middleware\ManterSessaoMiddleware;
 use App\Middleware\VersaoDaSessaoMiddleware;
 use Authentication\AuthenticationService;
 use Authentication\AuthenticationServiceInterface;
@@ -117,6 +118,9 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             ->add(new CsrfProtectionMiddleware([
                 'httponly' => true,
             ]))
+
+            // Fechar o navegador não encerra a sessão: o cookie dela vale 24 h desde o último uso (HU-02).
+            ->add(new ManterSessaoMiddleware())
 
             // Login (HU-01): quem não entrou vai para /entrar e depois volta para o link pedido.
             // Fica antes do PerfilDoEnderecoMiddleware, que o plugin Financeiro põe no fim da fila.
