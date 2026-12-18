@@ -23,9 +23,9 @@ use Cake\Error\Middleware\ErrorHandlerMiddleware;
 use Cake\Http\MiddlewareQueue;
 use Cake\Routing\Middleware\AssetMiddleware;
 use Cake\Routing\Middleware\RoutingMiddleware;
-use Financeiro\Middleware\PerfilDoEnderecoMiddleware;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
+use Financeiro\Middleware\PerfilDoEnderecoMiddleware;
 
 /**
  * ApplicationTest class
