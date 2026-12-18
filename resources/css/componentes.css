@@ -1,0 +1,205 @@
+/*
+ * Componentes do Figma (página Componentes). Só variáveis --cor-*: nada de cor fixa.
+ * Medidas: cantos de 10 px nos controles, toque mínimo de 44 px e foco visível.
+ */
+
+body {
+    background: var(--cor-fundo);
+    color: var(--cor-texto);
+}
+
+:focus-visible {
+    outline: 2px solid var(--cor-principal);
+    outline-offset: 2px;
+}
+
+/* Botão */
+.botao {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 10px;
+    font: 600 16px/24px var(--font-sans);
+    text-decoration: none;
+    cursor: pointer;
+    transition: filter 0.15s;
+}
+
+.botao i {
+    font-size: 20px;
+}
+
+.botao:hover:not(:disabled, [aria-disabled='true']) {
+    filter: brightness(0.94);
+}
+
+.botao:disabled,
+.botao[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.botao[aria-busy='true'] {
+    opacity: 0.8;
+    cursor: progress;
+}
+
+.botao--principal {
+    background: var(--cor-principal);
+    color: var(--cor-sobre-principal);
+}
+
+.botao--secundario,
+.botao--pequeno {
+    background: var(--cor-painel);
+    color: var(--cor-texto);
+    box-shadow: inset 0 0 0 1px var(--cor-borda-controle);
+}
+
+.botao--perigo {
+    background: var(--cor-erro);
+    color: var(--cor-sobre-principal);
+}
+
+.botao--discreto {
+    min-height: 36px;
+    padding: 8px 12px;
+    background: transparent;
+    color: var(--cor-principal);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.botao--pequeno {
+    min-height: 36px;
+    padding: 8px 14px;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* Discreto e pequeno têm 36 px no Figma: a área de toque chega a 44 px por fora. */
+.botao--discreto::after,
+.botao--pequeno::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+}
+
+.botao__carregando {
+    display: inline-flex;
+    animation: girar 0.8s linear infinite;
+}
+
+@keyframes girar {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Campo (templates do FormHelper em config/formulario.php) */
+.campo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.campo__rotulo {
+    font: 600 14px/20px var(--font-sans);
+    color: var(--cor-texto);
+}
+
+.campo :is(input, select, textarea) {
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--cor-painel);
+    box-shadow: inset 0 0 0 1px var(--cor-borda-controle);
+    color: var(--cor-texto);
+    font: 400 16px/24px var(--font-sans);
+}
+
+.campo :is(input, select, textarea):focus-visible {
+    outline: 2px solid var(--cor-principal);
+    outline-offset: 0;
+}
+
+.campo :is(input, select, textarea):disabled {
+    background: var(--cor-rebaixada);
+    color: var(--cor-texto-secundario);
+    cursor: not-allowed;
+}
+
+.campo--erro :is(input, select, textarea) {
+    box-shadow: inset 0 0 0 1px var(--cor-erro);
+}
+
+.campo__erro {
+    margin: 0;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-erro);
+}
+
+/* Item de menu (Menu/Item e Menu/Item ativo) */
+.menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 208px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    color: var(--cor-texto-menu);
+    font: 400 16px/24px var(--font-sans);
+    text-decoration: none;
+}
+
+.menu-item i {
+    font-size: 20px;
+}
+
+.menu-item:hover {
+    color: var(--cor-sobre-principal);
+}
+
+.menu-item--ativo {
+    background: var(--cor-menu-ativo);
+    color: var(--cor-sobre-principal);
+    font-weight: 600;
+}
+
+/* Bolinha do perfil (Perfis) */
+.bolinha-perfil {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 32px;
+    background: var(--cor-painel);
+    box-shadow: inset 0 0 0 1px var(--cor-borda-controle);
+    color: var(--cor-texto);
+    overflow: hidden;
+}
+
+.bolinha-perfil i {
+    font-size: 32px;
+}
+
+.bolinha-perfil img {
+    width: 42px;
+    height: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .botao,
+    .botao__carregando {
+        transition: none;
+        animation: none;
+    }
+}

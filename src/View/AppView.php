@@ -39,5 +39,6 @@ class AppView extends View
     public function initialize(): void
     {
         $this->addHelper('Vite');
+        $this->addHelper('Form', ['templates' => 'formulario']);
     }
 }

@@ -5,6 +5,7 @@
 @import '@fontsource-variable/archivo';
 @import '@phosphor-icons/web/bold';
 @import '@phosphor-icons/web/fill';
+@import './componentes.css' layer(components);
 
 @source '../../templates/**/*.php';
 @source '../../plugins/**/*.php';
