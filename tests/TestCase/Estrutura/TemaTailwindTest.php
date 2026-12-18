@@ -34,8 +34,8 @@ class TemaTailwindTest extends TestCase
 
     public function testOTailwindLeAsTelasDoAppEDosPlugins(): void
     {
-        $this->assertStringContainsString("@source '../../templates/**/*.php';", $this->css());
-        $this->assertStringContainsString("@source '../../plugins/**/*.php';", $this->css());
+        $this->assertStringContainsString("@source '../../templates/**/*.ctp';", $this->css());
+        $this->assertStringContainsString("@source '../../plugins/**/*.{php,ctp}';", $this->css());
         $this->assertStringNotContainsString('blade', $this->css());
     }
 

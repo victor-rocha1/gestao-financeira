@@ -12,7 +12,7 @@ if (Configure::read('debug')) :
     $this->setLayout('dev_error');
 
     $this->assign('title', $message);
-    $this->assign('templateName', 'error400.php');
+    $this->assign('templateName', 'error400.ctp');
 
     $this->start('file');
     echo $this->element('auto_table_warning');

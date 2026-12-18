@@ -89,7 +89,7 @@ class ModulosTest extends TestCase
         $violacoes = [];
         $arquivos = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pasta, RecursiveDirectoryIterator::SKIP_DOTS));
         foreach ($arquivos as $arquivo) {
-            if ($arquivo->getExtension() !== 'php') {
+            if (!in_array($arquivo->getExtension(), ['php', 'ctp'], true)) {
                 continue;
             }
             foreach (file($arquivo->getPathname()) ?: [] as $numero => $linha) {

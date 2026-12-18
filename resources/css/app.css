@@ -8,8 +8,8 @@
 @import './componentes.css' layer(components);
 @import './vidro.css' layer(components);
 
-@source '../../templates/**/*.php';
-@source '../../plugins/**/*.php';
+@source '../../templates/**/*.ctp';
+@source '../../plugins/**/*.{php,ctp}';
 
 
 /*
