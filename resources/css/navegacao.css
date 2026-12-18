@@ -1,0 +1,410 @@
+/*
+ * Navegação (HU-04, Figma: Co-dashboard, Ce-dashboard e Ce-menu). Só variáveis --cor-*.
+ * - computador (1024 px ou mais): menu lateral de 236 px, a 14 px das bordas;
+ * - tablet (768 a 1023 px): o mesmo menu vira a faixa de ícones de 76 px;
+ * - celular (menos de 768 px): barra de baixo de 64 px, que encolhe para 50 px ao rolar.
+ * O vidro de cada peça está em vidro.css.
+ */
+
+/* Menu lateral (computador) */
+.menu-lateral {
+    position: fixed;
+    z-index: 20;
+    top: 14px;
+    bottom: 14px;
+    left: 14px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 236px;
+    padding: 18px 14px 20px;
+    border-radius: 28px;
+    overflow-y: auto;
+}
+
+.menu-lateral__perfil {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    width: 208px;
+    min-height: 44px;
+    margin-bottom: 18px;
+    padding: 4px 6px;
+    border-radius: 14px;
+    color: var(--cor-sobre-principal);
+    text-decoration: none;
+}
+
+.menu-lateral__perfil:focus-visible {
+    outline-color: var(--cor-sobre-principal);
+}
+
+.menu-lateral__perfil .bolinha-perfil {
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 24px;
+}
+
+.menu-lateral__perfil .bolinha-perfil i {
+    font-size: 24px;
+}
+
+.menu-lateral__perfil .bolinha-perfil img {
+    width: 32px;
+}
+
+.menu-lateral__nome {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.menu-lateral__perfil-nome {
+    font: 600 16px/24px var(--font-sans);
+}
+
+.menu-lateral__trocar {
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-menu);
+}
+
+.menu-lateral__perfil:hover .menu-lateral__trocar {
+    color: var(--cor-sobre-principal);
+}
+
+.menu-lateral__itens {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* Página ao lado do menu */
+.pagina {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-height: 100vh;
+    margin-left: 236px;
+    padding: 28px 40px 48px;
+}
+
+.topo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.topo__titulo {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+    font: 700 28px/34px var(--font-sans);
+    letter-spacing: -0.01em;
+}
+
+.topo__perfil {
+    display: none;
+    border-radius: 22px;
+}
+
+.topo__perfil .bolinha-perfil {
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+}
+
+.topo__perfil .bolinha-perfil i {
+    font-size: 22px;
+}
+
+.topo__perfil .bolinha-perfil img {
+    width: 30px;
+}
+
+.barra-inferior {
+    display: none;
+}
+
+/* Faixa de ícones (tablet) */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+    .menu-lateral {
+        align-items: center;
+        width: 76px;
+        padding: 14px;
+        /* A dica com o nome sai para fora da faixa. */
+        overflow: visible;
+    }
+
+    .menu-lateral__perfil {
+        justify-content: center;
+        width: 48px;
+        padding: 0;
+        border-radius: 24px;
+    }
+
+    .menu-item {
+        justify-content: center;
+        width: 48px;
+        padding: 12px;
+    }
+
+    /* O texto some da vista e continua sendo o nome do link para o leitor de tela. */
+    .menu-lateral__nome,
+    .menu-item__texto {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    /* Dica com o nome, ao passar o mouse ou ao chegar pelo teclado. */
+    .menu-lateral__perfil,
+    .menu-item {
+        position: relative;
+    }
+
+    .menu-lateral__perfil::after,
+    .menu-item::after {
+        /* O "/ ''" deixa a dica fora do nome acessível: o nome já vem do texto escondido. */
+        content: attr(data-texto) / "";
+        position: absolute;
+        z-index: 1;
+        top: 50%;
+        left: calc(100% + 16px);
+        display: none;
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: var(--cor-texto);
+        color: var(--cor-painel);
+        font: 600 14px/20px var(--font-sans);
+        white-space: nowrap;
+        transform: translateY(-50%);
+        pointer-events: none;
+    }
+
+    .menu-lateral__perfil:is(:hover, :focus-visible)::after,
+    .menu-item:is(:hover, :focus-visible)::after {
+        display: block;
+    }
+
+    .pagina {
+        margin-left: 90px;
+        padding: 28px 24px 48px;
+    }
+}
+
+/* Faixa em tela baixa (celular deitado): o menu fixo rola, e a dica, que ficaria cortada, sai. */
+@media (min-width: 768px) and (max-width: 1023.98px) and (max-height: 640px) {
+    .menu-lateral {
+        overflow-y: auto;
+    }
+
+    .menu-lateral__perfil::after,
+    .menu-item::after {
+        display: none;
+    }
+}
+
+/* Barra de baixo (celular) */
+@media (max-width: 767.98px) {
+    .menu-lateral,
+    .topo__lancar {
+        display: none;
+    }
+
+    .pagina {
+        gap: 12px;
+        margin-left: 0;
+        padding: 56px 16px 124px;
+    }
+
+    .topo__titulo {
+        font-size: 24px;
+        line-height: 30px;
+    }
+
+    .topo__perfil {
+        display: inline-flex;
+    }
+
+    .barra-inferior {
+        position: fixed;
+        z-index: 20;
+        right: 14px;
+        bottom: calc(27px + env(safe-area-inset-bottom));
+        left: 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .barra {
+        box-sizing: border-box;
+        display: flex;
+        flex: 1 1 0;
+        min-width: 0;
+        height: 64px;
+        padding: 4px;
+        border-radius: 32px;
+        transition: height 0.2s ease, padding 0.2s ease;
+    }
+
+    .barra__aba {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        min-width: 44px;
+        height: 56px;
+        border-radius: 28px;
+        color: var(--cor-texto);
+        font: 600 12px/16px var(--font-sans);
+        text-decoration: none;
+        transition: height 0.2s ease;
+    }
+
+    .barra__aba i {
+        font-size: 25px;
+    }
+
+    .barra__aba:focus-visible {
+        outline-offset: -2px;
+    }
+
+    .barra__aba--ativa {
+        background: color-mix(in srgb, var(--cor-painel) 62%, transparent);
+        color: var(--cor-principal-forte);
+    }
+
+    .barra__lancar {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: 64px;
+        height: 64px;
+        border-radius: 32px;
+        color: var(--cor-sobre-principal);
+        transition: width 0.2s ease, height 0.2s ease;
+    }
+
+    .barra__lancar i {
+        font-size: 28px;
+    }
+
+    /* Encolhida ao rolar (Alpine, componente barra): 50 px, só os ícones. */
+    .barra-inferior--encolhida .barra {
+        height: 50px;
+        padding: 3px;
+    }
+
+    .barra-inferior--encolhida .barra__aba {
+        height: 44px;
+        border-radius: 22px;
+    }
+
+    .barra-inferior--encolhida .barra__texto {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .barra-inferior--encolhida .barra__lancar {
+        width: 50px;
+        height: 50px;
+        border-radius: 25px;
+    }
+}
+
+/* No escuro, o azul forte some sobre o painel: a aba aberta usa o azul do escuro. */
+@media (max-width: 767.98px) and (prefers-color-scheme: dark) {
+    .barra__aba--ativa {
+        color: var(--cor-principal);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .barra,
+    .barra__aba,
+    .barra__lancar {
+        transition: none;
+    }
+}
+
+/* Tela "Menu" do celular (Figma: Ce-menu): painel branco de ponta a ponta. */
+.lista-menu {
+    display: flex;
+    flex-direction: column;
+    margin-inline: -16px;
+    padding: 16px 16px 18px;
+    background: var(--cor-painel);
+}
+
+.lista-menu__linha {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 0;
+    box-shadow: inset 0 1px var(--cor-borda);
+    color: var(--cor-texto);
+    text-decoration: none;
+}
+
+.lista-menu__linha > i {
+    font-size: 20px;
+    color: var(--cor-texto-secundario);
+}
+
+.lista-menu__icone {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
+}
+
+.lista-menu__icone i {
+    font-size: 20px;
+}
+
+.lista-menu__icone--principal {
+    background: var(--cor-principal-suave);
+    color: var(--cor-principal);
+}
+
+.lista-menu__icone--petroleo {
+    background: var(--cor-categoria-petroleo-suave);
+    color: var(--cor-categoria-petroleo);
+}
+
+.lista-menu__icone--sucesso {
+    background: var(--cor-sucesso-suave);
+    color: var(--cor-sucesso);
+}
+
+.lista-menu__texto {
+    flex: 1 1 0;
+    font: 600 16px/24px var(--font-sans);
+}
+
+/* No computador e no tablet, a lista fica num painel com cantos, como os demais. */
+@media (min-width: 768px) {
+    .lista-menu {
+        margin-inline: 0;
+        border-radius: 16px;
+    }
+}

@@ -44,15 +44,47 @@ class RotasTest extends TestCase
         return $rotas;
     }
 
-    public function testSemDebugSoAEntradaOGoogleEOInicioDosPerfis(): void
+    /**
+     * Rotas dos perfis: o Início, a tela Menu do celular e as seções do menu (HU-04).
+     *
+     * @return array<string>
+     */
+    private static function dosPerfis(): array
     {
-        $this->assertSame(['/', '/entrar', '/entrar/google', '/entrar/google/retorno', '/pessoal', '/vr'], $this->rotas(false));
+        $pessoal = ['menu', 'movimentacoes', 'cartoes', 'contas-a-pagar', 'contas-bancarias', 'investimentos',
+            'orcamento', 'relatorios', 'configuracoes', 'categorias', 'lancar'];
+        $vr = ['menu', 'movimentacoes', 'pagamentos', 'faturas', 'relatorios', 'categorias', 'lancar'];
+
+        return array_merge(
+            ['/pessoal', '/vr'],
+            array_map(fn(string $secao): string => '/pessoal/' . $secao, $pessoal),
+            array_map(fn(string $secao): string => '/vr/' . $secao, $vr),
+        );
+    }
+
+    /**
+     * @param array<string> $rotas
+     * @return array<string>
+     */
+    private static function ordenadas(array $rotas): array
+    {
+        sort($rotas);
+
+        return $rotas;
+    }
+
+    public function testSemDebugSoAEntradaOGoogleEAsTelasDosPerfis(): void
+    {
+        $this->assertSame(
+            self::ordenadas(array_merge(['/', '/entrar', '/entrar/google', '/entrar/google/retorno'], self::dosPerfis())),
+            $this->rotas(false),
+        );
     }
 
     public function testComDebugAConferenciaTambem(): void
     {
         $this->assertSame(
-            ['/', '/conferencia', '/entrar', '/entrar/google', '/entrar/google/retorno', '/pessoal', '/vr'],
+            self::ordenadas(array_merge(['/', '/conferencia', '/entrar', '/entrar/google', '/entrar/google/retorno'], self::dosPerfis())),
             $this->rotas(true),
         );
     }

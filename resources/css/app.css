@@ -6,6 +6,7 @@
 @import '@phosphor-icons/web/bold';
 @import '@phosphor-icons/web/fill';
 @import './componentes.css' layer(components);
+@import './navegacao.css' layer(components);
 @import './vidro.css' layer(components);
 
 @source '../../templates/**/*.ctp';

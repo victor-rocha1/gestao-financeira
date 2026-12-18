@@ -10,4 +10,14 @@ use App\Controller\AppController as BaseController;
  */
 class AppController extends BaseController
 {
+    /**
+     * Toda tela do perfil abre com o menu (layout `perfil`, HU-04).
+     *
+     * @return void
+     */
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->viewBuilder()->setLayout('perfil');
+    }
 }

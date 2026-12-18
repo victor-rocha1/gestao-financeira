@@ -1,0 +1,30 @@
+<?php
+/**
+ * Itens do menu do perfil da empresa (Figma: Co-vr-ini-cio e Ce-vr-ini-cio). O desenho é do
+ * Financeiro.menu; aqui ficam só as listas.
+ *
+ * @var \App\View\AppView $this
+ * @var string $secao Seção aberta
+ */
+use Cake\Core\Configure;
+
+echo $this->element('Financeiro.menu', [
+    'perfil' => ['nome' => Configure::read('identidade.empresa.nome'), 'imagem' => Configure::read('identidade.empresa.logo')],
+    // Até a HU-03 (popup de troca), "Trocar perfil" abre o outro perfil direto.
+    'trocarPerfil' => '/pessoal',
+    'lateral' => [
+        ['texto' => 'Início', 'icone' => 'house', 'url' => '/vr', 'secao' => 'inicio'],
+        ['texto' => 'Movimentações', 'icone' => 'list-bullets', 'url' => '/vr/movimentacoes', 'secao' => 'movimentacoes'],
+        ['texto' => 'Pagamentos', 'icone' => 'hand-coins', 'url' => '/vr/pagamentos', 'secao' => 'pagamentos'],
+        ['texto' => 'Faturas', 'icone' => 'invoice', 'url' => '/vr/faturas', 'secao' => 'faturas'],
+        ['texto' => 'Relatórios', 'icone' => 'chart-bar', 'url' => '/vr/relatorios', 'secao' => 'relatorios'],
+    ],
+    'barra' => [
+        ['texto' => 'Início', 'icone' => 'house', 'url' => '/vr', 'secao' => 'inicio'],
+        ['texto' => 'Movimentos', 'icone' => 'list-bullets', 'url' => '/vr/movimentacoes', 'secao' => 'movimentacoes'],
+        ['texto' => 'Pagamentos', 'icone' => 'hand-coins', 'url' => '/vr/pagamentos', 'secao' => 'pagamentos'],
+    ],
+    'menu' => '/vr/menu',
+    'lancar' => '/vr/lancar',
+    'secao' => $secao ?? '',
+]);
