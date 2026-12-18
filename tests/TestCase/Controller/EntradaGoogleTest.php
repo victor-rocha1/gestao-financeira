@@ -6,6 +6,8 @@ namespace App\Test\TestCase\Controller;
 use Cake\Core\Configure;
 use Cake\Database\Connection;
 use Cake\Datasource\ConnectionManager;
+use Cake\Log\Engine\ArrayLog;
+use Cake\Log\Log;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
@@ -133,11 +135,28 @@ class EntradaGoogleTest extends TestCase
 
     public function testLinkDeForaVaiParaOInicio(): void
     {
-        foreach (['https://fora.invalido', '//fora.invalido', '/\\fora.invalido'] as $link) {
+        $links = [
+            'https://fora.invalido',
+            '//fora.invalido',
+            '/\\fora.invalido',
+            "/\t/fora.invalido/://",
+            "/\n/fora.invalido/://",
+            "/\r/fora.invalido/://",
+            "/\t\\fora.invalido/://",
+            '/vr\\..\\//fora.invalido',
+        ];
+        foreach ($links as $link) {
             $this->post('/entrar/google', ['redirect' => $link]);
 
             $this->assertSession('/', 'Entrada.voltar');
         }
+    }
+
+    public function testRetornoNaoLevaParaForaComCaractereDeControle(): void
+    {
+        $this->voltarDoGoogle(voltar: "/\t/fora.invalido/://");
+
+        $this->assertRedirect('/');
     }
 
     public function testRetornoSemStateNaoEntra(): void
@@ -179,6 +198,25 @@ class EntradaGoogleTest extends TestCase
         $this->voltarDoGoogle();
 
         $this->assertNaoFoiPossivelEntrar();
+    }
+
+    public function testFalhaDoGoogleFicaNoLogSemOCodigo(): void
+    {
+        $this->contaGoogle = null;
+        Log::setConfig('entrada_teste', ['className' => ArrayLog::class, 'levels' => ['warning']]);
+
+        try {
+            $this->voltarDoGoogle();
+            /** @var \Cake\Log\Engine\ArrayLog $log */
+            $log = Log::engine('entrada_teste');
+            $linhas = implode("\n", $log->read());
+        } finally {
+            Log::drop('entrada_teste');
+        }
+
+        $this->assertStringContainsString('Entrada com o Google falhou', $linhas);
+        $this->assertStringContainsString('IdentityProviderException', $linhas);
+        $this->assertStringNotContainsString('codigo-de-teste', $linhas);
     }
 
     public function testGoogleDevolveErroNaUrl(): void

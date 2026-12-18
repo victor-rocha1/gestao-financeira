@@ -5,6 +5,7 @@ namespace App\Controller;
 
 use Cake\Core\Configure;
 use Cake\Http\Response;
+use Cake\Log\Log;
 use Financeiro\Middleware\PerfilDoEnderecoMiddleware;
 use League\OAuth2\Client\Provider\Google;
 use League\OAuth2\Client\Provider\GoogleUser;
@@ -97,7 +98,11 @@ class EntradaController extends AppController
         try {
             $token = $google->getAccessToken('authorization_code', ['code' => $code]);
             $dono = $token instanceof AccessToken ? $google->getResourceOwner($token) : null;
-        } catch (Throwable) {
+        } catch (Throwable $erro) {
+            // Só o tipo e a mensagem do erro: nunca o code nem o token.
+            $motivo = $erro::class . ': ' . mb_substr($erro->getMessage(), 0, 300);
+            Log::warning('Entrada com o Google falhou: ' . $motivo);
+
             return $this->naoFoiPossivelEntrar();
         }
         if (!$dono instanceof GoogleUser) {
@@ -133,11 +138,13 @@ class EntradaController extends AppController
     }
 
     /**
-     * Só aceita caminho do próprio sistema ("/vr/..."). Endereço de fora, "//outro" ou "/\outro" vira "/".
+     * Só aceita caminho do próprio sistema ("/vr/..."). Endereço de fora, "//outro", "/\outro" ou
+     * qualquer caractere de controle, espaço ou barra invertida (o navegador apaga TAB e quebra de
+     * linha do endereço, e "/<TAB>/outro" viraria "//outro") vira "/".
      */
     private static function linkInterno(mixed $link): string
     {
-        if (!is_string($link) || !str_starts_with($link, '/') || preg_match('#^/[/\\\\]#', $link)) {
+        if (!is_string($link) || !preg_match('#^/(?!/)[^\x00-\x20\x7F\\\\]*$#D', $link)) {
             return '/';
         }
 
