@@ -1,11 +1,9 @@
 <?php
 /**
+ * Aviso pelo Flash: $this->Flash->info().
+ *
  * @var \App\View\AppView $this
- * @var array $params
  * @var string $message
+ * @var array $params
  */
-if (!isset($params['escape']) || $params['escape'] !== false) {
-    $message = h($message);
-}
-?>
-<div class="message" onclick="this.classList.add('hidden');"><?= $message ?></div>
+echo $this->element('aviso', ['tipo' => 'info', 'message' => $message, 'params' => $params]);

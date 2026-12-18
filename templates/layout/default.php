@@ -24,7 +24,7 @@ $temTema = $plugin && Plugin::isLoaded($plugin)
     <?= $this->fetch('css') ?>
 </head>
 <body class="bg-fundo text-texto">
-    <?= $this->Flash->render() ?>
+    <div class="avisos" aria-live="polite"><?= $this->Flash->render() ?></div>
     <?= $this->fetch('content') ?>
     <?= $this->fetch('script') ?>
 </body>
