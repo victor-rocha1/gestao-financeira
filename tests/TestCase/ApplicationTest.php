@@ -25,6 +25,7 @@ use Cake\Routing\Middleware\AssetMiddleware;
 use Cake\Routing\Middleware\RoutingMiddleware;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
+use Financeiro\Middleware\PerfilDoEnderecoMiddleware;
 
 /**
  * ApplicationTest class
@@ -84,5 +85,21 @@ class ApplicationTest extends TestCase
         $this->assertInstanceOf(AssetMiddleware::class, $middleware->current());
         $middleware->seek(3);
         $this->assertInstanceOf(RoutingMiddleware::class, $middleware->current());
+    }
+
+    /**
+     * O perfil do endereço é conferido por último: depois do roteamento e do login.
+     *
+     * @return void
+     */
+    public function testPerfilDoEnderecoNoFimDaFila()
+    {
+        $app = new Application(dirname(__DIR__, 2) . '/config');
+        $app->bootstrap();
+        $app->pluginBootstrap();
+        $fila = $app->pluginMiddleware($app->middleware(new MiddlewareQueue()));
+
+        $fila->seek($fila->count() - 1);
+        $this->assertInstanceOf(PerfilDoEnderecoMiddleware::class, $fila->current());
     }
 }
