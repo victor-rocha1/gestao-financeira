@@ -87,6 +87,11 @@ if (file_exists(CONFIG . 'app_local.php')) {
 }
 
 /*
+ * Nomes do sistema, da empresa e dos perfis (config/identidade.php).
+ */
+Configure::load('identidade', 'default');
+
+/*
  * When debug = true the metadata cache should only last for a short time.
  */
 if (Configure::read('debug')) {
