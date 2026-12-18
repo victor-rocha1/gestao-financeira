@@ -1,11 +1,11 @@
-# MariaDB local, na mesma versão de suporte longo indicada pela Arquitetura.
+# MariaDB local, na mesma versão da Hostinger (12.3, de suporte longo).
 # Usuário e senhas vêm do .env (DB_USERNAME, DB_PASSWORD e DB_ROOT_PASSWORD).
 # Subir: docker compose up -d (o compose lê o .env da raiz)
 name: gestao-financeira
 
 services:
   mariadb:
-    image: mariadb:11.4
+    image: mariadb:12.3
     restart: unless-stopped
     ports:
       - "127.0.0.1:${DB_PORT:-3306}:3306"
