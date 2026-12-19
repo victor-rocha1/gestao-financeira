@@ -1,3 +1,10 @@
+# Arquivos entregues direto pelo servidor, sem passar pelo PHP (HT-05): sem buscador e sem
+# o navegador adivinhar o tipo. As páginas recebem estes e os outros cabeçalhos pelo CakePHP.
+<IfModule mod_headers.c>
+    Header always set X-Robots-Tag "noindex, nofollow"
+    Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteCond %{REQUEST_FILENAME} !-f

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Middleware\CabecalhosDeSegurancaMiddleware;
 use Cake\Core\Configure;
 use Cake\Http\Exception\NotFoundException;
 
@@ -33,5 +34,10 @@ class ConferenciaController extends AppController
         if (!Configure::read('debug')) {
             throw new NotFoundException();
         }
+        // As amostras de cor usam style="background: var(--cor-...)": só aqui, no computador.
+        $this->response = $this->response->withHeader(
+            'Content-Security-Policy',
+            CabecalhosDeSegurancaMiddleware::politica(producao: false) . "; style-src-attr 'unsafe-inline'",
+        );
     }
 }

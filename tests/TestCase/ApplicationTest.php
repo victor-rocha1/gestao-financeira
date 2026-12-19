@@ -17,11 +17,14 @@ declare(strict_types=1);
 namespace App\Test\TestCase;
 
 use App\Application;
+use App\Middleware\CabecalhosDeSegurancaMiddleware;
 use App\Middleware\HostHeaderMiddleware;
 use Authentication\Middleware\AuthenticationMiddleware;
 use Cake\Core\Configure;
 use Cake\Error\Middleware\ErrorHandlerMiddleware;
+use Cake\Http\Middleware\HttpsEnforcerMiddleware;
 use Cake\Http\Middleware\RateLimitMiddleware;
+use Cake\Http\Middleware\SecurityHeadersMiddleware;
 use Cake\Http\MiddlewareQueue;
 use Cake\Routing\Middleware\AssetMiddleware;
 use Cake\Routing\Middleware\RoutingMiddleware;
@@ -80,15 +83,21 @@ class ApplicationTest extends TestCase
 
         $middleware = $app->middleware($middleware);
 
-        $this->assertInstanceOf(ErrorHandlerMiddleware::class, $middleware->current());
-        $middleware->seek(1);
-        $this->assertInstanceOf(HostHeaderMiddleware::class, $middleware->current());
-        $middleware->seek(2);
-        $this->assertInstanceOf(RateLimitMiddleware::class, $middleware->current());
-        $middleware->seek(3);
-        $this->assertInstanceOf(AssetMiddleware::class, $middleware->current());
-        $middleware->seek(4);
-        $this->assertInstanceOf(RoutingMiddleware::class, $middleware->current());
+        // Cabeçalhos de segurança antes do tratamento de erro, para valer também nas páginas de erro (HT-05).
+        $ordem = [
+            SecurityHeadersMiddleware::class,
+            CabecalhosDeSegurancaMiddleware::class,
+            ErrorHandlerMiddleware::class,
+            HostHeaderMiddleware::class,
+            HttpsEnforcerMiddleware::class,
+            RateLimitMiddleware::class,
+            AssetMiddleware::class,
+            RoutingMiddleware::class,
+        ];
+        foreach ($ordem as $posicao => $classe) {
+            $middleware->seek($posicao);
+            $this->assertInstanceOf($classe, $middleware->current());
+        }
     }
 
     /**
