@@ -1,0 +1,47 @@
+<?php
+/**
+ * Linha com ícone e seta (Figma: Configurações e Menu do celular): o ícone numa bolinha
+ * colorida, o título, a descrição e a seta.
+ *
+ * Com `url`, é um link; com `tipo`, um botão (dentro de um formulário ou abrindo um modal);
+ * sem nenhum dos dois, só texto, sem seta.
+ *
+ * @var \App\View\AppView $this
+ * @var string $titulo
+ * @var string|null $descricao
+ * @var string $icone Nome do ícone Phosphor
+ * @var string $cor principal (padrão), petroleo ou sucesso, como no Figma
+ * @var array|string|null $url
+ * @var string|null $tipo submit ou button
+ * @var array<string, string> $atributos Extras, como os do Alpine. Não trocam classe, tipo nem endereço.
+ */
+$cor ??= 'principal';
+if (!in_array($cor, ['principal', 'petroleo', 'sucesso'], true)) {
+    throw new InvalidArgumentException("Cor de linha desconhecida: $cor");
+}
+$tipo ??= null;
+if ($tipo !== null && !in_array($tipo, ['submit', 'button'], true)) {
+    throw new InvalidArgumentException("Tipo de linha desconhecido: $tipo");
+}
+$extras = $this->Html->templater()->formatAttributes($atributos ?? [], ['class', 'type', 'href']);
+
+ob_start();
+?>
+    <span class="linha__icone linha__icone--<?= $cor ?>"><?= $this->element('icone', ['nome' => $icone, 'preenchido' => true]) ?></span>
+    <span class="linha__texto">
+        <span class="linha__titulo"><?= h($titulo) ?></span>
+        <?php if (!empty($descricao)) : ?>
+            <span class="linha__descricao"><?= h($descricao) ?></span>
+        <?php endif; ?>
+    </span>
+<?php
+$conteudo = (string)ob_get_clean();
+$seta = $this->element('icone', ['nome' => 'caret-right']);
+?>
+<?php if (!empty($url)) : ?>
+<a class="linha" href="<?= h($this->Url->build($url)) ?>"<?= $extras ?>><?= $conteudo ?><?= $seta ?></a>
+<?php elseif ($tipo !== null) : ?>
+<button type="<?= $tipo ?>" class="linha"<?= $extras ?>><?= $conteudo ?><?= $seta ?></button>
+<?php else : ?>
+<div class="linha"<?= $extras ?>><?= $conteudo ?></div>
+<?php endif; ?>

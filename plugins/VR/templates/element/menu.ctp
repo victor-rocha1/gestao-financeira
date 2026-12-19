@@ -20,6 +20,8 @@ echo $this->element('Financeiro.menu', [
         ['texto' => 'Pagamentos', 'icone' => 'hand-coins', 'url' => '/vr/pagamentos', 'secao' => 'pagamentos'],
         ['texto' => 'Faturas', 'icone' => 'invoice', 'url' => '/vr/faturas', 'secao' => 'faturas'],
         ['texto' => 'Relatórios', 'icone' => 'chart-bar', 'url' => '/vr/relatorios', 'secao' => 'relatorios'],
+        // Configurações também na empresa, para sair de qualquer perfil (HU-05).
+        ['texto' => 'Configurações', 'icone' => 'gear', 'url' => '/vr/configuracoes', 'secao' => 'configuracoes'],
     ],
     'barra' => [
         ['texto' => 'Início', 'icone' => 'house', 'url' => '/vr', 'secao' => 'inicio'],

@@ -16,7 +16,7 @@ class ListaMenuTest extends TestCase
 {
     use LerHtmlTrait;
 
-    private const LINHA = "//a[contains(@class,'lista-menu__linha')]";
+    private const LINHA = "//a[contains(concat(' ', normalize-space(@class), ' '), ' linha ')]";
 
     protected function setUp(): void
     {
@@ -52,9 +52,9 @@ class ListaMenuTest extends TestCase
             ['texto' => 'Gama', 'icone' => 'chart-line-up', 'url' => '/teste/c', 'cor' => 'sucesso'],
         ]);
 
-        $this->assertCount(1, $this->nos($html, "//span[contains(@class,'lista-menu__icone--principal')]"));
-        $this->assertCount(1, $this->nos($html, "//span[contains(@class,'lista-menu__icone--petroleo')]"));
-        $this->assertCount(1, $this->nos($html, "//span[contains(@class,'lista-menu__icone--sucesso')]"));
+        $this->assertCount(1, $this->nos($html, "//span[contains(@class,'linha__icone--principal')]"));
+        $this->assertCount(1, $this->nos($html, "//span[contains(@class,'linha__icone--petroleo')]"));
+        $this->assertCount(1, $this->nos($html, "//span[contains(@class,'linha__icone--sucesso')]"));
     }
 
     public function testCorDesconhecidaFalha(): void

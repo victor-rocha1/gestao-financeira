@@ -95,4 +95,25 @@ class UsuariosTableTest extends TestCase
         $this->assertNull($this->usuarios->autorizado('g-2', 'pessoa@exemplo.invalido', true));
         $this->assertSame('g-1', $this->googleId($id));
     }
+
+    private function versao(int $id): int
+    {
+        return (int)$this->conexao->execute('SELECT versao_sessao FROM users WHERE id = ?', [$id])->fetchColumn(0);
+    }
+
+    /**
+     * "Sair de todos os aparelhos" (HU-05): a versão da sessão sobe em 1, só da pessoa.
+     */
+    public function testEncerrarSessoesAumentaSoDaPessoa(): void
+    {
+        $id = $this->cadastrar();
+        $this->conexao->insert('users', ['name' => 'Outra pessoa', 'email' => 'outra@exemplo.invalido']);
+        $outra = (int)$this->conexao->getDriver()->lastInsertId();
+
+        $this->usuarios->encerrarSessoes($id);
+        $this->usuarios->encerrarSessoes($id);
+
+        $this->assertSame(3, $this->versao($id));
+        $this->assertSame(1, $this->versao($outra));
+    }
 }

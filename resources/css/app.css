@@ -8,6 +8,7 @@
 @import './componentes.css' layer(components);
 @import './navegacao.css' layer(components);
 @import './vidro.css' layer(components);
+@import './telas.css' layer(components);
 
 @source '../../templates/**/*.ctp';
 @source '../../plugins/**/*.{php,ctp}';

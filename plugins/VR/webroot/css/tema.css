@@ -7,7 +7,7 @@
     --cor-menu-ativo: #123F80;
 }
 
-/* Escuro (só quando escolhido, HU-05): o Design não define outro azul, então vale o
+/* Escuro (só quando escolhido em Preferências): o Design não define outro azul, então vale o
    mesmo. Precisa estar aqui: o seletor do escuro do cores.css pesa mais que o :root. */
 :root[data-tema="escuro"] {
     --cor-menu: #1A55A8;

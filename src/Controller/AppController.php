@@ -17,6 +17,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use Cake\Controller\Controller;
+use Cake\Event\EventInterface;
 
 /**
  * Application Controller
@@ -49,5 +50,20 @@ class AppController extends Controller
          * see https://book.cakephp.org/5/en/controllers/components/form-protection.html
          */
         //$this->loadComponent('FormProtection');
+    }
+
+    /**
+     * Página de quem entrou não fica guardada no navegador: depois de Sair (HU-05), o Voltar
+     * não mostra a última tela a quem pegar o aparelho.
+     *
+     * @param \Cake\Event\EventInterface<\Cake\Controller\Controller> $event
+     * @return void
+     */
+    public function beforeRender(EventInterface $event): void
+    {
+        parent::beforeRender($event);
+        if ($this->request->getAttribute('identity') !== null) {
+            $this->response = $this->response->withDisabledCache();
+        }
     }
 }

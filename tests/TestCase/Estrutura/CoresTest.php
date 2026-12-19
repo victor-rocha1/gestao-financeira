@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 class CoresTest extends TestCase
 {
     /**
-     * O tema escuro só vale com este seletor, que a escolha em Configurações (HU-05) liga.
+     * O tema escuro só vale com este seletor, que a chave "Tema escuro" de Configurações > Preferências liga.
      */
     public const ESCURO_ESCOLHIDO = ':root[data-tema="escuro"]';
 
@@ -168,7 +168,7 @@ class CoresTest extends TestCase
 
     /**
      * O claro é o padrão, como no Figma. O escuro não liga sozinho pela preferência do
-     * aparelho: só por escolha, em Configurações (HU-05).
+     * aparelho: só por escolha, em Configurações > Preferências (história futura).
      */
     public function testClaroEPadraoEOEscuroSoPorEscolha(): void
     {

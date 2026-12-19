@@ -12,6 +12,7 @@ return function (RouteBuilder $routes): void {
     $routes->plugin('Victor', ['path' => '/pessoal'], function (RouteBuilder $rotas): void {
         $rotas->get('/', ['controller' => 'Inicio', 'action' => 'index', 'perfil' => 'pessoal']);
         $rotas->get('/menu', ['controller' => 'Secoes', 'action' => 'menu', 'perfil' => 'pessoal']);
+        $rotas->get('/configuracoes', ['controller' => 'Configuracoes', 'action' => 'index', 'perfil' => 'pessoal']);
         // Seções que ainda mostram "Em breve": cada história troca a sua pela tela de verdade.
         foreach (array_keys(SecoesController::SECOES) as $secao) {
             $rotas->get('/' . $secao, ['controller' => 'Secoes', 'action' => 'emBreve', 'perfil' => 'pessoal', 'secao' => $secao]);

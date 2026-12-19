@@ -1,0 +1,49 @@
+/*
+ * Arrumação de telas inteiras. Os pedaços reutilizáveis ficam no componentes.css.
+ */
+
+/*
+ * Configurações (HU-05; Figma: Co-configurac-o-es e Ce-configurac-o-es).
+ * Computador: duas colunas (620 e 486), Preferências e Pessoas à esquerda, Dados e Segurança
+ * à direita. Celular: uma coluna, os blocos de ponta a ponta com 12 de espaço.
+ */
+.configuracoes {
+    display: grid;
+    gap: 18px;
+}
+
+.configuracoes__coluna {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.configuracoes__em-breve {
+    margin: 0;
+    padding: 10px 0;
+    box-shadow: inset 0 1px var(--cor-borda);
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.configuracoes form {
+    display: contents;
+}
+
+@media (min-width: 1024px) {
+    .configuracoes {
+        grid-template-columns: minmax(0, 620fr) minmax(0, 486fr);
+        align-items: start;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .configuracoes,
+    .configuracoes__coluna {
+        gap: 12px;
+    }
+
+    .configuracoes {
+        margin-inline: -16px;
+    }
+}
