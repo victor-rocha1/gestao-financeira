@@ -12,6 +12,7 @@ use Cake\Core\Configure;
 <head>
     <?= $this->Html->charset() ?>
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
     <title><?= h(Configure::read('identidade.sistema')) ?></title>
     <?= $this->fetch('meta') ?>
 </head>

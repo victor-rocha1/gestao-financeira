@@ -53,6 +53,7 @@
         ],
         "cs-check": "phpcs --colors -p",
         "cs-fix": "phpcbf --colors -p",
+        "segredos": "phpunit --colors=always --filter SemSegredosNoRepositorioTest",
         "test": "phpunit --colors=always"
     }
 }

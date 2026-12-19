@@ -17,6 +17,7 @@ $temTema = $plugin && Plugin::isLoaded($plugin)
 <head>
     <?= $this->Html->charset() ?>
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
     <title><?= h(Configure::read('identidade.sistema')) ?></title>
     <?= $this->Vite->recursos(['resources/css/app.css', 'resources/js/app.js']) ?>
     <?= $temTema ? $this->Html->css($plugin . '.tema') : '' ?>
