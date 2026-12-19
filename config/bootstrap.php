@@ -36,6 +36,7 @@ use App\Ambiente;
 use Cake\Cache\Cache;
 use Cake\Core\Configure;
 use Cake\Core\Configure\Engine\PhpConfig;
+use Cake\Database\TypeFactory;
 use Cake\Datasource\ConnectionManager;
 use Cake\Error\ErrorTrap;
 use Cake\Error\ExceptionTrap;
@@ -218,6 +219,17 @@ ServerRequest::addDetector('tablet', function ($request) {
 // \Cake\Database\TypeFactory::build('timestampfractional')->useLocaleParser();
 // \Cake\Database\TypeFactory::build('datetimetimezone')->useLocaleParser();
 // \Cake\Database\TypeFactory::build('timestamptimezone')->useLocaleParser();
+
+/*
+ * A conexão conversa com o banco em UTC ('timezone' => 'UTC' em config/app.php), e o sistema
+ * no fuso America/Sao_Paulo. Datas com hora vão para o banco em UTC e voltam no fuso do
+ * sistema, como o CURRENT_TIMESTAMP do próprio banco (HT-07).
+ */
+foreach (['datetime', 'datetimefractional', 'timestamp', 'timestampfractional'] as $tipo) {
+    /** @var \Cake\Database\Type\DateTimeType $conversor */
+    $conversor = TypeFactory::build($tipo);
+    $conversor->setDatabaseTimezone('UTC');
+}
 
 /*
  * Custom Inflector rules, can be set to correctly pluralize or singularize

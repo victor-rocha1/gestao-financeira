@@ -1,0 +1,469 @@
+<?php
+declare(strict_types=1);
+
+namespace Financeiro\Action;
+
+use App\Apoio\Dinheiro;
+use Cake\Database\Exception\QueryException;
+use Cake\I18n\Date;
+use Cake\I18n\DateTime;
+use Cake\ORM\Locator\LocatorAwareTrait;
+use Financeiro\Action\Exception\EnvioRepetidoException;
+use Financeiro\Action\Exception\LancamentoDesatualizadoException;
+use Financeiro\Action\Exception\LancamentoRecusadoException;
+use Financeiro\Enum\TipoLancamento;
+use Financeiro\Model\Entity\Lancamento;
+use OverflowException;
+use PDOException;
+
+/**
+ * A única porta que grava dinheiro (HT-07): cria, edita e exclui um lançamento com as
+ * linhas, tudo ou nada, no perfil aberto. As linhas de um lançamento somam zero.
+ *
+ * As Tables Lancamentos e LinhasLancamento recusam gravar ou apagar com a porta fechada;
+ * ela só abre durante a transação de uma operação desta classe.
+ *
+ * Dados de um lançamento:
+ * - `chave_envio` (só ao criar): o identificador do formulário, um UUID;
+ * - `tipo` (TipoLancamento), `data` (Y-m-d), `descricao`, `parcelas` e `valor_total_centavos`;
+ * - `linhas`: cada uma com `conta_id` ou `categoria_id`, `valor_centavos` (inteiro, nunca zero)
+ *   e, na categoria, `competencia` (Y-m-01). Opcionais: `fatura_id`, `parcela` e
+ *   `guardado_em_conta_id`.
+ */
+final class GravarLancamento
+{
+    use LocatorAwareTrait;
+
+    /**
+     * Primeiro dia do sistema. Antes dele, só a Abertura lança (a posição de 31/12/2026).
+     */
+    public const INICIO = '2027-01-01';
+
+    private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
+
+    private const CAMPOS_DA_LINHA_OPCIONAIS = ['fatura_id', 'parcela', 'guardado_em_conta_id'];
+
+    /**
+     * Índice que barra a mesma chave_envio duas vezes no perfil, e o código do erro no MariaDB.
+     */
+    private const INDICE_DA_CHAVE = 'lancamentos_perfil_id_chave_envio_unico';
+
+    private const CHAVE_DUPLICADA = 1062;
+
+    private static int $operacoesAbertas = 0;
+
+    private readonly DateTime $agora;
+
+    /**
+     * @param \Cake\I18n\Date $hoje O dia de hoje no fuso America/Sao_Paulo.
+     * @param int|null $usuarioId Quem grava, para o histórico. Vazio se for o sistema.
+     * @param \Cake\I18n\DateTime|null $agora A hora da exclusão. Vazio: a hora atual.
+     */
+    public function __construct(
+        private readonly Date $hoje,
+        private readonly ?int $usuarioId = null,
+        ?DateTime $agora = null,
+    ) {
+        $this->agora = $agora ?? DateTime::now();
+    }
+
+    /**
+     * Se há uma operação desta Action em andamento (as Tables conferem antes de gravar).
+     */
+    public static function portaAberta(): bool
+    {
+        return self::$operacoesAbertas > 0;
+    }
+
+    /**
+     * Grava um lançamento novo com as linhas.
+     *
+     * @param array<string, mixed> $dados
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     * @throws \Financeiro\Action\Exception\EnvioRepetidoException
+     */
+    public function criar(array $dados): Lancamento
+    {
+        $limpos = $this->conferir($dados, true);
+
+        return $this->naPorta(function () use ($limpos): Lancamento {
+            $tabela = $this->fetchTable('Financeiro.Lancamentos');
+            $lancamento = $tabela->newEmptyEntity();
+            $lancamento->patch($limpos['lancamento'], ['guard' => false]);
+            // Quem decide o envio repetido é o índice único: vale também para dois toques
+            // ao mesmo tempo, que uma consulta antes deixaria passar.
+            try {
+                $tabela->saveOrFail($lancamento);
+            } catch (QueryException $erro) {
+                if ($this->chaveRepetida($erro)) {
+                    throw new EnvioRepetidoException('Este lançamento já foi gravado.', 0, $erro);
+                }
+                throw $erro;
+            }
+            $this->gravarLinhas($lancamento->id, $limpos['linhas']);
+            $this->registrar('criou', $lancamento->id, null, $this->retrato($lancamento->id));
+
+            return $this->carregar($lancamento->id);
+        });
+    }
+
+    /**
+     * Troca os dados e as linhas de um lançamento, se ninguém salvou depois da versão lida.
+     *
+     * @param array<string, mixed> $dados
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     * @throws \Financeiro\Action\Exception\LancamentoDesatualizadoException
+     */
+    public function editar(int $id, int $versao, array $dados): Lancamento
+    {
+        $limpos = $this->conferir($dados, false);
+
+        return $this->naPorta(function () use ($id, $versao, $limpos): Lancamento {
+            $lancamento = $this->travar($id, $versao);
+            $antes = $this->retrato($id);
+            $linhas = $this->fetchTable('Financeiro.LinhasLancamento');
+            foreach ($linhas->find()->where([$linhas->aliasField('lancamento_id') => $id])->all() as $linha) {
+                $linhas->deleteOrFail($linha);
+            }
+            $lancamento->patch($limpos['lancamento'], ['guard' => false]);
+            $lancamento->set('versao', $versao + 1);
+            $this->fetchTable('Financeiro.Lancamentos')->saveOrFail($lancamento);
+            $this->gravarLinhas($id, $limpos['linhas']);
+            $this->registrar('editou', $id, $antes, $this->retrato($id));
+
+            return $this->carregar($id);
+        });
+    }
+
+    /**
+     * Exclui o lançamento de forma reversível: sai dos cálculos, e as linhas ficam guardadas.
+     *
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     * @throws \Financeiro\Action\Exception\LancamentoDesatualizadoException
+     */
+    public function excluir(int $id, int $versao): Lancamento
+    {
+        return $this->naPorta(function () use ($id, $versao): Lancamento {
+            $lancamento = $this->travar($id, $versao);
+            $antes = $this->retrato($id);
+            $lancamento->patch(['deleted_at' => $this->agora, 'versao' => $versao + 1], ['guard' => false]);
+            $this->fetchTable('Financeiro.Lancamentos')->saveOrFail($lancamento);
+            $this->registrar('excluiu', $id, $antes, $this->retrato($id));
+
+            return $this->carregar($id);
+        });
+    }
+
+    /**
+     * Se o erro do banco é a chave_envio repetida no perfil.
+     */
+    private function chaveRepetida(QueryException $erro): bool
+    {
+        $doBanco = $erro->getPrevious();
+
+        return $doBanco instanceof PDOException
+            && (int)($doBanco->errorInfo[1] ?? 0) === self::CHAVE_DUPLICADA
+            && str_contains($doBanco->getMessage(), self::INDICE_DA_CHAVE);
+    }
+
+    /**
+     * Roda a operação numa transação, com a porta aberta só durante ela.
+     *
+     * @param callable(): \Financeiro\Model\Entity\Lancamento $operacao
+     */
+    private function naPorta(callable $operacao): Lancamento
+    {
+        self::$operacoesAbertas++;
+        try {
+            /** @var \Financeiro\Model\Entity\Lancamento */
+            return $this->fetchTable('Financeiro.Lancamentos')->getConnection()->transactional($operacao);
+        } finally {
+            self::$operacoesAbertas--;
+        }
+    }
+
+    /**
+     * Lê o lançamento do perfil aberto travando a linha até o fim da transação, e confere
+     * que não foi excluído e que a versão é a lida pelo formulário.
+     */
+    private function travar(int $id, int $versao): Lancamento
+    {
+        $tabela = $this->fetchTable('Financeiro.Lancamentos');
+        /** @var \Financeiro\Model\Entity\Lancamento|null $lancamento */
+        $lancamento = $tabela->find()
+            ->where([$tabela->aliasField('id') => $id])
+            ->epilog('FOR UPDATE')
+            ->first();
+        if ($lancamento === null || $lancamento->deleted_at !== null) {
+            throw new LancamentoRecusadoException('Lançamento não encontrado.');
+        }
+        if ($lancamento->versao !== $versao) {
+            throw new LancamentoDesatualizadoException(
+                'Este lançamento foi alterado em outro aparelho. Atualize a página para ver a versão atual.',
+            );
+        }
+
+        return $lancamento;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $linhas
+     */
+    private function gravarLinhas(int $lancamentoId, array $linhas): void
+    {
+        $tabela = $this->fetchTable('Financeiro.LinhasLancamento');
+        foreach ($linhas as $dados) {
+            $linha = $tabela->newEmptyEntity();
+            $linha->patch(['lancamento_id' => $lancamentoId] + $dados, ['guard' => false]);
+            $tabela->saveOrFail($linha);
+        }
+    }
+
+    /**
+     * O lançamento do perfil aberto, com as linhas.
+     */
+    private function carregar(int $id): Lancamento
+    {
+        return $this->fetchTable('Financeiro.Lancamentos')->get($id, contain: ['Linhas']);
+    }
+
+    /**
+     * Como o lançamento está no banco, com as linhas, para o histórico.
+     *
+     * @return array<string, mixed>
+     */
+    private function retrato(int $id): array
+    {
+        $lancamento = $this->carregar($id);
+        $linhas = [];
+        foreach ($lancamento->linhas as $linha) {
+            $linhas[] = [
+                'id' => $linha->id,
+                'conta_id' => $linha->conta_id,
+                'categoria_id' => $linha->categoria_id,
+                'valor_centavos' => $linha->valor_centavos,
+                'competencia' => $linha->competencia?->format('Y-m-d'),
+                'fatura_id' => $linha->fatura_id,
+                'parcela' => $linha->parcela,
+                'guardado_em_conta_id' => $linha->guardado_em_conta_id,
+            ];
+        }
+
+        return [
+            'tipo' => $lancamento->tipo,
+            'data' => $lancamento->data->format('Y-m-d'),
+            'descricao' => $lancamento->descricao,
+            'parcelas' => $lancamento->parcelas,
+            'valor_total_centavos' => $lancamento->valor_total_centavos,
+            'versao' => $lancamento->versao,
+            'deleted_at' => $lancamento->deleted_at?->format('Y-m-d H:i:s'),
+            'linhas' => $linhas,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed>|null $antes
+     * @param array<string, mixed>|null $depois
+     */
+    private function registrar(string $acao, int $id, ?array $antes, ?array $depois): void
+    {
+        $historico = $this->fetchTable('Financeiro.HistoricoAlteracoes');
+        $registro = $historico->newEmptyEntity();
+        $registro->patch([
+            'user_id' => $this->usuarioId,
+            'entidade' => 'lancamentos',
+            'entidade_id' => $id,
+            'acao' => $acao,
+            'antes' => $antes,
+            'depois' => $depois,
+        ], ['guard' => false]);
+        $historico->saveOrFail($registro);
+    }
+
+    /**
+     * Confere os dados e devolve só os campos que serão gravados, já convertidos.
+     *
+     * @param array<string, mixed> $dados
+     * @return array{lancamento: array<string, mixed>, linhas: array<int, array<string, mixed>>}
+     */
+    private function conferir(array $dados, bool $novo): array
+    {
+        $lancamento = [];
+        if ($novo) {
+            $chave = $dados['chave_envio'] ?? null;
+            if (!is_string($chave) || !preg_match(self::UUID, $chave)) {
+                $this->recusar('Envio sem identificação. Abra o formulário de novo.');
+            }
+            $lancamento['chave_envio'] = strtolower($chave);
+        }
+
+        $tipo = is_string($dados['tipo'] ?? null) ? TipoLancamento::tryFrom($dados['tipo']) : null;
+        if ($tipo === null) {
+            $this->recusar('Tipo de lançamento desconhecido.');
+        }
+        $lancamento['tipo'] = $tipo->value;
+
+        $data = $this->data($dados['data'] ?? null);
+        if ($data === null) {
+            $this->recusar('Data inválida.');
+        }
+        if ($data->greaterThan($this->hoje)) {
+            $this->recusar('Não é possível lançar com data futura.');
+        }
+        if ($data->lessThan(new Date(self::INICIO)) && $tipo !== TipoLancamento::Abertura) {
+            $this->recusar('Antes de 01/01/2027, só pela Abertura.');
+        }
+        $lancamento['data'] = $data;
+
+        $total = $dados['valor_total_centavos'] ?? null;
+        if (!is_int($total) || $total <= 0) {
+            $this->recusar('O valor precisa ser em centavos inteiros, maior que zero.');
+        }
+        if ($total > Dinheiro::MAXIMO_CENTAVOS) {
+            $this->recusar('Valor grande demais.');
+        }
+        $lancamento['valor_total_centavos'] = $total;
+
+        $descricao = $dados['descricao'] ?? null;
+        $descricao = is_string($descricao) ? trim($descricao) : null;
+        if ($descricao !== null && mb_strlen($descricao) > 160) {
+            $this->recusar('A descrição tem até 160 caracteres.');
+        }
+        $lancamento['descricao'] = $descricao === '' ? null : $descricao;
+
+        $parcelas = $dados['parcelas'] ?? 1;
+        if (!is_int($parcelas) || $parcelas < 1 || $parcelas > 255) {
+            $this->recusar('Parcelas inválidas.');
+        }
+        $lancamento['parcelas'] = $parcelas;
+
+        $linhas = $this->conferirLinhas($dados['linhas'] ?? null);
+        // À vista, o total digitado é o que entrou numa ponta e saiu da outra. No parcelado,
+        // a conta entra com as parcelas (HU-15).
+        $positivas = array_filter(array_column($linhas, 'valor_centavos'), fn(int $valor): bool => $valor > 0);
+        if ($parcelas === 1 && Dinheiro::somar(...$positivas) !== $total) {
+            $this->recusar('O valor total não bate com as linhas.');
+        }
+        $this->conferirReferencias($linhas);
+
+        return ['lancamento' => $lancamento, 'linhas' => $linhas];
+    }
+
+    /**
+     * Contas, categorias e faturas das linhas precisam existir no perfil aberto. O banco também
+     * recusa (chaves estrangeiras por perfil), mas aqui a recusa sai com mensagem.
+     *
+     * @param array<int, array<string, mixed>> $linhas
+     */
+    private function conferirReferencias(array $linhas): void
+    {
+        $tabelas = [
+            'Financeiro.Contas' => ['conta_id', 'guardado_em_conta_id'],
+            'Financeiro.Categorias' => ['categoria_id'],
+            'Financeiro.Faturas' => ['fatura_id'],
+        ];
+        foreach ($tabelas as $nome => $campos) {
+            $ids = [];
+            foreach ($campos as $campo) {
+                $ids = array_merge($ids, array_filter(array_column($linhas, $campo), 'is_int'));
+            }
+            $ids = array_values(array_unique($ids));
+            if ($ids === []) {
+                continue;
+            }
+            $tabela = $this->fetchTable($nome);
+            if ($tabela->find()->where([$tabela->aliasField('id') . ' IN' => $ids])->count() !== count($ids)) {
+                $this->recusar('Conta, categoria ou fatura não encontrada neste perfil.');
+            }
+        }
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function conferirLinhas(mixed $linhas): array
+    {
+        if (!is_array($linhas) || count($linhas) < 2) {
+            $this->recusar('O lançamento precisa de pelo menos duas linhas.');
+        }
+        $limpas = [];
+        foreach ($linhas as $linha) {
+            if (!is_array($linha)) {
+                $this->recusar('Linha inválida.');
+            }
+            $valor = $linha['valor_centavos'] ?? null;
+            if (!is_int($valor) || $valor === 0) {
+                $this->recusar('Cada linha precisa de um valor em centavos inteiros, diferente de zero.');
+            }
+            if (abs($valor) > Dinheiro::MAXIMO_CENTAVOS) {
+                $this->recusar('Valor grande demais.');
+            }
+            $conta = $linha['conta_id'] ?? null;
+            $categoria = $linha['categoria_id'] ?? null;
+            if (($conta === null) === ($categoria === null) || !is_int($conta ?? $categoria)) {
+                $this->recusar('Cada linha é de uma conta ou de uma categoria.');
+            }
+            $competencia = null;
+            if ($categoria !== null) {
+                $competencia = $this->data($linha['competencia'] ?? null);
+                if ($competencia === null || $competencia->day !== 1) {
+                    $this->recusar('A linha da categoria precisa do mês de competência.');
+                }
+            }
+            $limpa = [
+                'conta_id' => $conta,
+                'categoria_id' => $categoria,
+                'valor_centavos' => $valor,
+                'competencia' => $competencia,
+            ];
+            foreach (self::CAMPOS_DA_LINHA_OPCIONAIS as $campo) {
+                $opcional = $linha[$campo] ?? null;
+                if ($opcional !== null && !is_int($opcional)) {
+                    $this->recusar('Linha inválida.');
+                }
+                $limpa[$campo] = $opcional;
+            }
+            if ($limpa['parcela'] !== null && ($limpa['parcela'] < 1 || $limpa['parcela'] > 255)) {
+                $this->recusar('Parcela inválida.');
+            }
+            $limpas[] = $limpa;
+        }
+
+        try {
+            $soma = Dinheiro::somar(...array_column($limpas, 'valor_centavos'));
+        } catch (OverflowException) {
+            $this->recusar('Valor grande demais.');
+        }
+        if ($soma !== 0) {
+            $this->recusar('As linhas não somam zero.');
+        }
+
+        return $limpas;
+    }
+
+    /**
+     * Uma data no formato Y-m-d (ou já como Date). Vazio se não for uma data válida.
+     */
+    private function data(mixed $valor): ?Date
+    {
+        if ($valor instanceof Date) {
+            return $valor;
+        }
+        if (!is_string($valor) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $valor, $partes)) {
+            return null;
+        }
+        if (!checkdate((int)$partes[2], (int)$partes[3], (int)$partes[1])) {
+            return null;
+        }
+
+        return new Date($valor);
+    }
+
+    /**
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     */
+    private function recusar(string $mensagem): never
+    {
+        throw new LancamentoRecusadoException($mensagem);
+    }
+}
