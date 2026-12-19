@@ -35,6 +35,7 @@ class MenuTest extends TestCase
         return $this->view->element('Financeiro.menu', $troca + [
             'perfil' => ['nome' => 'Perfil de teste', 'imagem' => null],
             'trocarPerfil' => '/outro',
+            'escolherPerfil' => 'escolher-perfil',
             'lateral' => [
                 ['texto' => 'Alfa', 'icone' => 'house', 'url' => '/teste', 'secao' => 'a'],
                 ['texto' => 'Beta', 'icone' => 'credit-card', 'url' => '/teste/b', 'secao' => 'b'],
@@ -104,6 +105,24 @@ class MenuTest extends TestCase
 
         $this->assertCount(0, $this->nos($html . $topo, "//a[contains(@class,'menu-lateral__perfil') or contains(@class,'topo__perfil')]//*[@role='img']"));
         $this->assertCount(2, $this->nos($html . $topo, "//*[contains(@class,'bolinha-perfil')][@aria-hidden='true']"));
+    }
+
+    public function testBolinhaAbreOPopup(): void
+    {
+        $html = $this->menu() . $this->view->fetch('topo');
+        $bolinhas = $this->nos($html, "//a[contains(@class,'menu-lateral__perfil') or contains(@class,'topo__perfil')]");
+
+        $this->assertCount(2, $bolinhas);
+        foreach ($bolinhas as $bolinha) {
+            $this->assertSame('dialog', $bolinha->getAttribute('aria-haspopup'));
+            $this->assertSame('modal', $bolinha->getAttribute('x-data'));
+            $this->assertSame('escolher-perfil', $bolinha->getAttribute('data-modal'));
+            // Sem .prevent: o abrir deixa o Ctrl+clique abrir o link numa aba nova.
+            $this->assertSame('abrir', $bolinha->getAttribute('x-on:click'));
+            $this->assertFalse($bolinha->hasAttribute('x-on:click.prevent'));
+            // Sem JavaScript, o link continua levando ao outro perfil.
+            $this->assertSame('/outro', $bolinha->getAttribute('href'));
+        }
     }
 
     public function testBarraUsaOAlpineQueEncolhe(): void

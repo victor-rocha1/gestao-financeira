@@ -5,13 +5,15 @@
  *
  * @var \App\View\AppView $this
  * @var string $secao Seção aberta
+ * @var string $trocarPerfil Destino no outro perfil (o layout `perfil` calcula)
+ * @var string $escolherPerfil Id do popup "Qual perfil abrir?"
  */
 use Cake\Core\Configure;
 
 echo $this->element('Financeiro.menu', [
     'perfil' => ['nome' => Configure::read('identidade.empresa.nome'), 'imagem' => Configure::read('identidade.empresa.logo')],
-    // Até a HU-03 (popup de troca), "Trocar perfil" abre o outro perfil direto.
-    'trocarPerfil' => '/pessoal',
+    'trocarPerfil' => $trocarPerfil,
+    'escolherPerfil' => $escolherPerfil,
     'lateral' => [
         ['texto' => 'Início', 'icone' => 'house', 'url' => '/vr', 'secao' => 'inicio'],
         ['texto' => 'Movimentações', 'icone' => 'list-bullets', 'url' => '/vr/movimentacoes', 'secao' => 'movimentacoes'],

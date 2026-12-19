@@ -212,6 +212,8 @@ body {
 /* Modal (diálogo): fica por cima, por isso tem sombra. */
 .modal {
     width: min(440px, calc(100vw - 32px));
+    /* O reset do Tailwind zera a margem; é ela que centraliza o <dialog> na tela. */
+    margin: auto;
     /* Sem padding: o clique fora (alvo = o próprio dialog) só acontece no fundo. */
     padding: 0;
     border: 0;
@@ -229,8 +231,33 @@ body {
     background: color-mix(in srgb, var(--cor-menu) 40%, transparent);
 }
 
+/* Em vidro: o popup "Qual perfil abrir?" (Figma: Co-trocar-perfil e Ce-trocar-perfil). */
 .modal--vidro {
+    width: min(520px, calc(100vw - 32px));
     border-radius: 28px;
+}
+
+.modal--vidro::backdrop {
+    background: color-mix(in srgb, var(--cor-menu) 50%, transparent);
+}
+
+.modal--vidro .modal__caixa {
+    padding: 20px 28px 28px;
+}
+
+.modal--vidro .modal__titulo {
+    font: 700 24px/30px var(--font-sans);
+    letter-spacing: -0.01em;
+}
+
+@media (max-width: 767.98px) {
+    .modal--vidro .modal__caixa {
+        padding: 12px 16px 20px;
+    }
+
+    .modal--vidro .modal__topo {
+        margin-bottom: 12px;
+    }
 }
 
 .modal__topo {
