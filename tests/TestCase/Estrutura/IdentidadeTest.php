@@ -19,7 +19,26 @@ class IdentidadeTest extends TestCase
                 'empresa' => ['nome' => 'VR', 'logo' => 'img/logo-vr.svg'],
                 'pessoal' => ['nome' => 'Pessoal', 'foto' => null],
             ],
-            Configure::read('identidade'),
+            array_diff_key(Configure::read('identidade'), ['perfis' => true]),
+        );
+    }
+
+    public function testPerfisPorCodigoComOsMesmosNomes(): void
+    {
+        $this->assertSame(
+            [
+                'pessoal' => [
+                    'nome' => Configure::read('identidade.pessoal.nome'),
+                    'imagem' => Configure::read('identidade.pessoal.foto'),
+                    'descricao' => 'Suas finanças',
+                ],
+                'vr' => [
+                    'nome' => Configure::read('identidade.empresa.nome'),
+                    'imagem' => Configure::read('identidade.empresa.logo'),
+                    'descricao' => 'Finanças da empresa',
+                ],
+            ],
+            Configure::read('identidade.perfis'),
         );
     }
 }

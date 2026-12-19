@@ -6,11 +6,38 @@
  * O controller passa `titulo` (nome da tela) e `secao` (item aceso no menu).
  * O menu de cada plugin está no element `menu` dele, achado pelo nome do plugin.
  *
+ * Troca de perfil (HU-03): os perfis vêm de `identidade.perfis`, pelo código do endereço.
+ * O outro perfil leva à mesma seção do outro lado, ou ao Início dele (EnderecoNoOutroPerfil);
+ * o perfil aberto só fecha o popup. A bolinha do menu abre o popup e, sem JavaScript, leva
+ * direto ao outro perfil.
+ *
  * @var \App\View\AppView $this
  */
+use Cake\Core\Configure;
+use Financeiro\Service\EnderecoNoOutroPerfil;
+
 $this->extend('default');
+
+$aberto = (string)$this->request->getParam('perfil');
+$caminho = $this->request->getPath();
+$endereco = new EnderecoNoOutroPerfil();
+$perfis = [];
+$trocarPerfil = '/' . $aberto;
+foreach ((array)Configure::read('identidade.perfis') as $codigo => $perfil) {
+    $estaAberto = $codigo === $aberto;
+    $url = $estaAberto ? '/' . $codigo : $endereco->para($caminho, $aberto, (string)$codigo);
+    $perfis[] = $perfil + ['url' => $url, 'aberto' => $estaAberto];
+    if (!$estaAberto) {
+        $trocarPerfil = $url;
+    }
+}
 ?>
-<?= $this->element($this->getPlugin() . '.menu', ['secao' => (string)$this->get('secao')]) ?>
+<?= $this->element($this->getPlugin() . '.menu', [
+    'secao' => (string)$this->get('secao'),
+    'trocarPerfil' => $trocarPerfil,
+    'escolherPerfil' => 'escolher-perfil',
+]) ?>
+<?= $this->element('Financeiro.escolher_perfil', ['id' => 'escolher-perfil', 'perfis' => $perfis]) ?>
 <main class="pagina">
     <header class="topo">
         <h1 class="topo__titulo"><?= h($this->get('titulo')) ?></h1>

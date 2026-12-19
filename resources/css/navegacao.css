@@ -408,3 +408,85 @@
         border-radius: 16px;
     }
 }
+
+/* Popup "Qual perfil abrir?" (HU-03): os perfis lado a lado. */
+.escolher-perfil {
+    display: flex;
+    gap: 16px;
+}
+
+.escolher-perfil__cartao {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    padding: 24px 10px 20px;
+    border-radius: 16px;
+    background: var(--cor-painel);
+    box-shadow: inset 0 0 0 1px var(--cor-borda-controle);
+    color: var(--cor-texto);
+    text-decoration: none;
+}
+
+.escolher-perfil__cartao:hover {
+    box-shadow: inset 0 0 0 1px var(--cor-principal);
+}
+
+.escolher-perfil__cartao--aberto {
+    background: var(--cor-principal-suave);
+    box-shadow: inset 0 0 0 1px var(--cor-principal);
+}
+
+.escolher-perfil .bolinha-perfil {
+    width: 104px;
+    height: 104px;
+    border-radius: 52px;
+}
+
+.escolher-perfil .bolinha-perfil i {
+    font-size: 52px;
+}
+
+.escolher-perfil .bolinha-perfil img {
+    width: 69px;
+}
+
+.escolher-perfil__texto {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    max-width: 100%;
+    text-align: center;
+}
+
+.escolher-perfil__nome {
+    font: 600 18px/24px var(--font-sans);
+}
+
+.escolher-perfil__descricao {
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+@media (max-width: 767.98px) {
+    .escolher-perfil {
+        gap: 10px;
+    }
+
+    .escolher-perfil .bolinha-perfil {
+        width: 88px;
+        height: 88px;
+        border-radius: 44px;
+    }
+
+    .escolher-perfil .bolinha-perfil i {
+        font-size: 44px;
+    }
+
+    .escolher-perfil .bolinha-perfil img {
+        width: 58px;
+    }
+}

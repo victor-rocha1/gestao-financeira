@@ -38,7 +38,9 @@ class NavegacaoTest extends TestCase
             for (; $i < $tamanho && $profundidade > 0; $i++) {
                 $profundidade += $css[$i] === '{' ? 1 : ($css[$i] === '}' ? -1 : 0);
             }
-            $dentro[trim($achado[1][0])] = substr($css, $inicio + strlen($achado[0][0]), $i - $inicio - strlen($achado[0][0]) - 1);
+            // Blocos com a mesma condição se somam, como no navegador.
+            $condicaoDoBloco = trim($achado[1][0]);
+            $dentro[$condicaoDoBloco] = ($dentro[$condicaoDoBloco] ?? '') . substr($css, $inicio + strlen($achado[0][0]), $i - $inicio - strlen($achado[0][0]) - 1);
             $posicao = $i;
         }
         $fora .= substr($css, $posicao);

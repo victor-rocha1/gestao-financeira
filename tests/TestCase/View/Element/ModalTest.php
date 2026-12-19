@@ -74,4 +74,44 @@ class ModalTest extends TestCase
         $this->assertMatchesRegularExpression('/\.modal\s*\{[^}]*padding:\s*0;/', $css);
         $this->assertMatchesRegularExpression('/\.modal__caixa\s*\{[^}]*padding:\s*24px;/', $css);
     }
+
+    /**
+     * O <dialog> se centraliza pela margem automática do navegador, que o reset do
+     * Tailwind zera (margin: 0 em tudo). Sem devolver a margem, o modal abre no canto.
+     */
+    public function testCentralizadoNaTela(): void
+    {
+        $css = (string)file_get_contents(ROOT . DS . 'resources' . DS . 'css' . DS . 'componentes.css');
+
+        $this->assertMatchesRegularExpression('/\.modal\s*\{[^}]*margin:\s*auto;/', $css);
+    }
+
+    private function alpine(): string
+    {
+        return (string)file_get_contents(ROOT . DS . 'resources' . DS . 'js' . DS . 'componentes' . DS . 'modal.js');
+    }
+
+    /**
+     * Um link que abre o modal (a bolinha do perfil) continua sendo link: com Ctrl, Cmd ou
+     * Shift o navegador abre o endereço, sem popup. Só o clique simples é segurado.
+     */
+    public function testCliqueComCtrlSegueOLink(): void
+    {
+        $abrir = $this->alpine();
+
+        $this->assertMatchesRegularExpression('/abrir\(evento\)\s*\{/', $abrir);
+        foreach (['ctrlKey', 'metaKey', 'shiftKey'] as $tecla) {
+            $this->assertStringContainsString("evento.$tecla", $abrir);
+        }
+        $this->assertStringContainsString('evento?.preventDefault()', $abrir);
+    }
+
+    /**
+     * Ao sair da página, o modal fecha: o Voltar do navegador pode trazer a página do
+     * cache com o popup ainda aberto.
+     */
+    public function testFechaAoSairDaPagina(): void
+    {
+        $this->assertMatchesRegularExpression("/addEventListener\('pagehide',[^;]*close\(\)/", $this->alpine());
+    }
 }

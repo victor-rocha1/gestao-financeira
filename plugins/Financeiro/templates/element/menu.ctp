@@ -11,7 +11,8 @@
  *
  * @var \App\View\AppView $this
  * @var array{nome: string, imagem?: string|null} $perfil Perfil aberto
- * @var string $trocarPerfil Link de "Trocar perfil"
+ * @var string $trocarPerfil Link de "Trocar perfil": o outro perfil, para quando não há JavaScript
+ * @var string $escolherPerfil Id do popup "Qual perfil abrir?" (Financeiro.escolher_perfil), que a bolinha abre
  * @var array<array{texto: string, icone: string, url: string, secao: string}> $lateral
  * @var array<array{texto: string, icone: string, url: string, secao: string}> $barra Itens da barra; o "Menu" entra no fim
  * @var string $menu Link da tela "Menu" do celular
@@ -26,9 +27,11 @@ $abas = $barra;
 $abas[] = ['texto' => 'Menu', 'icone' => 'list', 'url' => $menu, 'secao' => 'menu'];
 // A bolinha é decorativa: o nome do perfil já está escrito ao lado ou no aria-label do link.
 $bolinha = ['nome' => $perfil['nome'], 'imagem' => $perfil['imagem'] ?? null, 'decorativa' => true];
+// Com o Alpine, a bolinha abre o popup; sem ele, o link leva direto ao outro perfil.
+$abrePopup = ' aria-haspopup="dialog" x-data="modal" data-modal="' . h($escolherPerfil) . '" x-on:click="abrir"';
 ?>
 <aside class="menu-lateral vidro-menu">
-    <a class="menu-lateral__perfil" href="<?= h($this->Url->build($trocarPerfil)) ?>" data-texto="Trocar perfil">
+    <a class="menu-lateral__perfil" href="<?= h($this->Url->build($trocarPerfil)) ?>" data-texto="Trocar perfil"<?= $abrePopup ?>>
         <?= $this->element('Financeiro.bolinha_perfil', $bolinha) ?>
         <span class="menu-lateral__nome">
             <span class="menu-lateral__perfil-nome"><?= h($perfil['nome']) ?></span>
@@ -65,7 +68,7 @@ $bolinha = ['nome' => $perfil['nome'], 'imagem' => $perfil['imagem'] ?? null, 'd
 
 <?php $this->start('topo'); ?>
 <span class="topo__lancar"><?= $this->element('botao', ['texto' => 'Lançar', 'icone' => 'plus', 'url' => $lancar]) ?></span>
-<a class="topo__perfil" href="<?= h($this->Url->build($trocarPerfil)) ?>" aria-label="Trocar perfil: <?= h($perfil['nome']) ?>">
+<a class="topo__perfil" href="<?= h($this->Url->build($trocarPerfil)) ?>" aria-label="Trocar perfil: <?= h($perfil['nome']) ?>"<?= $abrePopup ?>>
     <?= $this->element('Financeiro.bolinha_perfil', $bolinha) ?>
 </a>
 <?php $this->end(); ?>
