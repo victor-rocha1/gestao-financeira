@@ -10,12 +10,13 @@ use RecursiveIteratorIterator;
 /**
  * O que passa por fora do Behavior PorPerfil fica proibido no código do sistema:
  * cache de consulta (devolve o resultado guardado por outro perfil) e gravação em
- * lote (updateAll, deleteAll, updateQuery, deleteQuery), que não dispara o Behavior.
+ * lote ou direta (updateAll, deleteAll, insertQuery, updateQuery, deleteQuery), que não
+ * dispara o Behavior.
  * Comentários não contam.
  */
 class EscopoDoPerfilTest extends TestCase
 {
-    private const PROIBIDOS = '/->cache\(|\bcache:|->(updateAll|deleteAll|updateQuery|deleteQuery)\(/';
+    private const PROIBIDOS = '/->cache\(|\bcache:|->(updateAll|deleteAll|insertQuery|updateQuery|deleteQuery)\(/';
 
     public function testNenhumAtalhoForaDoPerfil(): void
     {

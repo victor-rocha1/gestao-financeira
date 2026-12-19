@@ -123,7 +123,8 @@ abstract class SeedDoPerfil extends BaseSeed
             return $existente;
         }
 
-        $agora = DateTime::now()->format('Y-m-d H:i:s');
+        // Direto no banco, sem o ORM: a hora vai em UTC, o fuso da conexão.
+        $agora = DateTime::now('UTC')->format('Y-m-d H:i:s');
         $this->conexao()->insert($tabela, $chave + $dados + ['created_at' => $agora, 'updated_at' => $agora]);
 
         return (int)$this->buscarId($tabela, $chave);
