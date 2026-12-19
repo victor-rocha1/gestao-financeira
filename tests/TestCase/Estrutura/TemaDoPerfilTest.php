@@ -96,9 +96,9 @@ class TemaDoPerfilTest extends TestCase
     public function testOTemaRedefineNoEscuroOQueOEscuroTroca(string $plugin): void
     {
         $cores = (string)file_get_contents(ROOT . DS . 'resources' . DS . 'css' . DS . 'cores.css');
-        $escuroDoSistema = (string)strstr($cores, 'prefers-color-scheme: dark');
+        $escuroDoSistema = (string)strstr($cores, CoresTest::ESCURO_ESCOLHIDO);
         $tema = $this->tema($plugin);
-        $escuroDoTema = (string)strstr($tema, 'prefers-color-scheme: dark');
+        $escuroDoTema = (string)strstr($tema, CoresTest::ESCURO_ESCOLHIDO);
         $claroDoTema = substr($tema, 0, strlen($tema) - strlen($escuroDoTema));
 
         preg_match_all('/(--cor-[a-z0-9-]+)\s*:/', $claroDoTema, $trocadas);
@@ -111,7 +111,7 @@ class TemaDoPerfilTest extends TestCase
 
     public function testOPessoalUsaOMenuEscuroDoDesign(): void
     {
-        $escuro = (string)strstr($this->tema('Victor'), 'prefers-color-scheme: dark');
+        $escuro = (string)strstr($this->tema('Victor'), CoresTest::ESCURO_ESCOLHIDO);
 
         $this->assertMatchesRegularExpression('/--cor-menu:\s*#0F192C/i', $escuro);
     }

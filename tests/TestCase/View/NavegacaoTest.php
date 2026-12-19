@@ -126,9 +126,9 @@ class NavegacaoTest extends TestCase
     public function testAbaAbertaFicaLegivelNoEscuro(): void
     {
         // O azul forte não muda no escuro e some sobre o painel escuro.
-        $escuro = $this->bloco(self::CELULAR . ' and (prefers-color-scheme: dark)');
+        $regra = ':root[data-tema="escuro"] .barra__aba--ativa';
 
-        $this->assertSame('var(--cor-principal)', $this->regra($escuro, '.barra__aba--ativa')['color']);
+        $this->assertSame('var(--cor-principal)', $this->regra($this->bloco(self::CELULAR), $regra)['color']);
     }
 
     public function testAlpineEncolheABarraAoRolarMaisDe8(): void

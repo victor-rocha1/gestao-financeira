@@ -28,6 +28,18 @@ class EntradaTelaTest extends TestCase
         $this->assertResponseContains('name="_csrfToken"');
     }
 
+    /**
+     * Antes de entrar não há preferência de ninguém: a tela é sempre a clara do Figma.
+     */
+    public function testTelaDeEntradaSempreClara(): void
+    {
+        $this->get('/entrar');
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('<html lang="pt-BR">');
+        $this->assertResponseNotContains('data-tema');
+    }
+
     public function testTelaDeEntradaNaoMostraDadosDaConta(): void
     {
         /** @var \Cake\Database\Connection $conexao */
