@@ -4,7 +4,7 @@
  * Componentes e telas usam só as variáveis --cor-* (o CorFixaTest confere).
  */
 :root {
-    color-scheme: light dark;
+    color-scheme: light;
 
     /* Marca */
     --cor-principal: #2167C8;
@@ -75,25 +75,28 @@
     --cor-categoria-cinza-suave: #EDF1F7;
 }
 
-/* Tema escuro: só os papéis que o Design já definiu. Os outros seguem o claro. */
-@media (prefers-color-scheme: dark) {
-    :root {
-        --cor-principal: #4C8DEB;
-        --cor-principal-suave: #1C3157;
-        --cor-fundo: #0B1424;
-        --cor-painel: #131E33;
-        --cor-menu: #0F192C;
-        --cor-texto: #E8EEF9;
-        --cor-texto-secundario: #A6B4CE;
-        --cor-sucesso: #4CC9B2;
-        --cor-atencao: #EDB45C;
-        --cor-erro: #FF9A91;
-        /* Provisórias até o Design definir: 18% da cor sobre o painel, como o principal-suave. */
-        --cor-sucesso-suave: #1D3D4A;
-        --cor-atencao-suave: #3A393A;
-        --cor-erro-suave: #3E3444;
-        --cor-info: #4C8DEB;
-        --cor-info-suave: #1C3157;
-        --cor-corte-reservas: #9A70DC;
-    }
+/*
+ * Tema escuro: só os papéis que o Design já definiu; os outros seguem o claro.
+ * O claro é o padrão (o Figma só desenha o claro). O escuro vale só quando escolhido
+ * em Configurações (HU-05), que põe data-tema="escuro" no <html>.
+ */
+:root[data-tema="escuro"] {
+    color-scheme: dark;
+    --cor-principal: #4C8DEB;
+    --cor-principal-suave: #1C3157;
+    --cor-fundo: #0B1424;
+    --cor-painel: #131E33;
+    --cor-menu: #0F192C;
+    --cor-texto: #E8EEF9;
+    --cor-texto-secundario: #A6B4CE;
+    --cor-sucesso: #4CC9B2;
+    --cor-atencao: #EDB45C;
+    --cor-erro: #FF9A91;
+    /* Provisórias até o Design definir: 18% da cor sobre o painel, como o principal-suave. */
+    --cor-sucesso-suave: #1D3D4A;
+    --cor-atencao-suave: #3A393A;
+    --cor-erro-suave: #3E3444;
+    --cor-info: #4C8DEB;
+    --cor-info-suave: #1C3157;
+    --cor-corte-reservas: #9A70DC;
 }

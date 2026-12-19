@@ -13,6 +13,11 @@ use PHPUnit\Framework\TestCase;
 class CoresTest extends TestCase
 {
     /**
+     * O tema escuro só vale com este seletor, que a escolha em Configurações (HU-05) liga.
+     */
+    public const ESCURO_ESCOLHIDO = ':root[data-tema="escuro"]';
+
+    /**
      * Valores do Guia visual (Figma) e das cores de categoria (Arquitetura).
      *
      * @var array<string, string>
@@ -118,7 +123,7 @@ class CoresTest extends TestCase
     private static function blocos(): array
     {
         $css = self::cores();
-        $inicioEscuro = strpos($css, 'prefers-color-scheme: dark');
+        $inicioEscuro = strpos($css, self::ESCURO_ESCOLHIDO);
 
         return $inicioEscuro === false ? [$css, ''] : [substr($css, 0, $inicioEscuro), substr($css, $inicioEscuro)];
     }
@@ -159,6 +164,27 @@ class CoresTest extends TestCase
         $esperado = array_combine(array_map(fn(string $n): string => "--cor-$n", array_keys(self::ESCURO)), self::ESCURO);
 
         $this->assertEquals($esperado, self::variaveis($escuro));
+    }
+
+    /**
+     * O claro é o padrão, como no Figma. O escuro não liga sozinho pela preferência do
+     * aparelho: só por escolha, em Configurações (HU-05).
+     */
+    public function testClaroEPadraoEOEscuroSoPorEscolha(): void
+    {
+        [$claro, $escuro] = self::blocos();
+        $arquivos = array_merge(
+            glob(ROOT . DS . 'resources' . DS . 'css' . DS . '*.css') ?: [],
+            glob(ROOT . DS . 'plugins' . DS . '*' . DS . 'webroot' . DS . 'css' . DS . '*.css') ?: [],
+        );
+
+        $this->assertNotEmpty($arquivos);
+        foreach ($arquivos as $arquivo) {
+            $this->assertStringNotContainsString('prefers-color-scheme', (string)file_get_contents($arquivo), basename(dirname($arquivo, 2)) . '/' . basename($arquivo));
+        }
+        $this->assertMatchesRegularExpression('/:root\s*\{\s*color-scheme:\s*light;/', $claro);
+        $this->assertStringStartsWith(self::ESCURO_ESCOLHIDO . ' {', $escuro);
+        $this->assertMatchesRegularExpression('/color-scheme:\s*dark;/', $escuro);
     }
 
     public function testOTailwindLeTodasAsVariaveis(): void

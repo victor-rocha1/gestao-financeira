@@ -328,8 +328,8 @@
 }
 
 /* No escuro, o azul forte some sobre o painel: a aba aberta usa o azul do escuro. */
-@media (max-width: 767.98px) and (prefers-color-scheme: dark) {
-    .barra__aba--ativa {
+@media (max-width: 767.98px) {
+    :root[data-tema="escuro"] .barra__aba--ativa {
         color: var(--cor-principal);
     }
 }
