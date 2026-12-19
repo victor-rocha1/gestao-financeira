@@ -70,4 +70,18 @@ class UsuariosTable extends Table
 
         return $usuario;
     }
+
+    /**
+     * "Sair de todos os aparelhos" (HU-05): a versão da sessão sobe, e toda sessão aberta com
+     * a versão antiga é encerrada no próximo pedido (VersaoDaSessaoMiddleware). Pelo save do
+     * ORM, como todo o resto (gravação em lote é proibida, EscopoDoPerfilTest). Dois cliques
+     * ao mesmo tempo gravam a mesma versão nova, e o efeito é o mesmo: a versão mudou.
+     */
+    public function encerrarSessoes(int $id): void
+    {
+        /** @var \App\Model\Entity\Usuario $usuario */
+        $usuario = $this->get($id);
+        $usuario->versao_sessao += 1;
+        $this->saveOrFail($usuario);
+    }
 }

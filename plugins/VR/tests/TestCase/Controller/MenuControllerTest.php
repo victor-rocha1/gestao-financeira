@@ -48,7 +48,7 @@ class MenuControllerTest extends TestCase
 
         $this->assertResponseOk();
         $this->assertSame(
-            ['Início', 'Movimentações', 'Pagamentos', 'Faturas', 'Relatórios'],
+            ['Início', 'Movimentações', 'Pagamentos', 'Faturas', 'Relatórios', 'Configurações'],
             $this->textos($this->pagina(), MenuTest::LATERAL),
         );
         $this->assertSame(['Início'], $this->textos($this->pagina(), MenuTest::LATERAL . "[@aria-current='page']"));
@@ -115,8 +115,8 @@ class MenuControllerTest extends TestCase
 
         $this->assertResponseOk();
         $this->assertSame(
-            ['Faturas', 'Relatórios', 'Categorias'],
-            $this->textos($this->pagina(), "//a[contains(@class,'lista-menu__linha')]"),
+            ['Faturas', 'Relatórios', 'Configurações', 'Categorias'],
+            $this->textos($this->pagina(), "//a[contains(concat(' ', normalize-space(@class), ' '), ' linha ')]"),
         );
         $this->assertSame(['Menu'], $this->textos($this->pagina(), MenuTest::BARRA . "[@aria-current='page']"));
     }

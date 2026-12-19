@@ -78,7 +78,8 @@
 /*
  * Tema escuro: só os papéis que o Design já definiu; os outros seguem o claro.
  * O claro é o padrão (o Figma só desenha o claro). O escuro vale só quando escolhido
- * em Configurações (HU-05), que põe data-tema="escuro" no <html>.
+ * na chave "Tema escuro" de Configurações > Preferências (história futura), que põe
+ * data-tema="escuro" no <html>.
  */
 :root[data-tema="escuro"] {
     color-scheme: dark;

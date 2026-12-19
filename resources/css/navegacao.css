@@ -351,56 +351,6 @@
     background: var(--cor-painel);
 }
 
-.lista-menu__linha {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 44px;
-    padding: 10px 0;
-    box-shadow: inset 0 1px var(--cor-borda);
-    color: var(--cor-texto);
-    text-decoration: none;
-}
-
-.lista-menu__linha > i {
-    font-size: 20px;
-    color: var(--cor-texto-secundario);
-}
-
-.lista-menu__icone {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 20px;
-}
-
-.lista-menu__icone i {
-    font-size: 20px;
-}
-
-.lista-menu__icone--principal {
-    background: var(--cor-principal-suave);
-    color: var(--cor-principal);
-}
-
-.lista-menu__icone--petroleo {
-    background: var(--cor-categoria-petroleo-suave);
-    color: var(--cor-categoria-petroleo);
-}
-
-.lista-menu__icone--sucesso {
-    background: var(--cor-sucesso-suave);
-    color: var(--cor-sucesso);
-}
-
-.lista-menu__texto {
-    flex: 1 1 0;
-    font: 600 16px/24px var(--font-sans);
-}
-
 /* No computador e no tablet, a lista fica num painel com cantos, como os demais. */
 @media (min-width: 768px) {
     .lista-menu {

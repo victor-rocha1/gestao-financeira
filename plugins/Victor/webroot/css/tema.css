@@ -7,7 +7,7 @@
     --cor-menu-ativo: #24385F;
 }
 
-/* Escuro (só quando escolhido, HU-05): o menu do Design para o escuro. */
+/* Escuro (só quando escolhido em Preferências): o menu do Design para o escuro. */
 :root[data-tema="escuro"] {
     --cor-menu: #0F192C;
 }

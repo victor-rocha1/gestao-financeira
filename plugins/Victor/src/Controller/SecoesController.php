@@ -22,7 +22,6 @@ class SecoesController extends AppController
         'investimentos' => 'Investimentos',
         'orcamento' => 'Orçamento',
         'relatorios' => 'Relatórios',
-        'configuracoes' => 'Configurações',
         'categorias' => 'Categorias',
         'lancar' => 'Lançar',
     ];

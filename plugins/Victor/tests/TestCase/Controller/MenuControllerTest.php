@@ -85,7 +85,6 @@ class MenuControllerTest extends TestCase
             'investimentos' => ['/pessoal/investimentos', 'Investimentos', 'Menu'],
             'orçamento' => ['/pessoal/orcamento', 'Orçamento', 'Menu'],
             'relatórios' => ['/pessoal/relatorios', 'Relatórios', 'Menu'],
-            'configurações' => ['/pessoal/configuracoes', 'Configurações', 'Menu'],
         ];
     }
 
@@ -122,10 +121,10 @@ class MenuControllerTest extends TestCase
         $this->assertSame(['Menu'], $this->textos($this->pagina(), '//h1'));
         $this->assertSame(
             ['Contas a pagar', 'Contas bancárias', 'Investimentos', 'Orçamento', 'Relatórios', 'Configurações', 'Categorias'],
-            $this->textos($this->pagina(), "//a[contains(@class,'lista-menu__linha')]"),
+            $this->textos($this->pagina(), "//a[contains(concat(' ', normalize-space(@class), ' '), ' linha ')]"),
         );
-        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/contas-bancarias']/span[contains(@class,'lista-menu__icone--petroleo')]"));
-        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/investimentos']/span[contains(@class,'lista-menu__icone--sucesso')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/contas-bancarias']/span[contains(@class,'linha__icone--petroleo')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/investimentos']/span[contains(@class,'linha__icone--sucesso')]"));
         $this->assertSame(['Menu'], $this->textos($this->pagina(), MenuTest::BARRA . "[@aria-current='page']"));
     }
 

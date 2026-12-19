@@ -23,6 +23,11 @@ return function (RouteBuilder $routes): void {
     $routes->post('/entrar/google', ['controller' => 'Entrada', 'action' => 'google']);
     $routes->get('/entrar/google/retorno', ['controller' => 'Entrada', 'action' => 'retorno']);
 
+    // Sair (HU-05): só por POST, com o token do CSRF. Um link GET deixaria qualquer
+    // página derrubar a sessão. A sessão é da pessoa, então fica fora dos perfis.
+    $routes->post('/sair', ['controller' => 'Saida', 'action' => 'sair']);
+    $routes->post('/sair-de-todos', ['controller' => 'Saida', 'action' => 'sairDeTodos']);
+
     // Conferência dos componentes com o Figma: só no computador, com debug ligado.
     if (Configure::read('debug')) {
         $routes->get('/conferencia', ['controller' => 'Conferencia', 'action' => 'index']);
