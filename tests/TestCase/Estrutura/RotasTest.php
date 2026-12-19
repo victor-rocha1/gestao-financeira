@@ -76,7 +76,7 @@ class RotasTest extends TestCase
     public function testSemDebugSoAEntradaOGoogleEAsTelasDosPerfis(): void
     {
         $this->assertSame(
-            self::ordenadas(array_merge(['/', '/entrar', '/entrar/google', '/entrar/google/retorno', '/sair', '/sair-de-todos'], self::dosPerfis())),
+            self::ordenadas(array_merge(['/', '/entrar', '/entrar/google', '/entrar/google/retorno', '/entrar/link', '/entrar/link', '/sair', '/sair-de-todos'], self::dosPerfis())),
             $this->rotas(false),
         );
     }
@@ -84,7 +84,7 @@ class RotasTest extends TestCase
     public function testComDebugAConferenciaTambem(): void
     {
         $this->assertSame(
-            self::ordenadas(array_merge(['/', '/conferencia', '/entrar', '/entrar/google', '/entrar/google/retorno', '/sair', '/sair-de-todos'], self::dosPerfis())),
+            self::ordenadas(array_merge(['/', '/conferencia', '/entrar', '/entrar/google', '/entrar/google/retorno', '/entrar/link', '/entrar/link', '/sair', '/sair-de-todos'], self::dosPerfis())),
             $this->rotas(true),
         );
     }
@@ -94,7 +94,7 @@ class RotasTest extends TestCase
         $semPerfil = [];
         foreach ($this->colecao(true) as $rota) {
             // A sessão é da pessoa, não do perfil: entrar e sair ficam fora dos perfis.
-            if (in_array($rota->template, ['/', '/conferencia', '/entrar', '/entrar/google', '/entrar/google/retorno', '/sair', '/sair-de-todos'], true)) {
+            if (in_array($rota->template, ['/', '/conferencia', '/entrar', '/entrar/google', '/entrar/google/retorno', '/entrar/link', '/sair', '/sair-de-todos'], true)) {
                 continue;
             }
             $perfil = $rota->defaults['perfil'] ?? null;

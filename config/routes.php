@@ -22,6 +22,10 @@ return function (RouteBuilder $routes): void {
     $routes->get('/entrar', ['controller' => 'Entrada', 'action' => 'entrar']);
     $routes->post('/entrar/google', ['controller' => 'Entrada', 'action' => 'google']);
     $routes->get('/entrar/google/retorno', ['controller' => 'Entrada', 'action' => 'retorno']);
+    // Link de emergência (HU-06): só nasce do comando bin/cake usuario link_entrada, por SSH.
+    // Abrir (GET, ou HEAD da prévia de link) só confere e pede confirmação; entrar é o POST.
+    $routes->connect('/entrar/link', ['controller' => 'Entrada', 'action' => 'link'])->setMethods(['GET', 'HEAD']);
+    $routes->post('/entrar/link', ['controller' => 'Entrada', 'action' => 'usarLink']);
 
     // Sair (HU-05): só por POST, com o token do CSRF. Um link GET deixaria qualquer
     // página derrubar a sessão. A sessão é da pessoa, então fica fora dos perfis.
