@@ -1,0 +1,120 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Test\TestCase\Estrutura;
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * O repositório é público (HT-05): nenhum segredo nos arquivos nem no histórico do git.
+ * Roda com o composer test, antes de cada envio (também sozinho: composer segredos).
+ *
+ * Os padrões são montados em partes para este arquivo não casar com eles.
+ */
+class SemSegredosNoRepositorioTest extends TestCase
+{
+    /**
+     * @return array<string, string>
+     */
+    private static function padroes(): array
+    {
+        return [
+            'chave secreta do Google' => '/GOCSPX' . '-[A-Za-z0-9_-]{10,}/',
+            'id de cliente do Google' => '/\d{6,}-[0-9a-z]{20,}\.apps\.googleusercontent\.com/',
+            'chave privada' => '/-----BEGIN [A-Z ]*PRIVATE ' . 'KEY-----/',
+            'chave da AWS' => '/AKIA' . '[0-9A-Z]{16}/',
+            'token do GitHub' => '/gh[pousr]' . '_[A-Za-z0-9]{30,}/',
+            'segredo preenchido' => '/^(SECURITY_SALT|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|DB_USERNAME|DB_PASSWORD|DB_ROOT_PASSWORD)=[^\s$]/m',
+        ];
+    }
+
+    /**
+     * E-mail pessoal: os testes usam @exemplo.invalido. O composer.lock e as licenças trazem
+     * e-mails dos autores dos pacotes e das fontes.
+     */
+    private const EMAIL = '/[A-Za-z0-9._%+-]+@(gmail|hotmail|outlook|yahoo|icloud|live|bol|uol)\.com/i';
+
+    /**
+     * Roda o git sem shell (a lista de argumentos vai direto ao programa).
+     *
+     * @param array<string> $argumentos
+     */
+    private static function git(array $argumentos): string
+    {
+        $processo = proc_open(['git', '-C', ROOT, ...$argumentos], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $canos);
+        if (!is_resource($processo)) {
+            self::markTestSkipped('Sem git nesta máquina.');
+        }
+        $saida = (string)stream_get_contents($canos[1]);
+        $erro = (string)stream_get_contents($canos[2]);
+        fclose($canos[1]);
+        fclose($canos[2]);
+        $codigo = proc_close($processo);
+        if ($codigo === 127 || ($codigo !== 0 && str_contains($erro, 'not recognized'))) {
+            self::markTestSkipped('Sem git nesta máquina.');
+        }
+        self::assertSame(0, $codigo, mb_substr($erro, 0, 500));
+
+        return $saida;
+    }
+
+    /**
+     * Os padrões pegam segredos de verdade. Os exemplos são montados aqui, na hora.
+     */
+    public function testPadroesPegamExemplos(): void
+    {
+        $exemplos = [
+            'chave secreta do Google' => 'GOCSPX' . '-' . str_repeat('a1', 14),
+            'id de cliente do Google' => '1234567' . '-' . str_repeat('ab', 16) . '.apps.googleusercontent.com',
+            'chave privada' => '-----BEGIN RSA PRIVATE ' . 'KEY-----',
+            'chave da AWS' => 'AKIA' . str_repeat('X7', 8),
+            'token do GitHub' => 'ghp' . '_' . str_repeat('aB3', 12),
+            'segredo preenchido' => "DEBUG=true\nGOOGLE_CLIENT_SECRET" . '=' . 'abc',
+        ];
+        foreach (self::padroes() as $nome => $padrao) {
+            $this->assertMatchesRegularExpression($padrao, $exemplos[$nome], $nome);
+        }
+        $this->assertDoesNotMatchRegularExpression(self::padroes()['segredo preenchido'], "GOOGLE_CLIENT_SECRET=\nDB_PASSWORD=\n");
+        $this->assertMatchesRegularExpression(self::EMAIL, 'pessoa' . '@' . 'gmail.com');
+        $this->assertDoesNotMatchRegularExpression(self::EMAIL, 'pessoa@exemplo.invalido');
+    }
+
+    public function testNenhumEnvNoRepositorio(): void
+    {
+        $arquivos = array_filter(explode("\n", self::git(['ls-files'])));
+        $envs = array_filter($arquivos, fn(string $arquivo): bool => (bool)preg_match('#(^|/)\.env(\..+)?$#', $arquivo)
+            && !str_ends_with($arquivo, '.env.example'));
+
+        $this->assertSame([], array_values($envs));
+    }
+
+    public function testNenhumSegredoNosArquivos(): void
+    {
+        foreach (array_filter(explode("\n", self::git(['ls-files']))) as $arquivo) {
+            $caminho = ROOT . DS . str_replace('/', DS, $arquivo);
+            if (!is_file($caminho) || preg_match('/\.(png|jpe?g|gif|ico|webp|woff2?|ttf|otf)$/i', $arquivo)) {
+                continue;
+            }
+            $texto = (string)file_get_contents($caminho);
+            foreach (self::padroes() as $nome => $padrao) {
+                $this->assertDoesNotMatchRegularExpression($padrao, $texto, "$nome em $arquivo");
+            }
+            if ($arquivo !== 'composer.lock' && !preg_match('/licen[sc]e/i', $arquivo)) {
+                $this->assertDoesNotMatchRegularExpression(self::EMAIL, $texto, "e-mail pessoal em $arquivo");
+            }
+        }
+    }
+
+    /**
+     * Apagar o arquivo não basta: o segredo continua no histórico público.
+     */
+    public function testNenhumSegredoNoHistorico(): void
+    {
+        $historico = self::git(['log', '--all', '-p', '--no-color', '--format=%B']);
+        foreach (self::padroes() as $nome => $padrao) {
+            $this->assertDoesNotMatchRegularExpression($padrao, $historico, "$nome no histórico do git");
+        }
+        $semPacotes = self::git(['log', '--all', '-p', '--no-color', '--format=%B', '--', '.', ':(exclude)composer.lock', ':(exclude,icase)*license*']);
+        $this->assertDoesNotMatchRegularExpression(self::EMAIL, $semPacotes, 'e-mail pessoal no histórico do git');
+    }
+}

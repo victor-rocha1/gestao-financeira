@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller;
 
+use App\Middleware\CabecalhosDeSegurancaMiddleware;
+use App\Test\TestCase\ComoEmProducaoTrait;
 use Cake\Core\Configure;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -13,7 +15,14 @@ use Cake\TestSuite\TestCase;
  */
 class ConferenciaControllerTest extends TestCase
 {
+    use ComoEmProducaoTrait;
     use IntegrationTestTrait;
+
+    protected function tearDown(): void
+    {
+        $this->voltarAoComputador();
+        parent::tearDown();
+    }
 
     public function testAbreComDebug(): void
     {
@@ -42,9 +51,21 @@ class ConferenciaControllerTest extends TestCase
         $this->assertResponseContains('Empresa Ficticia');
     }
 
+    /**
+     * As amostras de cor usam estilo inline: a conferência (só com debug) libera só isso.
+     */
+    public function testLiberaSoOEstiloInlineDasAmostras(): void
+    {
+        Configure::write('debug', true);
+        $this->get('/conferencia');
+
+        $this->assertResponseOk();
+        $this->assertHeader('Content-Security-Policy', CabecalhosDeSegurancaMiddleware::politica(producao: false) . "; style-src-attr 'unsafe-inline'");
+    }
+
     public function testNaoExisteSemDebug(): void
     {
-        Configure::write('debug', false);
+        $this->comoEmProducao();
         $this->get('/conferencia');
 
         $this->assertResponseCode(404);

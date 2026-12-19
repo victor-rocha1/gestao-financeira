@@ -16,6 +16,7 @@ declare(strict_types=1);
  */
 namespace App;
 
+use App\Middleware\CabecalhosDeSegurancaMiddleware;
 use App\Middleware\HostHeaderMiddleware;
 use App\Middleware\ManterSessaoMiddleware;
 use App\Middleware\VersaoDaSessaoMiddleware;
@@ -31,7 +32,9 @@ use Cake\Event\EventManagerInterface;
 use Cake\Http\BaseApplication;
 use Cake\Http\Middleware\BodyParserMiddleware;
 use Cake\Http\Middleware\CsrfProtectionMiddleware;
+use Cake\Http\Middleware\HttpsEnforcerMiddleware;
 use Cake\Http\Middleware\RateLimitMiddleware;
+use Cake\Http\Middleware\SecurityHeadersMiddleware;
 use Cake\Http\MiddlewareQueue;
 use Cake\ORM\Locator\TableLocator;
 use Cake\Routing\Middleware\AssetMiddleware;
@@ -75,10 +78,29 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
      */
     public function middleware(MiddlewareQueue $middlewareQueue): MiddlewareQueue
     {
+        $producao = !Configure::read('debug');
         $middlewareQueue
+            // Cabeçalhos de segurança (HT-05) em toda resposta, inclusive erros e arquivos:
+            // ficam antes do tratamento de erro para envolver também as páginas de erro.
+            ->add((new SecurityHeadersMiddleware())
+                ->noSniff()
+                ->noOpen()
+                ->setXFrameOptions(SecurityHeadersMiddleware::DENY)
+                ->setReferrerPolicy(SecurityHeadersMiddleware::SAME_ORIGIN)
+                ->setCrossDomainPolicy(SecurityHeadersMiddleware::NONE)
+                ->setPermissionsPolicy('camera=(), microphone=(), geolocation=(), payment=()'))
+            // noindex e política de conteúdo restrita.
+            ->add(new CabecalhosDeSegurancaMiddleware())
+
             // Catch any exceptions in the lower layers,
             // and make an error page/response
             ->add(new ErrorHandlerMiddleware(Configure::read('Error'), $this))
+
+            // HTTPS obrigatório no servidor (HT-05): GET por http vai para https, outro método é
+            // recusado. HSTS por um ano. No computador, com debug, http continua valendo.
+            ->add(new HttpsEnforcerMiddleware([
+                'hsts' => $producao ? ['maxAge' => 31536000, 'includeSubDomains' => true] : null,
+            ]))
 
             // Validate Host header to prevent Host Header Injection attacks.
             // In production, ensures App.fullBaseUrl is configured and validates
@@ -117,6 +139,9 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             // https://book.cakephp.org/5/en/security/csrf.html#cross-site-request-forgery-csrf-middleware
             ->add(new CsrfProtectionMiddleware([
                 'httponly' => true,
+                // No servidor, o cookie do token só anda por https.
+                'secure' => $producao,
+                'samesite' => 'Lax',
             ]))
 
             // Fechar o navegador não encerra a sessão: o cookie dela vale 24 h desde o último uso (HU-02).
