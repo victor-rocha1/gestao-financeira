@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 namespace App\Model\Table;
 
+use App\Apoio\LinkDeEntrada;
 use App\Model\Entity\Usuario;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
+use DateTimeInterface;
 
 /**
  * A conta autorizada a entrar (tabela users). O sistema tem uma conta só.
@@ -83,5 +85,52 @@ class UsuariosTable extends Table
         $usuario = $this->get($id);
         $usuario->versao_sessao += 1;
         $this->saveOrFail($usuario);
+    }
+
+    /**
+     * Link de emergência (HU-06) ainda vale? Só confere, sem gastar.
+     */
+    public function linkValido(int $id, int $expira, string $assinatura, DateTimeInterface $agora): bool
+    {
+        $usuario = $this->find()->where(['id' => $id])->first();
+
+        return $usuario instanceof Usuario && LinkDeEntrada::confere($usuario, $expira, $assinatura, $agora);
+    }
+
+    /**
+     * Entrada pelo link de emergência (HU-06). Com o link válido, sobe a versão da sessão: o
+     * link não vale de novo, e as sessões abertas nos outros aparelhos se encerram. A linha
+     * fica travada até o fim, para dois usos ao mesmo tempo não entrarem os dois.
+     */
+    public function entrarPorLink(int $id, int $expira, string $assinatura, DateTimeInterface $agora): ?Usuario
+    {
+        return $this->getConnection()->transactional(function () use ($id, $expira, $assinatura, $agora): ?Usuario {
+            $usuario = $this->find()->where(['id' => $id])->epilog('FOR UPDATE')->first();
+            if (!$usuario instanceof Usuario || !LinkDeEntrada::confere($usuario, $expira, $assinatura, $agora)) {
+                return null;
+            }
+            $usuario->versao_sessao += 1;
+            $this->saveOrFail($usuario);
+
+            return $usuario;
+        });
+    }
+
+    /**
+     * Troca a conta Google autorizada (HU-06): grava o e-mail novo, esvazia o google_id (a conta
+     * nova se liga na próxima entrada, como na primeira) e encerra as sessões abertas.
+     * Devolve a conta com os erros, se o e-mail for recusado.
+     */
+    public function trocarGoogle(Usuario $usuario, string $email): Usuario
+    {
+        $this->patchEntity($usuario, ['email' => mb_strtolower(trim($email))]);
+        if ($usuario->hasErrors()) {
+            return $usuario;
+        }
+        $usuario->google_id = null;
+        $usuario->versao_sessao += 1;
+        $this->saveOrFail($usuario);
+
+        return $usuario;
     }
 }

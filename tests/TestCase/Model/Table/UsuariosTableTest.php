@@ -3,9 +3,12 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Model\Table;
 
+use App\Apoio\LinkDeEntrada;
+use App\Model\Entity\Usuario;
 use App\Model\Table\UsuariosTable;
 use Cake\Database\Connection;
 use Cake\Datasource\ConnectionManager;
+use Cake\I18n\DateTime;
 use Cake\TestSuite\TestCase;
 
 /**
@@ -115,5 +118,21 @@ class UsuariosTableTest extends TestCase
 
         $this->assertSame(3, $this->versao($id));
         $this->assertSame(1, $this->versao($outra));
+    }
+
+    /**
+     * Link de emergência (HU-06): o segundo uso do mesmo link não entra.
+     */
+    public function testEntrarPorLinkSoUmaVez(): void
+    {
+        $id = $this->cadastrar();
+        $agora = new DateTime('2027-01-10 08:00:00', 'America/Sao_Paulo');
+        $link = LinkDeEntrada::endereco($this->usuarios->get($id), $agora);
+        parse_str((string)parse_url($link, PHP_URL_QUERY), $campos);
+        $usar = fn(): ?Usuario => $this->usuarios->entrarPorLink($id, (int)$campos['expira'], (string)$campos['assinatura'], $agora);
+
+        $this->assertInstanceOf(Usuario::class, $usar());
+        $this->assertNull($usar());
+        $this->assertSame(2, $this->versao($id));
     }
 }

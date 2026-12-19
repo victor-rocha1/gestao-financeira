@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Middleware\VersaoDaSessaoMiddleware;
+use App\Model\Entity\Usuario;
 use Cake\Core\Configure;
 use Cake\Http\Cookie\Cookie;
 use Cake\Http\Response;
@@ -37,7 +38,7 @@ class EntradaController extends AppController
     public function initialize(): void
     {
         parent::initialize();
-        $this->Authentication->addUnauthenticatedActions(['entrar', 'google', 'retorno']);
+        $this->Authentication->addUnauthenticatedActions(['entrar', 'google', 'retorno', 'link', 'usarLink']);
     }
 
     /**
@@ -142,6 +143,74 @@ class EntradaController extends AppController
             return $this->redirect('/entrar');
         }
 
+        return $this->entrarComo($usuario, self::linkInterno($salvo['voltar'] ?? '/'));
+    }
+
+    /**
+     * Link de emergência (HU-06), gerado por bin/cake usuario link_entrada. Abrir só confere e
+     * mostra a entrada com o botão "Entrar": a prévia de link de um app de mensagens não gasta
+     * o link nem ganha a sessão. Usado, vencido ou alterado, volta para a entrada sem motivo.
+     */
+    public function link(): ?Response
+    {
+        $partes = self::partesDoLink($this->request->getQueryParams());
+        /** @var \App\Model\Table\UsuariosTable $usuarios */
+        $usuarios = $this->fetchTable('Usuarios');
+        if ($partes === null || !$usuarios->linkValido(...$partes, agora: DateTime::now())) {
+            return $this->redirect('/entrar');
+        }
+        $this->set([
+            'voltar' => '/',
+            'link' => [
+                'url' => '/entrar/link',
+                'campos' => ['usuario' => $partes[0], 'expira' => $partes[1], 'assinatura' => $partes[2]],
+            ],
+        ]);
+
+        return $this->render('entrar');
+    }
+
+    /**
+     * Botão "Entrar" da confirmação: com o link válido, abre a sessão. O link não vale de novo.
+     */
+    public function usarLink(): Response
+    {
+        $partes = self::partesDoLink((array)$this->request->getData());
+        /** @var \App\Model\Table\UsuariosTable $usuarios */
+        $usuarios = $this->fetchTable('Usuarios');
+        $usuario = $partes === null ? null : $usuarios->entrarPorLink(...$partes, agora: DateTime::now());
+        if ($usuario === null) {
+            return $this->redirect('/entrar');
+        }
+        // Sem a assinatura: só o fato, para um uso indevido não passar em branco.
+        Log::warning('Entrada pelo link de emergência (usuário ' . $usuario->id . ').');
+
+        return $this->entrarComo($usuario, '/');
+    }
+
+    /**
+     * Usuário, vencimento e assinatura do link, ou null se faltar algum ou vier estranho.
+     *
+     * @param array<mixed> $dados
+     * @return array{0: int, 1: int, 2: string}|null
+     */
+    private static function partesDoLink(array $dados): ?array
+    {
+        $id = filter_var($dados['usuario'] ?? null, FILTER_VALIDATE_INT);
+        $expira = filter_var($dados['expira'] ?? null, FILTER_VALIDATE_INT);
+        $assinatura = $dados['assinatura'] ?? null;
+        if ($id === false || $expira === false || !is_string($assinatura)) {
+            return null;
+        }
+
+        return [$id, $expira, $assinatura];
+    }
+
+    /**
+     * Abre a sessão e grava o cookie que diz que este aparelho entrou (HU-02).
+     */
+    private function entrarComo(Usuario $usuario, string $destino): Response
+    {
         $this->Authentication->setIdentity(['id' => $usuario->id, 'versao_sessao' => $usuario->versao_sessao]);
         $this->response = $this->response->withCookie(Cookie::create(VersaoDaSessaoMiddleware::COOKIE, '1', [
             'expires' => DateTime::now()->addYears(1),
@@ -151,7 +220,7 @@ class EntradaController extends AppController
             'samesite' => 'Lax',
         ]));
 
-        return $this->redirect(self::linkInterno($salvo['voltar'] ?? '/'));
+        return $this->redirect($destino);
     }
 
     /**
