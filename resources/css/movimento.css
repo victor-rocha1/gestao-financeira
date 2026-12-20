@@ -1,0 +1,186 @@
+/*
+ * Movimento (HT-09). Design: "Movimento só responde a uma ação e respeita a preferência de
+ * movimento reduzido". Todo tempo e toda curva saem daqui (o MovimentoTest confere).
+ *
+ * - Troca de tela: View Transitions entre documentos, sem JavaScript. A tela esmaece; o menu
+ *   lateral e a barra do celular ficam parados; a gaveta desliza da direita.
+ * - Modal: esmaece e cresce ao abrir, some ao fechar.
+ * - Lançar: o que aparece depois de escolher a categoria surge com suavidade.
+ * - Toque: botões e opções afundam um pouco ao serem pressionados.
+ * Navegador sem suporte troca de uma vez, como antes. Nada aqui muda o que a tela faz.
+ */
+:root {
+    --movimento-rapido: 150ms;
+    --movimento-medio: 250ms;
+    --movimento-giro: 800ms;
+    --movimento-entrada: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --movimento-saida: cubic-bezier(0.4, 0, 1, 1);
+    --movimento-padrao: ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+
+    html {
+        scroll-behavior: smooth;
+    }
+}
+
+/* Troca de tela: o que tem nome sai da troca geral e fica no lugar. */
+.menu-lateral {
+    view-transition-name: menu;
+}
+
+.barra-inferior {
+    view-transition-name: barra;
+}
+
+.gaveta {
+    view-transition-name: gaveta;
+}
+
+::view-transition-old(root) {
+    animation: tela-sai var(--movimento-rapido) var(--movimento-saida) both;
+}
+
+::view-transition-new(root) {
+    animation: tela-entra var(--movimento-medio) var(--movimento-entrada) both;
+}
+
+/* Menu e barra: o item aceso troca na hora, sem piscar. */
+::view-transition-group(menu),
+::view-transition-group(barra),
+::view-transition-new(menu),
+::view-transition-new(barra) {
+    animation: none;
+}
+
+::view-transition-old(menu),
+::view-transition-old(barra) {
+    display: none;
+}
+
+/* Gaveta: entra e sai pela direita; de uma gaveta para outra (Ver > Editar), esmaece. */
+::view-transition-new(gaveta):only-child {
+    animation: gaveta-entra var(--movimento-medio) var(--movimento-entrada) both;
+}
+
+::view-transition-old(gaveta):only-child {
+    animation: gaveta-sai var(--movimento-rapido) var(--movimento-saida) both;
+}
+
+@keyframes tela-sai {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes tela-entra {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes gaveta-entra {
+    from {
+        transform: translateX(100%);
+    }
+}
+
+@keyframes gaveta-sai {
+    to {
+        transform: translateX(100%);
+    }
+}
+
+/* Modal: abre com @starting-style e fecha esperando o fim (display e overlay discretos). */
+.modal,
+.modal::backdrop {
+    opacity: 0;
+    transition:
+        opacity var(--movimento-rapido) var(--movimento-saida),
+        transform var(--movimento-rapido) var(--movimento-saida),
+        overlay var(--movimento-rapido) allow-discrete,
+        display var(--movimento-rapido) allow-discrete;
+}
+
+.modal {
+    transform: scale(0.96);
+}
+
+.modal[open],
+.modal[open]::backdrop {
+    opacity: 1;
+    transition-duration: var(--movimento-medio);
+    transition-timing-function: var(--movimento-entrada);
+}
+
+.modal[open] {
+    transform: none;
+}
+
+@starting-style {
+    .modal[open],
+    .modal[open]::backdrop {
+        opacity: 0;
+    }
+
+    .modal[open] {
+        transform: scale(0.96);
+    }
+}
+
+/* Lançar: subcategorias e o resto do formulário aparecem depois de escolher. */
+.lancar__escolher:not([hidden]),
+.lancar__painel:not([hidden]),
+.lancar__resto:not([hidden]),
+.chips[data-sugestoes]:not([hidden]) {
+    animation: revelar var(--movimento-medio) var(--movimento-entrada);
+}
+
+@keyframes revelar {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+/* Toque: afunda um pouco enquanto pressionado. */
+.botao,
+.opcao,
+.chip,
+.abas__aba,
+.menu-item {
+    transition:
+        filter var(--movimento-rapido) var(--movimento-padrao),
+        transform var(--movimento-rapido) var(--movimento-padrao);
+}
+
+.botao:active:not(:disabled, [aria-disabled='true']),
+.opcao:active,
+.chip:active,
+.abas__aba:active,
+.barra__aba:active,
+.menu-item:active {
+    transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after,
+    ::backdrop {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
+}

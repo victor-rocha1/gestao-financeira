@@ -9,6 +9,8 @@
 @import './navegacao.css' layer(components);
 @import './vidro.css' layer(components);
 @import './telas.css' layer(components);
+/* Fora das camadas: o movimento vale por cima de qualquer componente (HT-09). */
+@import './movimento.css';
 
 @source '../../templates/**/*.ctp';
 @source '../../plugins/**/*.{php,ctp}';

@@ -147,7 +147,6 @@ body {
     font: 600 16px/24px var(--font-sans);
     text-decoration: none;
     cursor: pointer;
-    transition: filter 0.15s;
 }
 
 .botao i {
@@ -212,7 +211,7 @@ body {
 
 .botao__carregando {
     display: inline-flex;
-    animation: girar 0.8s linear infinite;
+    animation: girar var(--movimento-giro) linear infinite;
 }
 
 @keyframes girar {
@@ -319,14 +318,6 @@ body {
 .bolinha-perfil img {
     width: 42px;
     height: auto;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .botao,
-    .botao__carregando {
-        transition: none;
-        animation: none;
-    }
 }
 
 /* Modal (diálogo): fica por cima, por isso tem sombra. */
@@ -459,7 +450,7 @@ body {
     box-shadow: inset 0 0 0 1px var(--aviso-contorno), 0 8px 24px color-mix(in srgb, var(--cor-menu) 16%, transparent);
     background: var(--aviso-fundo);
     pointer-events: auto;
-    animation: aviso-entra 0.2s ease-out;
+    animation: aviso-entra var(--movimento-medio) var(--movimento-entrada);
 }
 
 .aviso i {
@@ -583,7 +574,7 @@ body {
 }
 
 .aviso--saindo {
-    animation: aviso-sai 0.2s ease-in forwards;
+    animation: aviso-sai var(--movimento-rapido) var(--movimento-saida) forwards;
 }
 
 @keyframes aviso-entra {
@@ -597,13 +588,6 @@ body {
     to {
         opacity: 0;
         transform: translateY(-8px);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .aviso,
-    .aviso--saindo {
-        animation: none;
     }
 }
 
