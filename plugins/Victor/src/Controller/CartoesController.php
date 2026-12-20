@@ -4,28 +4,34 @@ declare(strict_types=1);
 namespace Victor\Controller;
 
 use App\Apoio\Formatador;
+use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\I18n\Date;
 use Cake\Utility\Text;
 use Financeiro\Action\CadastrarCartao;
 use Financeiro\Action\ConferirFatura;
+use Financeiro\Action\EditarCompraNoCartao;
 use Financeiro\Action\Exception\EnvioRepetidoException;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Action\GravarLancamento;
+use Financeiro\Action\LancarCompraNoCartao;
 use Financeiro\Action\PagarFatura;
-use Financeiro\Form\PagarFaturaForm;
 use Financeiro\Enum\Banco;
+use Financeiro\Form\GastoForm;
+use Financeiro\Form\PagarFaturaForm;
 use Financeiro\Model\Entity\Cartao;
 use Financeiro\Service\FaturasDoCartao;
 use Financeiro\Service\ListaDeCartoes;
+use Financeiro\Service\ListaDeCategorias;
 use Financeiro\Service\ListaDeParceladas;
+use Financeiro\Service\SugestoesDeGasto;
 
 /**
  * Cartões de crédito do perfil Pessoal: a lista, o cadastro, a edição e o arquivamento (HU-15);
  * o cartão, as faturas e a conferência com o banco (HU-17); o pagamento da fatura (HU-18); as
- * compras parceladas (HU-19).
- * Recebe e responde; quem grava são as Actions CadastrarCartao, ConferirFatura e PagarFatura,
- * e quem calcula é o FaturasDoCartao.
+ * compras parceladas (HU-19); a compra na gaveta da fatura, a edição e a exclusão (HU-20).
+ * Recebe e responde; quem grava são as Actions CadastrarCartao, ConferirFatura, PagarFatura e
+ * EditarCompraNoCartao, e quem calcula é o FaturasDoCartao.
  */
 class CartoesController extends AppController
 {
@@ -92,21 +98,156 @@ class CartoesController extends AppController
      */
     public function fatura(string $id, string $mes): void
     {
+        $this->set($this->dadosDaFatura($this->cartao($id), $mes));
+    }
+
+    /**
+     * Uma compra da fatura na gaveta (HU-20; Figma: Co-fatura-inter-item): a parcela desta
+     * fatura, os dados da compra, Editar e Excluir, que pede confirmação.
+     *
+     * @param string $id
+     * @param string $mes AAAA-MM
+     * @param string $compra O lançamento da compra.
+     * @return void
+     */
+    public function compra(string $id, string $mes, string $compra): void
+    {
         $cartao = $this->cartao($id);
-        $faturas = new FaturasDoCartao();
-        $data = new Date($mes . '-01');
-        $linha = $faturas->linhaDoTempo($cartao, $data, Date::today());
-        $this->set([
-            'titulo' => 'Fatura de ' . Formatador::nomeDoMes($data),
-            'subtitulo' => 'Cartão ' . $cartao->conta?->nome,
-            'secao' => 'cartoes',
-            'voltar' => self::LISTA . '/' . $cartao->id,
-            'cartao' => $cartao,
-            'cartoes' => (new ListaDeCartoes())->ativos(),
-            'linha' => $linha,
-            'fatura' => $linha[2],
-            'compras' => $faturas->compras($cartao, $data),
-        ]);
+        $this->set(array_merge($this->dadosDaFatura($cartao, $mes), [
+            'detalhe' => $this->compraDaFatura($cartao, $mes, $compra),
+        ]));
+        $this->render('fatura');
+    }
+
+    /**
+     * Editar a compra (Figma: Co-compra-parcelada-editar). Valor e parcelas valem só para as
+     * parcelas em faturas abertas; categoria e descrição, para todas. Cartão e data não mudam.
+     * Valida com o GastoForm do Lançar, sem as regras do cartão e da data, que não mudam.
+     *
+     * @param string $id
+     * @param string $mes AAAA-MM
+     * @param string $compra
+     * @return \Cake\Http\Response|null
+     */
+    public function editarCompra(string $id, string $mes, string $compra): ?Response
+    {
+        $cartao = $this->cartao($id);
+        $hoje = Date::today();
+        $detalhe = $this->compraDaFatura($cartao, $mes, $compra);
+        $lancamento = $detalhe['lancamento'];
+        $total = count($detalhe['parcelas']);
+        $travadas = $detalhe['travadas'];
+        $fatura = self::LISTA . "/{$cartao->id}/faturas/$mes";
+        $endereco = "$fatura/compras/{$lancamento->id}";
+        // O que não muda vai fixo (sem tudo travado, valor e parcelas vêm do formulário).
+        $fixos = [
+            'pagar_com' => GastoForm::CARTAO,
+            'cartao_id' => (string)$cartao->id,
+            'data' => $lancamento->data->format('Y-m-d'),
+        ];
+        if ($travadas === $total) {
+            $fixos += ['valor' => Formatador::formatarCampo($lancamento->valor_total_centavos), 'parcelas' => (string)$lancamento->parcelas];
+        }
+        $form = new GastoForm($hoje);
+        // Cartão e data não mudam aqui: as regras do Lançar para eles (cartão ativo, data até
+        // hoje) não valem. A compra de um cartão arquivado também se corrige.
+        $form->getValidator()->remove('cartao_id')->remove('data');
+        $versao = $lancamento->versao;
+
+        if ($this->request->is('post')) {
+            $enviados = array_intersect_key((array)$this->request->getData(), array_flip(['valor', 'categoria_id', 'descricao', 'parcelas']));
+            $dados = $fixos + $enviados;
+            $versao = (int)$this->request->getData('versao');
+            $form->setData($dados);
+            if ($form->validate($dados)) {
+                $limpo = GastoForm::limpar($dados);
+                try {
+                    (new EditarCompraNoCartao(new GravarLancamento($hoje, $this->usuarioId()), $hoje))
+                        ->editar($lancamento->id, $versao, array_intersect_key($limpo, array_flip(['valor_centavos', 'parcelas', 'categoria_id', 'descricao'])));
+                    $this->Flash->sucesso('Alterações salvas', [
+                        'params' => ['desfazer' => '/pessoal/lancamentos/' . $lancamento->id . '/desfazer-edicao'],
+                    ]);
+
+                    return $this->redirect($fatura);
+                } catch (LancamentoRecusadoException $recusado) {
+                    $this->Flash->erro($recusado->getMessage());
+                }
+            } else {
+                $erros = count($form->getErrors());
+                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+            }
+        } else {
+            $form->setData($fixos + [
+                'valor' => Formatador::formatarCampo($lancamento->valor_total_centavos),
+                'categoria_id' => (string)$detalhe['categoria_id'],
+                'descricao' => (string)$lancamento->descricao,
+                'parcelas' => (string)$lancamento->parcelas,
+            ]);
+        }
+
+        $sugestoes = new SugestoesDeGasto();
+        $this->set(array_merge($this->dadosDaFatura($cartao, $mes), [
+            'edicao' => [
+                'endereco' => $endereco,
+                'form' => $form,
+                'hoje' => $hoje,
+                'versao' => $versao,
+                'atalhos' => $sugestoes->atalhos(),
+                'descricoes' => $sugestoes->descricoes(),
+                'categorias' => new ListaDeCategorias(),
+                'compra' => [
+                    'cartao' => (string)$cartao->conta?->nome,
+                    'data' => $lancamento->data->format('d/m/Y'),
+                    'parcelas' => $travadas === $total ? null : $this->opcoesDeParcelas($travadas, (int)$form->getData('parcelas')),
+                    'travadas' => $travadas,
+                    'valor_travado' => $detalhe['valor_travado'],
+                    'aviso' => $this->avisoDasTravadas($travadas, $total),
+                ],
+            ],
+        ]));
+        $this->render('fatura');
+
+        return null;
+    }
+
+    /**
+     * Exclui a compra (POST, depois da confirmação). Com parcelas em faturas fechadas, tira só
+     * as outras. Volta para a fatura com o Desfazer.
+     *
+     * @param string $id
+     * @param string $mes AAAA-MM
+     * @param string $compra
+     * @return \Cake\Http\Response
+     */
+    public function excluirCompra(string $id, string $mes, string $compra): Response
+    {
+        $this->request->allowMethod('post');
+        $cartao = $this->cartao($id);
+        $detalhe = $this->compraDaFatura($cartao, $mes, $compra);
+        $lancamento = $detalhe['lancamento'];
+        $fatura = self::LISTA . "/{$cartao->id}/faturas/$mes";
+        $hoje = Date::today();
+        try {
+            (new EditarCompraNoCartao(new GravarLancamento($hoje, $this->usuarioId()), $hoje))
+                ->excluir($lancamento->id, (int)$this->request->getData('versao'));
+        } catch (LancamentoRecusadoException $recusado) {
+            $this->Flash->erro($recusado->getMessage());
+
+            return $this->redirect("$fatura/compras/{$lancamento->id}");
+        }
+        $saem = count($detalhe['parcelas']) - $detalhe['travadas'];
+        if ($detalhe['travadas'] === 0) {
+            $this->Flash->sucesso('Compra excluída.', [
+                'params' => ['desfazer' => '/pessoal/lancamentos/' . $lancamento->id . '/restaurar'],
+            ]);
+        } else {
+            $this->Flash->sucesso(
+                ($saem === 1 ? '1 parcela excluída.' : "$saem parcelas excluídas.") . ' As de faturas fechadas continuam.',
+                ['params' => ['desfazer' => '/pessoal/lancamentos/' . $lancamento->id . '/desfazer-edicao']],
+            );
+        }
+
+        return $this->redirect($fatura);
     }
 
     /**
@@ -305,6 +446,97 @@ class CartoesController extends AppController
         ]);
 
         return null;
+    }
+
+    /**
+     * Os dados da tela da fatura, também o fundo da gaveta da compra (HU-20).
+     *
+     * @param string $mes AAAA-MM
+     * @return array<string, mixed>
+     */
+    private function dadosDaFatura(Cartao $cartao, string $mes): array
+    {
+        $faturas = new FaturasDoCartao();
+        $data = new Date($mes . '-01');
+        $linha = $faturas->linhaDoTempo($cartao, $data, Date::today());
+
+        return [
+            'titulo' => 'Fatura de ' . Formatador::nomeDoMes($data),
+            'subtitulo' => 'Cartão ' . $cartao->conta?->nome,
+            'secao' => 'cartoes',
+            'voltar' => self::LISTA . '/' . $cartao->id,
+            'cartao' => $cartao,
+            'cartoes' => (new ListaDeCartoes())->ativos(),
+            'linha' => $linha,
+            'fatura' => $linha[2],
+            'compras' => $faturas->compras($cartao, $data),
+            'detalhe' => null,
+            'edicao' => null,
+        ];
+    }
+
+    /**
+     * A compra com uma parcela nesta fatura do cartão, com a categoria e a parcela da fatura.
+     * Outra coisa (outro cartão, outro mês, um gasto que não é compra no cartão): 404.
+     *
+     * @param string $mes AAAA-MM
+     * @return array<string, mixed>
+     */
+    private function compraDaFatura(Cartao $cartao, string $mes, string $compra): array
+    {
+        $detalhe = (new FaturasDoCartao())->parcelasDaCompra((int)$compra, Date::today());
+        if ($detalhe === null || $detalhe['cartao']->id !== $cartao->id) {
+            throw new NotFoundException();
+        }
+        $data = new Date($mes . '-01');
+        $daFatura = array_values(array_filter($detalhe['parcelas'], fn(array $parcela): bool => $parcela['mes']->equals($data)));
+        if ($daFatura === []) {
+            throw new NotFoundException();
+        }
+
+        return $detalhe + [
+            'parcela' => $daFatura[0],
+            'categoria' => $this->fetchTable('Financeiro.Categorias')->get($detalhe['categoria_id'], contain: ['Pai']),
+            'endereco' => self::LISTA . "/{$cartao->id}/faturas/$mes/compras/{$detalhe['lancamento']->id}",
+        ];
+    }
+
+    /**
+     * As parcelas que a edição aceita: mais que as travadas, até o máximo. Uma escolha abaixo
+     * (recusada) continua na lista para a tela mostrar o que foi enviado.
+     *
+     * @return array<int, string>
+     */
+    private function opcoesDeParcelas(int $travadas, int $escolhida): array
+    {
+        $primeira = $escolhida >= 1 ? min($travadas + 1, $escolhida) : $travadas + 1;
+        $opcoes = [];
+        foreach (range($primeira, LancarCompraNoCartao::MAXIMO_DE_PARCELAS) as $numero) {
+            $opcoes[$numero] = $numero === 1 ? 'À vista' : $numero . 'x';
+        }
+
+        return $opcoes;
+    }
+
+    /**
+     * O aviso do formulário quando há parcelas em faturas fechadas.
+     *
+     * @return array{titulo: string, texto: string}|null
+     */
+    private function avisoDasTravadas(int $travadas, int $total): ?array
+    {
+        if ($travadas === 0) {
+            return null;
+        }
+        if ($travadas === $total) {
+            return ['titulo' => 'Todas as parcelas estão em faturas fechadas', 'texto' => 'Só a categoria e a descrição mudam.'];
+        }
+        $faltam = $total - $travadas;
+
+        return [
+            'titulo' => $travadas === 1 ? '1 parcela está em fatura fechada e não muda' : "$travadas parcelas estão em faturas fechadas e não mudam",
+            'texto' => 'Valor e parcelas novos valem só ' . ($faltam === 1 ? 'para a que falta' : "para as $faltam que faltam") . '. Categoria e descrição mudam em todas.',
+        ];
     }
 
     /**

@@ -6,11 +6,11 @@
  * Uso: <?= $this->element('aviso_fixo', ['tipo' => 'info', 'titulo' => 'Sua sessão terminou']) ?>
  *
  * @var \App\View\AppView $this
- * @var string $tipo erro ou info
+ * @var string $tipo erro, info ou sucesso
  * @var string $titulo
  * @var string|null $texto Linha de apoio, opcional
  */
-$icones = ['erro' => 'warning', 'info' => 'check-circle'];
+$icones = ['erro' => 'warning', 'info' => 'check-circle', 'sucesso' => 'check-circle'];
 if (!isset($icones[$tipo])) {
     throw new InvalidArgumentException("Tipo de aviso fixo desconhecido: $tipo");
 }

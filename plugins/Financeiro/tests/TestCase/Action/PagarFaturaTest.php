@@ -147,8 +147,8 @@ class PagarFaturaTest extends TestCase
 
         $compras = (new FaturasDoCartao())->compras($this->cartaoComConta(), new Date('2027-06-01'));
         $this->assertSame(
-            [['Categoria refeicao', 8200], ['Restante da fatura de maio', 19910], ['Juros e taxas', 1250]],
-            array_map(fn(array $compra): array => [$compra['titulo'], $compra['valor']], $compras),
+            [['Categoria refeicao', 8200, true], ['Restante da fatura de maio', 19910, false], ['Juros e taxas', 1250, false]],
+            array_map(fn(array $compra): array => [$compra['titulo'], $compra['valor'], $compra['compra']], $compras),
         );
         $this->assertSame(150000 - 8200 - 19910 - 1250, (new FaturasDoCartao())->limite($this->cartaoComConta(), new Date(self::HOJE))['disponivel']);
     }

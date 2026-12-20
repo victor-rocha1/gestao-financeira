@@ -81,19 +81,23 @@ export default () => ({
         return digitos === '' ? 0 : Number(digitos);
     },
 
-    // "10x" vira "10x de 120,00" quando há valor (Figma: Parcelas).
+    // "10x" vira "10x de 120,00" quando há valor (Figma: Parcelas). No Editar compra (HU-20),
+    // as parcelas em faturas fechadas não mudam: o valor delas sai do total e a conta é só
+    // com as que faltam (data-travadas e data-travado, em centavos).
     atualizarParcelas() {
         const campo = this.$root.querySelector('select[name="parcelas"]');
         if (!campo) {
             return;
         }
-        const centavos = this.centavos();
+        const travadas = Number(campo.dataset.travadas || 0);
+        const centavos = this.centavos() - Number(campo.dataset.travado || 0);
         Array.from(campo.options).forEach((opcao) => {
             const parcelas = Number(opcao.value);
+            const faltam = parcelas - travadas;
             if (parcelas === 1) {
                 opcao.textContent = 'À vista';
-            } else if (centavos >= parcelas) {
-                opcao.textContent = `${parcelas}x de ${formatarValor(String(primeiraParcela(centavos, parcelas)))}`;
+            } else if (faltam >= 1 && centavos >= faltam) {
+                opcao.textContent = `${parcelas}x de ${formatarValor(String(primeiraParcela(centavos, faltam)))}`;
             } else {
                 opcao.textContent = `${parcelas}x`;
             }

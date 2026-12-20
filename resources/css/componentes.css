@@ -514,6 +514,11 @@ body {
     --aviso-fixo-cor: var(--cor-info);
 }
 
+.aviso-fixo--sucesso {
+    --aviso-fixo-fundo: var(--cor-sucesso-suave);
+    --aviso-fixo-cor: var(--cor-sucesso);
+}
+
 .aviso--erro {
     --aviso-fundo: var(--cor-erro-suave);
     --aviso-contorno: var(--cor-faixa-vermelha);

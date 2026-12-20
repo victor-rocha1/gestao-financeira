@@ -742,6 +742,35 @@
     margin-bottom: 24px;
 }
 
+/* Ações lado a lado com a mesma largura (Figma: Co-fatura-inter-item) */
+.detalhe__acoes--iguais > * {
+    flex: 1 1 0;
+}
+
+/* Compra no cartão na gaveta e no Editar (HU-20) */
+.detalhe > .botao--discreto {
+    align-self: flex-start;
+}
+
+.compra__parcela {
+    margin: 4px 0 0;
+    color: var(--cor-texto-secundario);
+}
+
+.compra__avisos {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.compra__fixo {
+    margin: 0;
+    padding: 11px 0;
+    font: 400 16px/24px var(--font-sans);
+    color: var(--cor-texto);
+}
+
 @media (max-width: 767.98px) {
     .gaveta {
         width: 100vw;

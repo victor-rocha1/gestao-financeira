@@ -10,6 +10,11 @@
  * a conta e o cartão; no cartão, as parcelas e "Como ficam as faturas", que vem de
  * /pessoal/lancar/faturas. O Editar (HU-12) não passa cartões: lá é só conta.
  *
+ * Editar compra no cartão (HU-20; Figma: Co-compra-parcelada-editar): com `compra`, o valor
+ * vira o total, o cartão e a data aparecem só para ler e as parcelas começam depois das que
+ * estão em faturas fechadas, com o aviso de quantas não mudam. Com tudo em faturas fechadas,
+ * sem valor nem parcelas: só a categoria e a descrição.
+ *
  * @var \App\View\AppView $this
  * @var \Financeiro\Form\GastoForm $form
  * @var \Cake\I18n\Date $hoje
@@ -22,6 +27,7 @@
  * @var \Financeiro\Service\ListaDeCategorias $categorias
  * @var list<array{conta: \Financeiro\Model\Entity\Conta, saldo: int}> $contas
  * @var list<\Financeiro\Model\Entity\Cartao> $cartoes Cartões ativos; vazio, só conta.
+ * @var array{cartao: string, data: string, parcelas: array<int, string>|null, travadas: int, valor_travado: int, aviso: array{titulo: string, texto: string}|null}|null $compra
  */
 use App\Apoio\Formatador;
 use Cake\I18n\Date;
@@ -41,6 +47,8 @@ $erro = fn(string $campo): ?string => ($form->getErrors()[$campo] ?? []) === [] 
 $erroValor = $erro('valor');
 $erroCategoria = $erro('categoria_id');
 $cartoes ??= [];
+$compra ??= null;
+$comValor = $compra === null || $compra['parcelas'] !== null;
 $noCartao = $cartoes !== [] && GastoForm::noCartao((array)$form->getData());
 $opcoesDeCartao = [];
 foreach ($cartoes as $cartao) {
@@ -74,13 +82,15 @@ foreach ($contas as $item) {
         <p class="aviso__mensagem">Sem internet. O que você digitou continua aqui: salve quando a conexão voltar.</p>
     </div>
 
-    <?= $this->element('valor_grande', [
-        'nome' => 'valor',
-        'rotulo' => 'Valor',
-        'valor' => (string)$form->getData('valor'),
-        'erro' => $erroValor,
-        'autofocus' => true,
-    ]) ?>
+    <?php if ($comValor) : ?>
+        <?= $this->element('valor_grande', [
+            'nome' => 'valor',
+            'rotulo' => $compra === null ? 'Valor' : 'Valor total',
+            'valor' => (string)$form->getData('valor'),
+            'erro' => $erroValor,
+            'autofocus' => true,
+        ]) ?>
+    <?php endif; ?>
 
     <fieldset class="lancar__categoria<?= $erroCategoria ? ' lancar__categoria--erro' : '' ?>" x-on:change="trocarCategoria">
         <legend class="campo__rotulo">Com o que foi?</legend>
@@ -149,6 +159,32 @@ foreach ($contas as $item) {
             </div>
         <?php endforeach; ?>
 
+        <?php if ($compra !== null) : ?>
+            <div class="formulario__dupla">
+                <div class="campo">
+                    <span class="campo__rotulo">Cartão</span>
+                    <p class="compra__fixo"><?= h($compra['cartao']) ?></p>
+                </div>
+                <?php if ($compra['parcelas'] !== null) : ?>
+                    <?= $this->Form->control('parcelas', [
+                        'type' => 'select',
+                        'label' => 'Parcelas',
+                        'options' => $compra['parcelas'],
+                        'empty' => false,
+                        'required' => false,
+                        'data-travadas' => (string)$compra['travadas'],
+                        'data-travado' => (string)$compra['valor_travado'],
+                    ]) ?>
+                <?php endif; ?>
+            </div>
+            <div class="campo">
+                <span class="campo__rotulo">Comprado em</span>
+                <p class="compra__fixo"><?= h($compra['data']) ?></p>
+            </div>
+            <?php if ($compra['aviso'] !== null) : ?>
+                <?= $this->element('aviso_fixo', ['tipo' => 'info'] + $compra['aviso']) ?>
+            <?php endif; ?>
+        <?php else : ?>
         <?php if ($cartoes !== []) : ?>
             <fieldset class="lancar__pagar movimentar__escolha">
                 <legend class="campo__rotulo">Pagar com</legend>
@@ -205,6 +241,7 @@ foreach ($contas as $item) {
                 <ul class="lancar__previa-lista" data-previa-lista></ul>
                 <p class="lancar__previa-fim" data-previa-fim></p>
             </section>
+        <?php endif; ?>
         <?php endif; ?>
     </div>
 

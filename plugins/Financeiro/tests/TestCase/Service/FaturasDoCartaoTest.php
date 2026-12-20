@@ -198,12 +198,43 @@ class FaturasDoCartaoTest extends TestCase
 
         $this->assertSame(
             [
-                [$ids['mercado'], 'Mercado', '5 de maio. Compra do mês', 41270, 'shopping-cart', 'verde'],
-                [$ids['livros'], 'Categoria refeicao', '12 de abril', 18640, null, 'cinza'],
-                [$ids['parcelada'], 'Categoria refeicao', 'Parcela 4 de 6. Geladeira', 10000, null, 'cinza'],
+                [$ids['mercado'], 'Mercado', '5 de maio. Compra do mês', 41270, 'shopping-cart', 'verde', true],
+                [$ids['livros'], 'Categoria refeicao', '12 de abril', 18640, null, 'cinza', true],
+                [$ids['parcelada'], 'Categoria refeicao', 'Parcela 4 de 6. Geladeira', 10000, null, 'cinza', true],
             ],
-            array_map(fn(array $compra): array => [$compra['id'], $compra['titulo'], $compra['detalhe'], $compra['valor'], $compra['icone'], $compra['cor']], $compras),
+            array_map(fn(array $compra): array => [$compra['id'], $compra['titulo'], $compra['detalhe'], $compra['valor'], $compra['icone'], $compra['cor'], $compra['compra']], $compras),
         );
+    }
+
+    public function testParcelasDaCompraComAsTravadas(): void
+    {
+        $id = $this->comprar(60000, 6, '2027-01-20', 'Geladeira');
+
+        $compra = (new FaturasDoCartao())->parcelasDaCompra($id, new Date('2027-05-14'));
+
+        $this->assertSame($id, $compra['lancamento']->id);
+        $this->assertSame($this->cartao, $compra['cartao']->id);
+        $this->assertSame($this->ids['categoria_refeicao'], $compra['categoria_id']);
+        $this->assertSame(4, $compra['travadas']);
+        $this->assertSame(40000, $compra['valor_travado']);
+        $this->assertSame(
+            [[1, '2027-02-01', 10000, true], [2, '2027-03-01', 10000, true], [3, '2027-04-01', 10000, true], [4, '2027-05-01', 10000, true], [5, '2027-06-01', 10000, false], [6, '2027-07-01', 10000, false]],
+            array_map(fn(array $parcela): array => [$parcela['numero'], $parcela['mes']->format('Y-m-d'), $parcela['valor'], $parcela['travada']], $compra['parcelas']),
+        );
+    }
+
+    public function testParcelasDaCompraSoDeCompraNoCartao(): void
+    {
+        $gasto = (new GravarLancamento(new Date('2027-05-14')))->criar($this->despesa(5000, 'inter', 70));
+        $avista = $this->comprar(5000, 1, '2027-05-14');
+        $servico = new FaturasDoCartao();
+
+        $this->assertNull($servico->parcelasDaCompra($gasto->id, new Date('2027-05-14')));
+        $this->assertNull($servico->parcelasDaCompra(999999, new Date('2027-05-14')));
+        $this->assertSame([[1, '2027-06-01', 5000, false]], array_map(
+            fn(array $parcela): array => [$parcela['numero'], $parcela['mes']->format('Y-m-d'), $parcela['valor'], $parcela['travada']],
+            $servico->parcelasDaCompra($avista, new Date('2027-05-14'))['parcelas'],
+        ));
     }
 
     public function testComprasDoMesPorCategoria(): void

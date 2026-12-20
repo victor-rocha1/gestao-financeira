@@ -2,7 +2,8 @@
 /**
  * Uma fatura (HU-17; Figma: Co-fatura-inter e Ce-fatura-inter): os meses em volta com o total
  * e a situação (cinco no computador, três no celular), as compras, o resumo e a conferência
- * com o aplicativo do banco. Tocar numa compra abre o detalhe da movimentação (HU-12).
+ * com o aplicativo do banco. Tocar numa compra abre a gaveta da compra, com Editar e Excluir
+ * (HU-20); o restante e os juros de um pagamento parcial abrem como movimentação (HU-12).
  *
  * @var \App\View\AppView $this
  * @var \Financeiro\Model\Entity\Cartao $cartao
@@ -10,6 +11,8 @@
  * @var list<array<string, mixed>> $linha FaturasDoCartao::linhaDoTempo(), com a fatura no meio.
  * @var array<string, mixed> $fatura A fatura aberta na tela.
  * @var list<array<string, mixed>> $compras FaturasDoCartao::compras()
+ * @var array<string, mixed>|null $detalhe A compra na gaveta (HU-20).
+ * @var array<string, mixed>|null $edicao O formulário da compra, na gaveta (HU-20).
  */
 use App\Apoio\Formatador;
 use Financeiro\Enum\Banco;
@@ -116,7 +119,9 @@ $conferir = $this->Form->create(null, ['url' => $endereco . $mes . '/conferir', 
                                         'icone' => $compra['icone'] ?? 'tag',
                                         'cor' => $compra['cor'],
                                     ],
-                                    'url' => '/pessoal/movimentacoes/' . $compra['id'],
+                                    'url' => $compra['compra']
+                                        ? $endereco . $mes . '/compras/' . $compra['id']
+                                        : '/pessoal/movimentacoes/' . $compra['id'],
                                 ]) ?>
                             <?php endforeach; ?>
                         </ul>
@@ -130,3 +135,26 @@ $conferir = $this->Form->create(null, ['url' => $endereco . $mes . '/conferir', 
         </div>
     </div>
 </div>
+<?php if ($detalhe !== null) : ?>
+    <?= $this->element('Victor.compra_detalhe', ['detalhe' => $detalhe, 'fatura' => $endereco . $mes]) ?>
+<?php elseif ($edicao !== null) : ?>
+    <?= $this->element('gaveta', [
+        'id' => 'editar-compra',
+        'titulo' => 'Editar compra',
+        'fechar' => $edicao['endereco'],
+        'conteudo' => $this->element('Victor.formulario_gasto', [
+            'form' => $edicao['form'],
+            'hoje' => $edicao['hoje'],
+            'acao' => $edicao['endereco'] . '/editar',
+            'ocultos' => ['versao' => (string)$edicao['versao']],
+            'voltar' => $edicao['endereco'],
+            'botao' => 'Salvar alterações',
+            'atalhos' => $edicao['atalhos'],
+            'descricoes' => $edicao['descricoes'],
+            'categorias' => $edicao['categorias'],
+            'contas' => [],
+            'cartoes' => [],
+            'compra' => $edicao['compra'],
+        ]),
+    ]) ?>
+<?php endif; ?>

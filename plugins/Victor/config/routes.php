@@ -12,6 +12,7 @@ return function (RouteBuilder $routes): void {
     $routes->plugin('Victor', ['path' => '/pessoal'], function (RouteBuilder $rotas): void {
         $rotas->get('/', ['controller' => 'Inicio', 'action' => 'index', 'perfil' => 'pessoal']);
         $rotas->get('/menu', ['controller' => 'Secoes', 'action' => 'menu', 'perfil' => 'pessoal']);
+
         // Abertura (HU-14): só os passos 1 e 2 no MVP 1.
         $rotas->get('/abertura', ['controller' => 'Abertura', 'action' => 'index', 'perfil' => 'pessoal']);
         $rotas->connect('/abertura/{passo}', ['controller' => 'Abertura', 'action' => 'passo', 'perfil' => 'pessoal'], [
@@ -30,6 +31,7 @@ return function (RouteBuilder $routes): void {
             'id' => '[0-9]+',
             'pass' => ['id'],
         ]);
+
         // Movimentar conta (HU-10): uma aba por endereço; sem aba, Transferir.
         $rotas->connect('/contas-bancarias/movimentar', $contas + ['action' => 'movimentar'], ['_method' => ['GET', 'POST']]);
         $rotas->connect('/contas-bancarias/movimentar/{aba}', $contas + ['action' => 'movimentar'], [
@@ -37,6 +39,7 @@ return function (RouteBuilder $routes): void {
             'aba' => '[a-z]+',
             'pass' => ['aba'],
         ]);
+
         // Extrato de uma conta (HU-13): o mês vai em ?mes=AAAA-MM.
         $rotas->get('/contas-bancarias/{id}/extrato', $contas + ['action' => 'extrato'])
             ->setPatterns(['id' => '[0-9]+'])
@@ -61,6 +64,7 @@ return function (RouteBuilder $routes): void {
                 ->setPatterns(['id' => '[0-9]+'])
                 ->setPass(['id']);
         }
+
         // O cartão e as faturas (HU-17). O mês da fatura vai no endereço (AAAA-MM).
         $mes = '[0-9]{4}-(0[1-9]|1[0-2])';
         $rotas->get('/cartoes/{id}', $cartoes + ['action' => 'ver'])
@@ -81,6 +85,19 @@ return function (RouteBuilder $routes): void {
             'mes' => $mes,
             'pass' => ['id', 'mes'],
         ]);
+
+        // Uma compra da fatura na gaveta, a edição e a exclusão (HU-20).
+        $compra = ['id' => '[0-9]+', 'mes' => $mes, 'compra' => '[0-9]+'];
+        $rotas->get('/cartoes/{id}/faturas/{mes}/compras/{compra}', $cartoes + ['action' => 'compra'])
+            ->setPatterns($compra)
+            ->setPass(['id', 'mes', 'compra']);
+        $rotas->connect('/cartoes/{id}/faturas/{mes}/compras/{compra}/editar', $cartoes + ['action' => 'editarCompra'], [
+            '_method' => ['GET', 'POST'],
+            'pass' => ['id', 'mes', 'compra'],
+        ] + $compra);
+        $rotas->post('/cartoes/{id}/faturas/{mes}/compras/{compra}/excluir', $cartoes + ['action' => 'excluirCompra'])
+            ->setPatterns($compra)
+            ->setPass(['id', 'mes', 'compra']);
 
         // Categorias (HU-08). Uma página por categoria; as ações, só por POST.
         $categorias = ['controller' => 'Categorias', 'perfil' => 'pessoal'];

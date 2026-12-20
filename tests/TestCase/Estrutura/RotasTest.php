@@ -79,6 +79,9 @@ class RotasTest extends TestCase
             'cartoes/{id}/faturas/{mes}/pagar',
             // Compras parceladas (HU-19).
             'cartoes/parceladas',
+            // Editar e excluir uma compra no cartão (HU-20).
+            'cartoes/{id}/faturas/{mes}/compras/{compra}', 'cartoes/{id}/faturas/{mes}/compras/{compra}/editar',
+            'cartoes/{id}/faturas/{mes}/compras/{compra}/excluir',
             // Compra no cartão (HU-16): a prévia das faturas no Lançar.
             'lancar/faturas'];
 

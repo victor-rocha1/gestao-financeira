@@ -115,7 +115,10 @@ final class FaturasDoCartao
      * As compras de uma fatura, da mais nova: a categoria, a data ou a parcela, a descrição e
      * o valor que entrou na fatura.
      *
-     * @return list<array{id: int, titulo: string, detalhe: string, valor: int, icone: string|null, cor: string}>
+     * `compra` diz se o item é uma compra no cartão, que se edita na fatura (HU-20); o restante
+     * e os juros de um pagamento parcial abrem como movimentação.
+     *
+     * @return list<array{id: int, titulo: string, detalhe: string, valor: int, icone: string|null, cor: string, compra: bool}>
      */
     public function compras(Cartao $cartao, Date $mes): array
     {
@@ -155,6 +158,7 @@ final class FaturasDoCartao
                 'valor' => -$linha->valor_centavos,
                 'icone' => $aparencia['icone'],
                 'cor' => $aparencia['cor'],
+                'compra' => $lancamento->tipo === TipoLancamento::CompraCartao->value,
             ];
         }
 
@@ -195,6 +199,7 @@ final class FaturasDoCartao
                     'valor' => $restante,
                     'icone' => 'arrow-bend-down-right',
                     'cor' => 'cinza',
+                    'compra' => false,
                 ];
             }
             foreach ($juros as $linha) {
@@ -207,11 +212,76 @@ final class FaturasDoCartao
                     'valor' => $linha->valor_centavos,
                     'icone' => $aparencia['icone'],
                     'cor' => $aparencia['cor'],
+                    'compra' => false,
                 ];
             }
         }
 
         return $compras;
+    }
+
+    /**
+     * Uma compra no cartão do perfil aberto, parcela por parcela (HU-20): o mês da fatura, o
+     * valor e se está travada. Travada é a parcela de fatura fechada (anterior à fatura aberta
+     * hoje) ou paga (a aberta, com pagamento adiantado) (Arquitetura, Cartões). A fatura futura
+     * não se paga (HU-18), então as travadas são sempre as primeiras. Nulo se o lançamento não
+     * é uma compra no cartão.
+     *
+     * @return array{lancamento: \Financeiro\Model\Entity\Lancamento, cartao: \Financeiro\Model\Entity\Cartao, categoria_id: int, parcelas: list<array{numero: int, mes: \Cake\I18n\Date, valor: int, travada: bool}>, travadas: int, valor_travado: int}|null
+     */
+    public function parcelasDaCompra(int $lancamentoId, Date $hoje): ?array
+    {
+        /** @var \Financeiro\Model\Entity\Lancamento|null $lancamento */
+        $lancamento = $this->fetchTable('Financeiro.Lancamentos')->find()
+            ->contain(['Linhas'])
+            ->where([
+                'Lancamentos.id' => $lancamentoId,
+                'Lancamentos.tipo' => TipoLancamento::CompraCartao->value,
+                'Lancamentos.deleted_at IS' => null,
+            ])
+            ->first();
+        if ($lancamento === null) {
+            return null;
+        }
+        $doCartao = array_values(array_filter($lancamento->linhas, fn($linha): bool => $linha->fatura_id !== null));
+        $categoria = current(array_filter($lancamento->linhas, fn($linha): bool => $linha->categoria_id !== null));
+        if ($doCartao === [] || $categoria === false) {
+            return null;
+        }
+        /** @var \Financeiro\Model\Entity\Cartao $cartao */
+        $cartao = $this->fetchTable('Financeiro.Cartoes')->find()
+            ->contain(['Contas'])
+            ->where(['Cartoes.conta_id' => $doCartao[0]->conta_id])
+            ->firstOrFail();
+        $meses = $this->fetchTable('Financeiro.Faturas')->find('list', valueField: 'mes')
+            ->where(['Faturas.id IN' => array_map(fn($linha): int => $linha->fatura_id, $doCartao)])
+            ->toArray();
+        $aberta = $this->faturaAberta($cartao, $hoje);
+        $abertaPaga = null;
+        $parcelas = [];
+        foreach ($doCartao as $linha) {
+            $mes = $meses[$linha->fatura_id];
+            if ($mes->equals($aberta)) {
+                $abertaPaga ??= $this->fatura($cartao, $aberta, $hoje)['pago'] > 0;
+            }
+            $parcelas[] = [
+                'numero' => $linha->parcela ?? 1,
+                'mes' => $mes,
+                'valor' => -$linha->valor_centavos,
+                'travada' => $mes->lessThan($aberta) || ($mes->equals($aberta) && $abertaPaga),
+            ];
+        }
+        usort($parcelas, fn(array $a, array $b): int => $a['numero'] <=> $b['numero']);
+        $travadas = array_filter($parcelas, fn(array $parcela): bool => $parcela['travada']);
+
+        return [
+            'lancamento' => $lancamento,
+            'cartao' => $cartao,
+            'categoria_id' => $categoria->categoria_id,
+            'parcelas' => $parcelas,
+            'travadas' => count($travadas),
+            'valor_travado' => Dinheiro::somar(...array_column($travadas, 'valor')),
+        ];
     }
 
     /**

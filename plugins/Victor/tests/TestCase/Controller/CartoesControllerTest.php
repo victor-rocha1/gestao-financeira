@@ -231,7 +231,7 @@ class CartoesControllerTest extends TestCase
         $this->assertSame(['Compras, R$ 599,10'], $this->textos($pagina, "//h2[@id='compras-titulo']"));
         $this->assertSame(['Mercado', 'Categoria refeicao'], $this->textos($pagina, "//*[contains(@class,'movimentacao__titulo')]"));
         $this->assertSame(['5 de maio. Compra do mês', '12 de abril'], $this->textos($pagina, "//*[contains(@class,'movimentacao__detalhe')]"));
-        $this->assertCount(1, $this->nos($pagina, "//a[@href='/pessoal/movimentacoes/{$compras['mercado']}']"));
+        $this->assertCount(1, $this->nos($pagina, "//a[@href='/pessoal/cartoes/$id/faturas/2027-05/compras/{$compras['mercado']}']"));
         $this->assertSame(['R$ 599,10'], $this->textos($pagina, "//*[contains(@class,'fatura__total')]"));
         $this->assertSame(
             ['Fechou em 8 de maio', 'Vence em 16 de maio', 'Débito na Conta inter'],
@@ -341,6 +341,10 @@ class CartoesControllerTest extends TestCase
         $this->get(self::ENDERECO . "/$id/faturas/2027-06");
         $this->assertSame(['Junho R$ 293,60 Aberta'], $this->textos($this->pagina(), "//*[contains(@class,'faixa-faturas')]//a[@aria-current='page']"));
         $this->assertSame(['Maio R$ 599,10 Parcial'], $this->textos($this->pagina(), "//*[contains(@class,'faixa-faturas')]//a[@href='/pessoal/cartoes/$id/faturas/2027-05']"));
+        // O restante e os juros não são compras: abrem como movimentação (HU-12), não na gaveta da compra (HU-20).
+        $pagamento = (int)$this->conexao->execute("SELECT id FROM lancamentos WHERE tipo = 'pagamento_fatura'")->fetchColumn(0);
+        $this->assertCount(2, $this->nos($this->pagina(), "//a[@href='/pessoal/movimentacoes/$pagamento']"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[contains(@href,'/compras/')]"));
     }
 
     public function testPagamentoComErroFicaNaTela(): void
@@ -367,6 +371,162 @@ class CartoesControllerTest extends TestCase
 
         $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-07");
         $this->assertFlashMessage('Esta fatura não tem nada a pagar.');
+    }
+
+    /**
+     * Geladeira em 6x de R$ 100,00 em 20 de janeiro: faturas de fevereiro a julho. Hoje (14/05)
+     * a fatura aberta é a de junho; fevereiro a maio estão travadas.
+     *
+     * @return array{0: int, 1: int, 2: int} O cartão, a compra e a categoria.
+     */
+    private function geladeira(): array
+    {
+        $id = $this->criarCartao();
+        $casa = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'grupo' => 'gasto', 'nome' => 'Coisas de casa', 'icone' => 'house', 'cor' => 'laranja']);
+
+        return [$id, $this->comprar($id, 60000, '2027-01-20', 6, 'Geladeira', $casa), $casa];
+    }
+
+    public function testCompraAbreNaGavetaDaFatura(): void
+    {
+        [$id, $compra] = $this->geladeira();
+        $endereco = self::ENDERECO . "/$id/faturas/2027-05/compras/$compra";
+
+        $this->get(self::ENDERECO . "/$id/faturas/2027-05");
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='$endereco']"));
+
+        $this->get($endereco);
+        $this->assertResponseOk();
+        $pagina = $this->pagina();
+        $this->assertSame(['Fatura de maio'], $this->textos($pagina, '//h1'));
+        $this->assertSame(['Geladeira'], $this->textos($pagina, "//*[@id='detalhe-compra']//h2"));
+        $this->assertSame(['Parcela 4 de 6 na fatura de maio'], $this->textos($pagina, "//*[contains(@class,'compra__parcela')]"));
+        $this->assertSame([
+            'Valor total R$ 600,00',
+            'Comprado em 20 de janeiro de 2027',
+            'Categoria Coisas de casa',
+            'Falta pagar, com esta R$ 300,00',
+            'Última parcela Julho de 2027',
+        ], $this->textos($pagina, "//*[@id='detalhe-compra']//dl/div"));
+        $this->assertCount(1, $this->nos($pagina, "//*[@id='detalhe-compra']//a[@href='/pessoal/cartoes/parceladas']"));
+        $this->assertCount(1, $this->nos($pagina, "//*[@id='detalhe-compra']//a[@href='$endereco/editar']"));
+        $this->assertSame(['Excluir esta compra?'], $this->textos($pagina, "//*[@id='confirmar-excluir']//h2"));
+        $this->assertSame([
+            '4 parcelas em faturas fechadas continuam De fevereiro a maio de 2027.',
+            '2 parcelas saem das faturas R$ 100,00 por mês, de junho a julho de 2027.',
+        ], $this->textos($pagina, "//*[@id='confirmar-excluir']//*[contains(concat(' ',@class,' '),' aviso-fixo ')]"));
+        $this->assertSame(['Manter compra', 'Excluir 2 parcelas'], $this->textos($pagina, "//*[@id='confirmar-excluir']//form//button"));
+    }
+
+    public function testEditarCompraMudaSoAsParcelasAbertas(): void
+    {
+        [$id, $compra, $casa] = $this->geladeira();
+        $endereco = self::ENDERECO . "/$id/faturas/2027-05/compras/$compra/editar";
+
+        $this->get($endereco);
+        $this->assertResponseOk();
+        $pagina = $this->pagina();
+        $this->assertSame(['Editar compra'], $this->textos($pagina, "//*[@id='editar-compra']//h2"));
+        $this->assertSame(['600,00'], array_map(fn($no): string => $no->getAttribute('value'), $this->nos($pagina, "//input[@name='valor']")));
+        $this->assertSame(['5', '6'], array_slice(array_map(fn($no): string => $no->getAttribute('value'), $this->nos($pagina, "//select[@name='parcelas']/option")), 0, 2));
+        $this->assertSame(['6'], array_map(fn($no): string => $no->getAttribute('value'), $this->nos($pagina, "//select[@name='parcelas']/option[@selected]")));
+        $this->assertSame(
+            ['4 parcelas estão em faturas fechadas e não mudam Valor e parcelas novos valem só para as 2 que faltam. Categoria e descrição mudam em todas.'],
+            $this->textos($pagina, "//*[@id='editar-compra']//*[contains(concat(' ',@class,' '),' aviso-fixo ')]"),
+        );
+        $versao = $this->nos($pagina, "//input[@name='versao']")[0]->getAttribute('value');
+
+        $this->post($endereco, ['valor' => '640,00', 'categoria_id' => (string)$casa, 'descricao' => 'Geladeira da cozinha', 'parcelas' => '6', 'versao' => $versao]);
+
+        $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-05");
+        $this->assertFlashMessage('Alterações salvas');
+        $this->assertSame("/pessoal/lancamentos/$compra/desfazer-edicao", $this->_requestSession->read('Flash.flash.0.params.desfazer'));
+        $this->get(self::ENDERECO . "/$id/faturas/2027-06");
+        $this->assertSame(['Coisas de casa Parcela 5 de 6. Geladeira da cozinha R$ 120,00'], $this->textos($this->pagina(), "//li[contains(@class,'movimentacoes__item')]"));
+        $this->get(self::ENDERECO . "/$id/faturas/2027-05");
+        $this->assertSame(['Coisas de casa Parcela 4 de 6. Geladeira da cozinha R$ 100,00'], $this->textos($this->pagina(), "//li[contains(@class,'movimentacoes__item')]"));
+    }
+
+    public function testEditarCompraDeCartaoArquivado(): void
+    {
+        [$id, $compra, $casa] = $this->geladeira();
+        $this->conexao->execute('UPDATE contas SET arquivada_em = ? WHERE id = (SELECT conta_id FROM cartoes WHERE id = ?)', ['2027-05-10 10:00:00', $id]);
+        $endereco = self::ENDERECO . "/$id/faturas/2027-05/compras/$compra/editar";
+
+        $this->post($endereco, ['valor' => '600,00', 'categoria_id' => (string)$casa, 'descricao' => 'Geladeira antiga', 'parcelas' => '6', 'versao' => '1']);
+
+        $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-05");
+        $this->assertFlashMessage('Alterações salvas');
+    }
+
+    public function testEditarCompraRecusadaFicaNaTela(): void
+    {
+        [$id, $compra, $casa] = $this->geladeira();
+        $endereco = self::ENDERECO . "/$id/faturas/2027-05/compras/$compra/editar";
+
+        $this->post($endereco, ['valor' => '600,00', 'categoria_id' => (string)$casa, 'descricao' => '', 'parcelas' => '3', 'versao' => '1']);
+
+        $this->assertResponseOk();
+        $this->assertFlashMessage('Escolha pelo menos 5 parcelas: 4 já estão em faturas fechadas.');
+        $this->assertSame(['3'], array_map(fn($no): string => $no->getAttribute('value'), $this->nos($this->pagina(), "//select[@name='parcelas']/option[@selected]")));
+    }
+
+    public function testExcluirCompraTiraSoAsParcelasAbertas(): void
+    {
+        [$id, $compra] = $this->geladeira();
+
+        $this->post(self::ENDERECO . "/$id/faturas/2027-05/compras/$compra/excluir", ['versao' => '1']);
+
+        $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-05");
+        $this->assertFlashMessage('2 parcelas excluídas. As de faturas fechadas continuam.');
+        $this->assertSame("/pessoal/lancamentos/$compra/desfazer-edicao", $this->_requestSession->read('Flash.flash.0.params.desfazer'));
+        $this->get(self::ENDERECO . "/$id/faturas/2027-06");
+        $this->assertSame([], $this->nos($this->pagina(), "//li[contains(@class,'movimentacoes__item')]"));
+        $this->get(self::ENDERECO . "/$id/faturas/2027-05");
+        $this->assertCount(1, $this->nos($this->pagina(), "//li[contains(@class,'movimentacoes__item')]"));
+    }
+
+    public function testExcluirCompraSemParcelaFechadaExcluiTudo(): void
+    {
+        $id = $this->criarCartao();
+        $compra = $this->comprar($id, 30000, '2027-05-14', 3);
+
+        $this->get(self::ENDERECO . "/$id/faturas/2027-06/compras/$compra");
+        $this->assertSame(['Manter compra', 'Excluir compra'], $this->textos($this->pagina(), "//*[@id='confirmar-excluir']//form//button"));
+
+        $this->post(self::ENDERECO . "/$id/faturas/2027-06/compras/$compra/excluir", ['versao' => '1']);
+
+        $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-06");
+        $this->assertFlashMessage('Compra excluída.');
+        $this->assertSame("/pessoal/lancamentos/$compra/restaurar", $this->_requestSession->read('Flash.flash.0.params.desfazer'));
+    }
+
+    public function testCompraTodaTravadaSoMudaCategoriaEDescricao(): void
+    {
+        $id = $this->criarCartao();
+        $compra = $this->comprar($id, 20000, '2027-01-05', 2);
+
+        $this->get(self::ENDERECO . "/$id/faturas/2027-02/compras/$compra");
+        $this->assertSame([], $this->nos($this->pagina(), "//*[@id='confirmar-excluir']"));
+        $this->assertSame(['Todas as parcelas estão em faturas fechadas: só a categoria e a descrição mudam.'], $this->textos($this->pagina(), "//*[@id='detalhe-compra']//*[contains(@class,'formulario__ajuda')]"));
+
+        $this->get(self::ENDERECO . "/$id/faturas/2027-02/compras/$compra/editar");
+        $this->assertSame([], $this->nos($this->pagina(), "//select[@name='parcelas']"));
+        $this->assertSame([], $this->nos($this->pagina(), "//input[@name='valor']"));
+    }
+
+    public function testCompraDeOutroCartaoOuQueNaoEhCompraNaoAbre(): void
+    {
+        [$id, $compra] = $this->geladeira();
+        $outro = $this->criarCartao('Outro cartão');
+        $gasto = (new GravarLancamento(new Date('2027-05-14')))->criar($this->despesa(5000, 'inter', 900));
+
+        foreach (["/$outro/faturas/2027-05/compras/$compra", "/$id/faturas/2027-05/compras/{$gasto->id}", "/$id/faturas/2027-05/compras/999999/editar"] as $caminho) {
+            $this->get(self::ENDERECO . $caminho);
+            $this->assertResponseCode(404, $caminho);
+        }
+        $this->get(self::ENDERECO . "/$id/faturas/2027-05/compras/$compra/excluir");
+        $this->assertResponseCode(404);
     }
 
     public function testParceladas(): void
