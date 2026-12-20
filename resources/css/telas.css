@@ -617,3 +617,179 @@
         flex: 1 1 0;
     }
 }
+
+/* Abertura (HU-14; Figma: Co-abertura- e Ce-abertura-): o passo à esquerda; o patrimônio
+   inicial e os passos à direita. No celular, um embaixo do outro. */
+.abertura {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 406px;
+    gap: 18px;
+    align-items: start;
+}
+
+.abertura__lado {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.abertura__painel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 22px;
+    border-radius: 16px;
+    background: var(--cor-painel);
+}
+
+.abertura__titulo {
+    margin: 0;
+    font: 600 18px/26px var(--font-sans);
+}
+
+.abertura__subtitulo {
+    margin: 0 0 8px;
+    padding: 0;
+    font: 600 16px/24px var(--font-sans);
+}
+
+.abertura__texto,
+.abertura__nota {
+    margin: 0;
+    color: var(--cor-texto-secundario);
+}
+
+.abertura__nota {
+    font: 400 14px/20px var(--font-sans);
+}
+
+.abertura__formulario {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.abertura__pessoa {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.abertura__acoes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.abertura__patrimonio {
+    margin: 0;
+    font: 700 24px/32px var(--font-sans);
+}
+
+.abertura__quadro {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+}
+
+.abertura__quadro > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+    box-shadow: inset 0 1px var(--cor-borda);
+}
+
+.abertura__quadro dt {
+    color: var(--cor-texto-secundario);
+}
+
+.abertura__quadro dd {
+    margin: 0;
+    font-weight: 600;
+}
+
+.passos {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.passos__item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 60px;
+    padding: 10px 0;
+    box-shadow: inset 0 1px var(--cor-borda);
+}
+
+.passos__marca {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--cor-rebaixada);
+    color: var(--cor-texto-secundario);
+    font-weight: 600;
+}
+
+.passos__item--feito .passos__marca {
+    background: var(--cor-sucesso-suave);
+    color: var(--cor-sucesso);
+}
+
+.passos__item--atual .passos__marca {
+    background: var(--cor-principal);
+    color: var(--cor-sobre-principal);
+}
+
+.passos__texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.passos__titulo {
+    color: var(--cor-texto);
+    font: 600 16px/24px var(--font-sans);
+    text-decoration: none;
+}
+
+a.passos__titulo:hover {
+    text-decoration: underline;
+}
+
+.passos__item--aberto .passos__titulo {
+    color: var(--cor-texto-secundario);
+}
+
+.passos__descricao {
+    color: var(--cor-texto-secundario);
+    font: 400 14px/20px var(--font-sans);
+}
+
+@media (max-width: 1023.98px) {
+    .abertura {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 767.98px) {
+    .abertura__painel {
+        padding: 16px;
+    }
+
+    .abertura__acoes > * {
+        flex: 1 1 0;
+    }
+}

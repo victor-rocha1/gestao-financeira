@@ -125,6 +125,20 @@ class GravarLancamentoTest extends TestCase
         $this->assertSame(1, $this->contar('lancamentos'));
     }
 
+    public function testAberturaSoAte31DeDezembro(): void
+    {
+        $this->assertRecusa('A Abertura vai até 31/12/2026.', [
+            'chave_envio' => self::chave(9),
+            'tipo' => 'abertura',
+            'data' => '2027-01-01',
+            'valor_total_centavos' => 10000,
+            'linhas' => [
+                ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => 10000],
+                ['conta_id' => $this->ids['conta_patrimonio'], 'valor_centavos' => -10000],
+            ],
+        ]);
+    }
+
     public function testEnvioRepetidoERecusado(): void
     {
         $this->gravar->criar($this->despesa());

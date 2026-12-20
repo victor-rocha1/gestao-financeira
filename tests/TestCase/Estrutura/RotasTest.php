@@ -67,7 +67,9 @@ class RotasTest extends TestCase
             'contas-bancarias/movimentar', 'contas-bancarias/movimentar/{aba}',
             // Ver, editar e excluir uma movimentação e desfazer (HU-12).
             'movimentacoes/{id}', 'movimentacoes/{id}/editar', 'movimentacoes/{id}/excluir',
-            'lancamentos/{id}/restaurar', 'lancamentos/{id}/desfazer-edicao'];
+            'lancamentos/{id}/restaurar', 'lancamentos/{id}/desfazer-edicao',
+            // Abertura (HU-14).
+            'abertura', 'abertura/{passo}'];
 
         return array_merge(
             ['/pessoal', '/vr'],

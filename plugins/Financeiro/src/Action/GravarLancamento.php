@@ -39,6 +39,11 @@ final class GravarLancamento
      */
     public const INICIO = '2027-01-01';
 
+    /**
+     * O dia da posição da Abertura (HU-14). Ela pode ser feita antes dele chegar.
+     */
+    public const ABERTURA = '2026-12-31';
+
     private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
 
     private const CAMPOS_DA_LINHA_OPCIONAIS = ['fatura_id', 'parcela', 'guardado_em_conta_id'];
@@ -376,7 +381,10 @@ final class GravarLancamento
         if ($data === null) {
             $this->recusar('Data inválida.');
         }
-        if ($data->greaterThan($this->hoje)) {
+        if ($tipo === TipoLancamento::Abertura && $data->greaterThan(new Date(self::ABERTURA))) {
+            $this->recusar('A Abertura vai até 31/12/2026.');
+        }
+        if ($data->greaterThan($this->hoje) && $tipo !== TipoLancamento::Abertura) {
             $this->recusar('Não é possível lançar com data futura.');
         }
         if ($data->lessThan(new Date(self::INICIO)) && $tipo !== TipoLancamento::Abertura) {

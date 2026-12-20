@@ -1,5 +1,6 @@
 // Versão do Alpine que funciona com política de conteúdo restrita (sem eval).
 import Alpine from '@alpinejs/csp';
+import abertura from './componentes/abertura.js';
 import aviso from './componentes/aviso.js';
 import barra from './componentes/barra.js';
 import formularioConta from './componentes/formulario-conta.js';
@@ -9,6 +10,7 @@ import gaveta from './componentes/gaveta.js';
 import movimentarConta from './componentes/movimentar-conta.js';
 import modal from './componentes/modal.js';
 
+Alpine.data('abertura', abertura);
 Alpine.data('aviso', aviso);
 Alpine.data('barra', barra);
 Alpine.data('formularioConta', formularioConta);

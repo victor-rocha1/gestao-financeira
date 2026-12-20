@@ -12,6 +12,13 @@ return function (RouteBuilder $routes): void {
     $routes->plugin('Victor', ['path' => '/pessoal'], function (RouteBuilder $rotas): void {
         $rotas->get('/', ['controller' => 'Inicio', 'action' => 'index', 'perfil' => 'pessoal']);
         $rotas->get('/menu', ['controller' => 'Secoes', 'action' => 'menu', 'perfil' => 'pessoal']);
+        // Abertura (HU-14): só os passos 1 e 2 no MVP 1.
+        $rotas->get('/abertura', ['controller' => 'Abertura', 'action' => 'index', 'perfil' => 'pessoal']);
+        $rotas->connect('/abertura/{passo}', ['controller' => 'Abertura', 'action' => 'passo', 'perfil' => 'pessoal'], [
+            '_method' => ['GET', 'POST'],
+            'passo' => '[12]',
+            'pass' => ['passo'],
+        ]);
         $rotas->get('/configuracoes', ['controller' => 'Configuracoes', 'action' => 'index', 'perfil' => 'pessoal']);
 
         // Contas bancárias (HU-07). Arquivar, reativar e apagar só por POST.
