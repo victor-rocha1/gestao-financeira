@@ -14,14 +14,14 @@ export default () => ({
             return;
         }
         evento?.preventDefault();
-        document.getElementById(this.$el.dataset.modal)?.showModal();
+        document.getElementById(this.$root.dataset.modal)?.showModal();
     },
     fechar() {
-        this.$el.closest('dialog')?.close();
+        this.$root.closest('dialog')?.close();
     },
     fecharFora(evento) {
-        if (evento.target === this.$el) {
-            this.$el.close();
+        if (evento.target === this.$root) {
+            this.$root.close();
         }
     },
 });

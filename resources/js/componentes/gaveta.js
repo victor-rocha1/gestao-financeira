@@ -10,11 +10,11 @@ export default () => ({
     },
     fechar(evento) {
         evento.preventDefault();
-        window.location.assign(this.$el.dataset.fechar);
+        window.location.assign(this.$root.dataset.fechar);
     },
     fecharFora(evento) {
-        if (evento.target === this.$el) {
-            window.location.assign(this.$el.dataset.fechar);
+        if (evento.target === this.$root) {
+            window.location.assign(this.$root.dataset.fechar);
         }
     },
 });

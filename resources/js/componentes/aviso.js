@@ -7,12 +7,12 @@ export default () => ({
         }
     },
     fechar() {
-        this.$el.classList.add('aviso--saindo');
-        const sair = () => this.$el.remove();
+        this.$root.classList.add('aviso--saindo');
+        const sair = () => this.$root.remove();
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             sair();
         } else {
-            this.$el.addEventListener('animationend', sair, { once: true });
+            this.$root.addEventListener('animationend', sair, { once: true });
         }
     },
 });

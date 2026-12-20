@@ -74,7 +74,7 @@ export default () => ({
     },
 
     usarDescricao(evento) {
-        const campo = this.$el.querySelector('[name="descricao"]');
+        const campo = this.$root.querySelector('[name="descricao"]');
         campo.value = evento.currentTarget.dataset.texto;
         campo.focus();
     },
@@ -88,11 +88,11 @@ export default () => ({
     },
 
     mostrarSemInternet(semInternet) {
-        this.$el.querySelector('[data-sem-internet]').hidden = !semInternet;
+        this.$root.querySelector('[data-sem-internet]').hidden = !semInternet;
     },
 
     radios() {
-        return Array.from(this.$el.querySelectorAll('input[name="categoria_id"]'));
+        return Array.from(this.$root.querySelectorAll('input[name="categoria_id"]'));
     },
 
     desmarcar() {
@@ -104,18 +104,18 @@ export default () => ({
     // Mostra só o passo da vez: escolher a categoria ou a escolhida com as subcategorias e o resto.
     mostrar() {
         const escolheu = this.principal !== '';
-        this.$el.querySelector('[data-escolher]').hidden = escolheu;
-        this.$el.querySelector('[data-resto]').hidden = !escolheu;
-        this.$el.querySelectorAll('[data-depois]').forEach((ajuda) => {
+        this.$root.querySelector('[data-escolher]').hidden = escolheu;
+        this.$root.querySelector('[data-resto]').hidden = !escolheu;
+        this.$root.querySelectorAll('[data-depois]').forEach((ajuda) => {
             ajuda.hidden = escolheu;
         });
-        this.$el.querySelectorAll('[data-painel]').forEach((painel) => {
+        this.$root.querySelectorAll('[data-painel]').forEach((painel) => {
             painel.hidden = painel.dataset.painel !== this.principal;
         });
-        this.$el.querySelectorAll('[data-trocar]').forEach((botao) => {
+        this.$root.querySelectorAll('[data-trocar]').forEach((botao) => {
             botao.hidden = false;
         });
-        this.$el.querySelectorAll('[data-sugestoes]').forEach((sugestoes) => {
+        this.$root.querySelectorAll('[data-sugestoes]').forEach((sugestoes) => {
             sugestoes.hidden = sugestoes.dataset.sugestoes !== this.categoria;
         });
     },
