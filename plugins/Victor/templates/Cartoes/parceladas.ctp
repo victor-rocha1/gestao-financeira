@@ -74,7 +74,7 @@ $curto = fn(Date $data): string => mb_substr(Formatador::nomeDoMes($data), 0, 3)
                 ?>
                 <?= $this->element('secao', [
                     'id' => 'peso',
-                    'titulo' => 'Quando o peso diminui',
+                    'titulo' => 'Gastos por mês',
                     'conteudo' => ($barras === [] ? '' : $this->element('Financeiro.grafico_barras', ['barras' => $barras, 'cor' => $cor])) . $fim,
                     'complemento' => null,
                     'descricao' => null,
