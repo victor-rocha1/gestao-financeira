@@ -178,7 +178,8 @@ class LancamentosControllerTest extends TestCase
     {
         $this->get(self::ENDERECO);
 
-        // "Quanto fica livre" é do MVP 3; "De quem é" e "Pagar com", de outras histórias.
+        // "Quanto fica livre" é da etapa 9 e "De quem é", de outra história. "Pagar com" só
+        // aparece com um cartão cadastrado (HU-16).
         $this->assertStringNotContainsString('Livre depois de salvar', $this->pagina());
         $this->assertStringNotContainsString('De quem é', $this->pagina());
         $this->assertStringNotContainsString('Pagar com', $this->pagina());
@@ -325,5 +326,107 @@ class LancamentosControllerTest extends TestCase
         $this->get(self::ENDERECO);
 
         $this->assertCount(0, $this->nos($this->pagina(), "//*[@aria-current='page']"));
+    }
+
+    /**
+     * Cartão de exemplo (HU-16): fecha dia 8, vence dia 16.
+     */
+    private function cartao(string $nome = 'Cartão de exemplo'): int
+    {
+        $conta = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'cartao', 'nome' => $nome]);
+
+        return $this->inserir('cartoes', [
+            'perfil_id' => $this->ids['perfil_pessoal'],
+            'conta_id' => $conta,
+            'conta_pagamento_id' => $this->ids['conta_inter'],
+            'limite_centavos' => 900000,
+            'dia_fechamento' => 8,
+            'dia_vencimento' => 16,
+        ]);
+    }
+
+    public function testComCartaoPagarComMostraCartaoEParcelas(): void
+    {
+        $cartao = $this->cartao();
+
+        $this->get(self::ENDERECO);
+
+        $this->assertSame(['Conta', 'Cartão de crédito'], $this->textos($this->pagina(), "//fieldset[contains(@class,'lancar__pagar')]//label"));
+        $this->assertSame(['conta'], array_map(fn($no): string => $no->getAttribute('value'), $this->nos($this->pagina(), "//input[@name='pagar_com'][@checked]")));
+        $this->assertSame(['Cartão de exemplo'], $this->textos($this->pagina(), "//select[@name='cartao_id']/option"));
+        $this->assertSame((string)$cartao, $this->nos($this->pagina(), "//select[@name='cartao_id']/option")[0]->getAttribute('value'));
+        $parcelas = $this->textos($this->pagina(), "//select[@name='parcelas']/option");
+        $this->assertCount(48, $parcelas);
+        $this->assertSame(['À vista', '2x', '3x'], array_slice($parcelas, 0, 3));
+        $this->assertSame(['Como ficam as faturas'], $this->textos($this->pagina(), "//*[@data-previa]//h3"));
+    }
+
+    public function testCompraParceladaNoCartaoVaiParaAsFaturas(): void
+    {
+        $cartao = $this->cartao();
+
+        $this->post(self::ENDERECO, $this->envio([
+            'valor' => '100,00',
+            'pagar_com' => 'cartao',
+            'cartao_id' => (string)$cartao,
+            'parcelas' => '3',
+            'conta_id' => '',
+        ]));
+
+        $id = $this->ultimoLancamento();
+        $this->assertNotNull($id);
+        $this->assertRedirect('/pessoal/contas-bancarias');
+        $this->assertFlashMessage('Lanches, R$ 100,00 em 3x no Cartão de exemplo, salvo');
+        $this->assertSame("/pessoal/lancamentos/$id/desfazer", $this->_requestSession->read('Flash.flash.0.params.desfazer'));
+        $lancamento = $this->conexao->execute('SELECT tipo, parcelas, valor_total_centavos FROM lancamentos WHERE id = ?', [$id])->fetch('assoc');
+        $this->assertSame(['compra_cartao', '3', '10000'], array_map('strval', array_values($lancamento)));
+        $faturas = $this->conexao->execute('SELECT mes FROM faturas WHERE cartao_id = ? ORDER BY mes', [$cartao])->fetchAll('assoc');
+        $this->assertSame(['2027-06-01', '2027-07-01', '2027-08-01'], array_column($faturas, 'mes'));
+        $this->assertSame(0, $this->saldo('inter'));
+    }
+
+    public function testCompraNoCartaoComErroMostraOCampo(): void
+    {
+        $this->cartao();
+
+        $this->post(self::ENDERECO, $this->envio(['pagar_com' => 'cartao', 'cartao_id' => '', 'parcelas' => '3', 'conta_id' => '']));
+
+        $this->assertResponseOk();
+        $this->assertSame(['Escolha o cartão.'], $this->textos($this->pagina(), "//*[contains(@class,'campo__erro')]"));
+        $this->assertSame(['cartao'], array_map(fn($no): string => $no->getAttribute('value'), $this->nos($this->pagina(), "//input[@name='pagar_com'][@checked]")));
+        $this->assertNull($this->ultimoLancamento());
+    }
+
+    public function testPreviaDasFaturas(): void
+    {
+        $cartao = $this->cartao();
+
+        $this->get(self::ENDERECO . '/faturas?' . http_build_query(['cartao_id' => $cartao, 'data' => '2027-05-14', 'valor' => '1.200,00', 'parcelas' => '10']));
+
+        $this->assertResponseOk();
+        $this->assertContentType('application/json');
+        $this->assertSame([
+            'faturas' => [
+                ['rotulo' => 'Junho, vence dia 16', 'atual' => '0,00', 'depois' => 'R$ 120,00'],
+                ['rotulo' => 'Julho', 'atual' => '0,00', 'depois' => 'R$ 120,00'],
+            ],
+            'termina' => 'Termina em março de 2028.',
+        ], json_decode($this->pagina(), true));
+    }
+
+    public function testPreviaSemDadosValidosFicaVazia(): void
+    {
+        $cartao = $this->cartao();
+        $casos = [
+            ['cartao_id' => '999999', 'data' => '2027-05-14', 'valor' => '10,00', 'parcelas' => '1'],
+            ['cartao_id' => (string)$cartao, 'data' => 'ontem', 'valor' => '10,00', 'parcelas' => '1'],
+            ['cartao_id' => (string)$cartao, 'data' => '2027-05-14', 'valor' => '', 'parcelas' => '1'],
+            ['cartao_id' => (string)$cartao, 'data' => '2027-05-14', 'valor' => '10,00', 'parcelas' => '0'],
+        ];
+        foreach ($casos as $caso) {
+            $this->get(self::ENDERECO . '/faturas?' . http_build_query($caso));
+            $this->assertResponseOk();
+            $this->assertSame(['faturas' => [], 'termina' => null], json_decode($this->pagina(), true), json_encode($caso) ?: '');
+        }
     }
 }

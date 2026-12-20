@@ -55,4 +55,28 @@ class DinheiroTest extends TestCase
             $this->assertNull(Dinheiro::deTexto($texto), $texto);
         }
     }
+
+    public function testDividirPoeASobraNasPrimeirasPartes(): void
+    {
+        $this->assertSame([3334, 3333, 3333], Dinheiro::dividir(10000, 3));
+        $this->assertSame([12000, 12000], Dinheiro::dividir(24000, 2));
+        $this->assertSame([2, 2, 1, 1], Dinheiro::dividir(6, 4));
+        $this->assertSame([1, 0, 0], Dinheiro::dividir(1, 3));
+        $this->assertSame([500], Dinheiro::dividir(500, 1));
+        foreach ([[99999, 7], [1, 12], [123456789, 24]] as [$total, $partes]) {
+            $this->assertSame($total, array_sum(Dinheiro::dividir($total, $partes)));
+        }
+    }
+
+    public function testDividirRecusaPartesInvalidas(): void
+    {
+        foreach ([[100, 0], [-100, 2]] as [$total, $partes]) {
+            try {
+                Dinheiro::dividir($total, $partes);
+                $this->fail("Aceitou $total em $partes");
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
 }

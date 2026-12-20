@@ -296,6 +296,59 @@
     position: static;
 }
 
+/* Compra no cartão (HU-16; Figma: Co-lanc-ar-compra-parcelada): a prévia das faturas. */
+.lancar__previa {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.lancar__previa-titulo {
+    margin: 0;
+    font: 600 16px/24px var(--font-sans);
+    color: var(--cor-texto);
+}
+
+.lancar__previa-lista {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lancar__previa-linha {
+    display: flex;
+    gap: 4px;
+    padding: 6px 0;
+    box-shadow: inset 0 1px var(--cor-borda);
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto);
+}
+
+.lancar__previa-rotulo {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.lancar__previa-atual {
+    white-space: nowrap;
+    color: var(--cor-texto-secundario);
+}
+
+.lancar__previa-depois {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.lancar__previa-fim {
+    margin: 0;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.lancar__previa-fim:empty {
+    display: none;
+}
+
 /* Movimentar conta (HU-10; Figma: Co-conta-transfere-ncia e as outras abas). */
 .abas {
     display: flex;
@@ -319,7 +372,8 @@
     text-decoration: none;
 }
 
-.abas__aba[aria-current='page'] {
+.abas__aba[aria-current='page'],
+.abas__aba:has(.chip__radio:checked) {
     background: var(--cor-texto);
     box-shadow: inset 0 0 0 1px var(--cor-texto);
     color: var(--cor-painel);
@@ -329,7 +383,8 @@
     display: none;
 }
 
-.abas__aba:focus-visible {
+.abas__aba:focus-visible,
+.abas__aba:has(.chip__radio:focus-visible) {
     outline: 2px solid var(--cor-principal);
     outline-offset: 2px;
 }

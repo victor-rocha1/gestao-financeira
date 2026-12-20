@@ -14,6 +14,7 @@ use Financeiro\Enum\CorCategoria;
 use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoLancamento;
 use Financeiro\Model\Entity\Lancamento;
+use Financeiro\Model\Entity\LinhaLancamento;
 
 /**
  * Movimentações do perfil aberto (HU-11): gastos, entradas, transferências, retiradas e ajustes
@@ -100,18 +101,29 @@ final class ListaDeMovimentacoes
             $total = $lancamento->valor_total_centavos;
             match ($item['grupo']) {
                 'receita' => $resumo['receitas'] += $total,
-                'gasto' => $resumo['despesas'] += $total,
+                'gasto' => $resumo['despesas'] += $this->gastoNoPeriodo($lancamento, $periodo),
                 'retirada' => $resumo['retiradas'] += $total,
                 default => null,
             };
-            foreach ($linhas as $linha) {
-                if ($linha->categoria_id !== null && in_array($linha->categoria_id, $daCategoria, true)) {
-                    $sinal = $this->categorias[$linha->categoria_id]->grupo === 'gasto' ? 1 : -1;
-                    $porMes[$lancamento->data->month] = ($porMes[$lancamento->data->month] ?? 0) + $sinal * $linha->valor_centavos;
-                }
-            }
+            $this->somarPorMes($porMes, $lancamento, $daCategoria, $periodo);
             unset($item['grupo']);
             $itens[] = $item;
+        }
+        // Parcelas de compras no cartão de antes do período que caem nele (D1): entram no gasto,
+        // mas a compra aparece na lista só no mês em que foi feita.
+        foreach ($this->parcelasAnteriores($periodo['inicio'], $periodo['fim']) as $lancamento) {
+            $linhas = $this->linhasComoArray($lancamento->linhas);
+            if ($conta !== null && !in_array($conta, array_column($linhas, 'conta_id'), true)) {
+                continue;
+            }
+            if ($daCategoria !== [] && array_intersect($daCategoria, array_column($linhas, 'categoria_id')) === []) {
+                continue;
+            }
+            if ($busca !== '' && !$this->encontra($busca, $lancamento, $this->item($lancamento))) {
+                continue;
+            }
+            $resumo['despesas'] += $this->gastoNoPeriodo($lancamento, $periodo);
+            $this->somarPorMes($porMes, $lancamento, $daCategoria, $periodo);
         }
         $resumo['sobra'] = $resumo['receitas'] - $resumo['despesas'];
 
@@ -391,6 +403,84 @@ final class ListaDeMovimentacoes
     }
 
     /**
+     * Compras no cartão feitas antes do período com parcela dentro dele.
+     *
+     * @return list<\Financeiro\Model\Entity\Lancamento>
+     */
+    private function parcelasAnteriores(Date $inicio, Date $fim): array
+    {
+        /** @var list<\Financeiro\Model\Entity\Lancamento> */
+        return $this->fetchTable('Financeiro.Lancamentos')->find()
+            ->contain(['Linhas'])
+            ->where([
+                'Lancamentos.deleted_at IS' => null,
+                'Lancamentos.tipo' => TipoLancamento::CompraCartao->value,
+                'Lancamentos.data <' => $inicio,
+            ])
+            ->matching('Linhas', fn(SelectQuery $linhas) => $linhas->where([
+                'Linhas.competencia >=' => $inicio,
+                'Linhas.competencia <=' => $fim,
+            ]))
+            ->distinct(['Lancamentos.id'])
+            ->all()
+            ->toList();
+    }
+
+    /**
+     * O gasto do lançamento que cai no período: as linhas das categorias de gasto com a
+     * competência dentro dele (D1). No gasto com conta, é o total; na compra parcelada, as
+     * parcelas do período.
+     *
+     * @param array{inicio: \Cake\I18n\Date, fim: \Cake\I18n\Date} $periodo
+     */
+    private function gastoNoPeriodo(Lancamento $lancamento, array $periodo): int
+    {
+        $soma = 0;
+        foreach ($lancamento->linhas as $linha) {
+            if ($this->naCompetencia($linha, $periodo) && ($this->categorias[$linha->categoria_id]->grupo ?? null) === 'gasto') {
+                $soma += $linha->valor_centavos;
+            }
+        }
+
+        return $soma;
+    }
+
+    /**
+     * Soma, mês a mês, o que as linhas das categorias filtradas puseram no período (o gasto
+     * soma, o resto subtrai), pelo mês da competência.
+     *
+     * @param array<int, int> $porMes
+     * @param list<int> $daCategoria
+     * @param array{inicio: \Cake\I18n\Date, fim: \Cake\I18n\Date} $periodo
+     */
+    private function somarPorMes(array &$porMes, Lancamento $lancamento, array $daCategoria, array $periodo): void
+    {
+        foreach ($lancamento->linhas as $linha) {
+            if (!in_array($linha->categoria_id, $daCategoria, true) || !$this->naCompetencia($linha, $periodo)) {
+                continue;
+            }
+            $mes = ($linha->competencia ?? $lancamento->data)->month;
+            $sinal = $this->categorias[$linha->categoria_id]->grupo === 'gasto' ? 1 : -1;
+            $porMes[$mes] = ($porMes[$mes] ?? 0) + $sinal * $linha->valor_centavos;
+        }
+    }
+
+    /**
+     * Se a linha de categoria tem a competência no período e não no futuro: no ano corrente,
+     * as parcelas dos meses que ainda vêm ficam de fora.
+     *
+     * @param array{inicio: \Cake\I18n\Date, fim: \Cake\I18n\Date} $periodo
+     */
+    private function naCompetencia(LinhaLancamento $linha, array $periodo): bool
+    {
+        return $linha->categoria_id !== null
+            && $linha->competencia !== null
+            && !$linha->competencia->lessThan($periodo['inicio'])
+            && !$linha->competencia->greaterThan($periodo['fim'])
+            && !$linha->competencia->greaterThan($this->hoje);
+    }
+
+    /**
      * A categoria escolhida e, se for principal, as subcategorias dela.
      *
      * @return list<int>
@@ -485,12 +575,15 @@ final class ListaDeMovimentacoes
 
         switch ($lancamento->tipo) {
             case TipoLancamento::Gasto->value:
+            case TipoLancamento::CompraCartao->value:
                 $principal = $categoria?->categoria_pai_id === null ? null : ($this->categorias[$categoria->categoria_pai_id] ?? null);
                 $aparencia = $principal ?? $categoria;
+                // Compra no cartão: a conta é o cartão; parcelada, o detalhe diz em quantas vezes.
+                $tipo = ($principal->nome ?? 'Gasto') . ($lancamento->parcelas > 1 ? ", em {$lancamento->parcelas}x" : '');
 
                 return [
                     'titulo' => $categoria->nome ?? 'Gasto',
-                    'detalhe' => $comDescricao($principal->nome ?? 'Gasto'),
+                    'detalhe' => $comDescricao($tipo),
                     'valor' => -$total,
                     'icone' => $aparencia?->icone ?? 'tag',
                     'cor' => (CorCategoria::tryFrom((string)$aparencia?->cor) ?? CorCategoria::Cinza)->value,

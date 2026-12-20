@@ -1,6 +1,8 @@
 // Lançar gasto (HU-09). Alpine CSP: só nomes registrados, nada de expressão no HTML.
 // Sem JavaScript, o formulário mostra tudo de uma vez e funciona igual; aqui ele vira o passo
 // a passo do Figma: valor, "Com o que foi?" e, depois de escolher, o resto.
+// Compra no cartão (HU-16): "Pagar com" mostra a conta ou o cartão com as parcelas, e a prévia
+// "Como ficam as faturas" vem do servidor, que sabe o ciclo de cada cartão.
 
 // "3250" vira "32,50"; "123456" vira "1.234,56". Vazio quando não há dígito.
 export function formatarValor(texto) {
@@ -14,14 +16,26 @@ export function formatarValor(texto) {
     return `${reais},${completo.slice(-2)}`;
 }
 
+// Primeira parcela de um valor em centavos: a sobra da divisão vai para as primeiras.
+export function primeiraParcela(centavos, parcelas) {
+    return Math.floor(centavos / parcelas) + (centavos % parcelas > 0 ? 1 : 0);
+}
+
 export default () => ({
     principal: '',
     categoria: '',
+    pagarCom: 'conta',
+    esperaPrevia: null,
 
     init() {
         this.principal = this.$el.dataset.principal || '';
         this.categoria = this.$el.dataset.categoria || '';
+        const marcado = this.$el.querySelector('input[name="pagar_com"]:checked');
+        this.pagarCom = marcado ? marcado.value : 'conta';
         this.mostrar();
+        this.mostrarPagamento();
+        this.atualizarParcelas();
+        this.atualizarPrevia();
         this.avisarSemInternet = () => this.mostrarSemInternet(!navigator.onLine);
         window.addEventListener('online', this.avisarSemInternet);
         window.addEventListener('offline', this.avisarSemInternet);
@@ -30,10 +44,111 @@ export default () => ({
     destroy() {
         window.removeEventListener('online', this.avisarSemInternet);
         window.removeEventListener('offline', this.avisarSemInternet);
+        clearTimeout(this.esperaPrevia);
     },
 
     mascararValor(evento) {
         evento.target.value = formatarValor(evento.target.value);
+        this.atualizarParcelas();
+        clearTimeout(this.esperaPrevia);
+        this.esperaPrevia = setTimeout(() => this.atualizarPrevia(), 300);
+    },
+
+    // Trocar conta e cartão, o cartão, as parcelas ou a data muda o que aparece e a prévia.
+    mudouPagamento(evento) {
+        if (evento.target.name === 'pagar_com') {
+            this.pagarCom = evento.target.value;
+            this.mostrarPagamento();
+        }
+        if (['pagar_com', 'cartao_id', 'parcelas', 'data'].includes(evento.target.name)) {
+            this.atualizarPrevia();
+        }
+    },
+
+    mostrarPagamento() {
+        if (!this.$root.querySelector('input[name="pagar_com"]')) {
+            return;
+        }
+        this.$root.querySelectorAll('[data-pagar]').forEach((grupo) => {
+            grupo.hidden = grupo.dataset.pagar !== this.pagarCom;
+        });
+    },
+
+    centavos() {
+        const campo = this.$root.querySelector('[name="valor"]');
+        const digitos = campo ? campo.value.replace(/\D/g, '') : '';
+
+        return digitos === '' ? 0 : Number(digitos);
+    },
+
+    // "10x" vira "10x de 120,00" quando há valor (Figma: Parcelas).
+    atualizarParcelas() {
+        const campo = this.$root.querySelector('select[name="parcelas"]');
+        if (!campo) {
+            return;
+        }
+        const centavos = this.centavos();
+        Array.from(campo.options).forEach((opcao) => {
+            const parcelas = Number(opcao.value);
+            if (parcelas === 1) {
+                opcao.textContent = 'À vista';
+            } else if (centavos >= parcelas) {
+                opcao.textContent = `${parcelas}x de ${formatarValor(String(primeiraParcela(centavos, parcelas)))}`;
+            } else {
+                opcao.textContent = `${parcelas}x`;
+            }
+        });
+    },
+
+    async atualizarPrevia() {
+        const previa = this.$root.querySelector('[data-previa]');
+        if (!previa) {
+            return;
+        }
+        const valor = this.$root.querySelector('[name="valor"]').value;
+        if (this.pagarCom !== 'cartao' || this.centavos() === 0) {
+            previa.hidden = true;
+            return;
+        }
+        const consulta = new URLSearchParams({
+            cartao_id: this.$root.querySelector('[name="cartao_id"]').value,
+            parcelas: this.$root.querySelector('[name="parcelas"]').value,
+            data: this.$root.querySelector('[name="data"]').value,
+            valor,
+        });
+        try {
+            const resposta = await fetch(`${previa.dataset.endereco}?${consulta}`, {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+            });
+            if (!resposta.ok) {
+                previa.hidden = true;
+                return;
+            }
+            this.mostrarPrevia(previa, await resposta.json());
+        } catch {
+            previa.hidden = true;
+        }
+    },
+
+    // Cada linha: "Junho, vence dia 16", "1.098,90 para" e "R$ 1.218,90". Só texto, nada de HTML.
+    mostrarPrevia(previa, dados) {
+        const lista = previa.querySelector('[data-previa-lista]');
+        lista.replaceChildren(...dados.faturas.map((fatura) => {
+            const linha = document.createElement('li');
+            linha.className = 'lancar__previa-linha';
+            [['lancar__previa-rotulo', fatura.rotulo], ['lancar__previa-atual', `${fatura.atual} para`], ['lancar__previa-depois', fatura.depois]]
+                .forEach(([classe, texto]) => {
+                    const parte = document.createElement('span');
+                    parte.className = classe;
+                    parte.textContent = texto;
+                    linha.append(parte);
+                });
+
+            return linha;
+        }));
+        previa.querySelector('[data-previa-fim]').textContent = dados.termina || '';
+        previa.hidden = dados.faturas.length === 0;
     },
 
     escolherPrincipal(evento) {

@@ -73,7 +73,9 @@ class RotasTest extends TestCase
             // Abertura (HU-14).
             'abertura', 'abertura/{passo}',
             // Cartões (HU-15): cadastro, edição, arquivar e reativar.
-            'cartoes/novo', 'cartoes/{id}/editar', 'cartoes/{id}/arquivar', 'cartoes/{id}/reativar'];
+            'cartoes/novo', 'cartoes/{id}/editar', 'cartoes/{id}/arquivar', 'cartoes/{id}/reativar',
+            // Compra no cartão (HU-16): a prévia das faturas no Lançar.
+            'lancar/faturas'];
 
         return array_merge(
             ['/pessoal', '/vr'],

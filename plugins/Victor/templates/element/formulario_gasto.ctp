@@ -6,6 +6,10 @@
  * principais; depois de escolher, as subcategorias, a descrição (com as já usadas), a conta e
  * a data. Sem JavaScript, tudo aparece de uma vez e o formulário funciona igual.
  *
+ * Com cartão cadastrado (HU-16; Figma: Co-lanc-ar-compra-parcelada): "Pagar com" troca entre
+ * a conta e o cartão; no cartão, as parcelas e "Como ficam as faturas", que vem de
+ * /pessoal/lancar/faturas. O Editar (HU-12) não passa cartões: lá é só conta.
+ *
  * @var \App\View\AppView $this
  * @var \Financeiro\Form\GastoForm $form
  * @var \Cake\I18n\Date $hoje
@@ -17,9 +21,12 @@
  * @var array<int, list<string>> $descricoes
  * @var \Financeiro\Service\ListaDeCategorias $categorias
  * @var list<array{conta: \Financeiro\Model\Entity\Conta, saldo: int}> $contas
+ * @var list<\Financeiro\Model\Entity\Cartao> $cartoes Cartões ativos; vazio, só conta.
  */
 use App\Apoio\Formatador;
 use Cake\I18n\Date;
+use Financeiro\Action\LancarCompraNoCartao;
+use Financeiro\Form\GastoForm;
 
 $gastos = $categorias->resumo()['gastos'];
 $escolhida = (string)$form->getData('categoria_id');
@@ -33,6 +40,16 @@ foreach ($gastos as $item) {
 $erro = fn(string $campo): ?string => ($form->getErrors()[$campo] ?? []) === [] ? null : (string)current($form->getErrors()[$campo]);
 $erroValor = $erro('valor');
 $erroCategoria = $erro('categoria_id');
+$cartoes ??= [];
+$noCartao = $cartoes !== [] && GastoForm::noCartao((array)$form->getData());
+$opcoesDeCartao = [];
+foreach ($cartoes as $cartao) {
+    $opcoesDeCartao[$cartao->id] = (string)$cartao->conta?->nome;
+}
+$opcoesDeParcelas = [1 => 'À vista'];
+foreach (range(2, LancarCompraNoCartao::MAXIMO_DE_PARCELAS) as $numero) {
+    $opcoesDeParcelas[$numero] = $numero . 'x';
+}
 $opcoesDeConta = [];
 foreach ($contas as $item) {
     $opcoesDeConta[$item['conta']->id] = $item['conta']->nome . ', ' . Formatador::formatarMoeda($item['saldo']);
@@ -117,7 +134,7 @@ foreach ($contas as $item) {
         <?php endif; ?>
     </fieldset>
 
-    <div class="lancar__resto" data-resto>
+    <div class="lancar__resto" data-resto x-on:change="mudouPagamento">
         <?= $this->Form->control('descricao', [
             'label' => 'Descrição (opcional)',
             'maxlength' => 160,
@@ -132,12 +149,47 @@ foreach ($contas as $item) {
             </div>
         <?php endforeach; ?>
 
-        <?= $this->Form->control('conta_id', [
-            'type' => 'select',
-            'label' => 'Conta',
-            'options' => $opcoesDeConta,
-            'required' => false,
-        ]) ?>
+        <?php if ($cartoes !== []) : ?>
+            <fieldset class="lancar__pagar movimentar__escolha">
+                <legend class="campo__rotulo">Pagar com</legend>
+                <div class="abas">
+                    <?php foreach ([GastoForm::CONTA => 'Conta', GastoForm::CARTAO => 'Cartão de crédito'] as $valor => $rotulo) : ?>
+                        <label class="abas__aba">
+                            <input type="radio" class="chip__radio" name="pagar_com" value="<?= $valor ?>"<?= ($valor === GastoForm::CARTAO) === $noCartao ? ' checked' : '' ?>>
+                            <?= h($rotulo) ?>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            </fieldset>
+        <?php endif; ?>
+
+        <div class="lancar__pagamento" data-pagar="<?= GastoForm::CONTA ?>">
+            <?= $this->Form->control('conta_id', [
+                'type' => 'select',
+                'label' => 'Conta',
+                'options' => $opcoesDeConta,
+                'required' => false,
+            ]) ?>
+        </div>
+
+        <?php if ($cartoes !== []) : ?>
+            <div class="lancar__pagamento formulario__dupla" data-pagar="<?= GastoForm::CARTAO ?>">
+                <?= $this->Form->control('cartao_id', [
+                    'type' => 'select',
+                    'label' => 'Cartão',
+                    'options' => $opcoesDeCartao,
+                    'empty' => false,
+                    'required' => false,
+                ]) ?>
+                <?= $this->Form->control('parcelas', [
+                    'type' => 'select',
+                    'label' => 'Parcelas',
+                    'options' => $opcoesDeParcelas,
+                    'empty' => false,
+                    'required' => false,
+                ]) ?>
+            </div>
+        <?php endif; ?>
 
         <?= $this->Form->control('data', [
             'type' => 'date',
@@ -146,6 +198,14 @@ foreach ($contas as $item) {
             'min' => (new Date('2027-01-01'))->format('Y-m-d'),
             'required' => false,
         ]) ?>
+
+        <?php if ($cartoes !== []) : ?>
+            <section class="lancar__previa" data-previa data-endereco="<?= h($this->Url->build('/pessoal/lancar/faturas')) ?>" aria-live="polite" hidden>
+                <h3 class="lancar__previa-titulo">Como ficam as faturas</h3>
+                <ul class="lancar__previa-lista" data-previa-lista></ul>
+                <p class="lancar__previa-fim" data-previa-fim></p>
+            </section>
+        <?php endif; ?>
     </div>
 
     <div class="lancar__acoes">

@@ -4,7 +4,8 @@
  * Co-lanc-ar-despesa-erro e Ce-lanc-ar-despesa).
  *
  * O formulário é o elemento formulario_gasto, o mesmo do Editar (HU-12).
- * Fora do MVP 1: "Pagar com" (cartão), "De quem é" e "Livre depois de salvar".
+ * Com cartão cadastrado, "Pagar com" troca entre conta e cartão (HU-16). Ainda fora: "De quem
+ * é" e "Livre depois de salvar" (etapa 9).
  *
  * @var \App\View\AppView $this
  * @var \Financeiro\Form\GastoForm $form
@@ -15,6 +16,7 @@
  * @var array<int, list<string>> $descricoes
  * @var \Financeiro\Service\ListaDeCategorias $categorias
  * @var list<array{conta: \Financeiro\Model\Entity\Conta, saldo: int}> $contas
+ * @var list<\Financeiro\Model\Entity\Cartao> $cartoes
  */
 if ($contas === []) {
     echo $this->element('estado_vazio', [

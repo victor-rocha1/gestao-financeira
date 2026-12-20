@@ -7,6 +7,7 @@ use Cake\Datasource\Exception\RecordNotFoundException;
 use Cake\I18n\Date;
 use Cake\TestSuite\TestCase;
 use Financeiro\Action\GravarLancamento;
+use Financeiro\Action\LancarCompraNoCartao;
 use Financeiro\Action\LancarGasto;
 use Financeiro\Action\MovimentarConta;
 use Financeiro\Service\ListaDeMovimentacoes;
@@ -140,6 +141,50 @@ class ListaDeMovimentacoesTest extends TestCase
             ['receitas' => 500000, 'despesas' => 17840, 'retiradas' => 28735, 'sobra' => 482160],
             $this->listar()['resumo'],
         );
+    }
+
+    /**
+     * Compra no cartão em 3x de R$ 100,00, em 20 de abril (HU-16).
+     */
+    private function compraParcelada(): int
+    {
+        $conta = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'cartao', 'nome' => 'Cartão de exemplo']);
+        $cartao = $this->inserir('cartoes', ['perfil_id' => $this->ids['perfil_pessoal'], 'conta_id' => $conta, 'limite_centavos' => 900000, 'dia_fechamento' => 8, 'dia_vencimento' => 16]);
+
+        return (new LancarCompraNoCartao($this->gravar))->executar([
+            'valor_centavos' => 30000,
+            'categoria_id' => $this->ids['padaria'],
+            'cartao_id' => $cartao,
+            'parcelas' => 3,
+            'data' => new Date('2027-04-20'),
+            'descricao' => 'Forno',
+            'chave_envio' => self::chave($this->envio++),
+        ])->id;
+    }
+
+    public function testCompraNoCartaoApareceNoMesDaCompraComAsParcelas(): void
+    {
+        $id = $this->compraParcelada();
+
+        $abril = $this->listar(['periodo' => '2027-04']);
+        $item = array_column($abril['itens'], null, 'id')[$id];
+        $this->assertSame(
+            ['Padaria', 'Mercado, em 3x. Forno', 'Cartão de exemplo', -30000, 'shopping-cart'],
+            [$item['titulo'], $item['detalhe'], $item['conta'], $item['valor'], $item['icone']],
+        );
+        $this->assertNotContains($id, array_column($this->listar()['itens'], 'id'));
+    }
+
+    public function testCadaParcelaContaNoGastoDoMesDela(): void
+    {
+        $this->compraParcelada();
+
+        $this->assertSame(1000 + 10000, $this->listar(['periodo' => '2027-04'])['resumo']['despesas']);
+        $this->assertSame(17840 + 10000, $this->listar()['resumo']['despesas']);
+        $this->assertSame(17840 + 10000, $this->listar(['busca' => ''])['resumo']['despesas']);
+        $mercado = $this->listar(['periodo' => '2027', 'categoria' => $this->ids['mercado']])['categoria'];
+        $this->assertSame([5 => 9640 + 10000, 4 => 1000 + 10000, 3 => 0, 2 => 0, 1 => 0], $mercado['meses']);
+        $this->assertSame(0, $this->listar(['conta' => $this->ids['conta_bradesco']])['resumo']['despesas']);
     }
 
     public function testExcluidoNaoApareceNemEntraNosTotais(): void

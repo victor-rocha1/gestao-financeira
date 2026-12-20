@@ -33,6 +33,7 @@ class LinhasLancamentoTable extends Table
         ]]]);
         $this->belongsTo('Lancamentos', ['className' => 'Financeiro.Lancamentos', 'foreignKey' => 'lancamento_id']);
         $this->belongsTo('Contas', ['className' => 'Financeiro.Contas', 'foreignKey' => 'conta_id']);
+        $this->belongsTo('Faturas', ['className' => 'Financeiro.Faturas', 'foreignKey' => 'fatura_id']);
     }
 
     /**

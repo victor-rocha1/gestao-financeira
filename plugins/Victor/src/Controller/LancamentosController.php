@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Victor\Controller;
 
+use App\Apoio\Dinheiro;
 use App\Apoio\Formatador;
 use Cake\Http\Response;
 use Cake\I18n\Date;
@@ -11,14 +12,18 @@ use Financeiro\Action\Exception\EnvioRepetidoException;
 use Financeiro\Action\Exception\LancamentoDesatualizadoException;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Action\GravarLancamento;
+use Financeiro\Action\LancarCompraNoCartao;
 use Financeiro\Action\LancarGasto;
 use Financeiro\Form\GastoForm;
+use Financeiro\Service\FaturasDoCartao;
+use Financeiro\Service\ListaDeCartoes;
 use Financeiro\Service\ListaDeCategorias;
 use Financeiro\Service\SaldosDasContas;
 use Financeiro\Service\SugestoesDeGasto;
 
 /**
- * Lançar gasto (HU-09) e o Desfazer do aviso, no perfil Pessoal.
+ * Lançar gasto (HU-09), com conta ou cartão de crédito (HU-16), e o Desfazer do aviso, no
+ * perfil Pessoal.
  */
 class LancamentosController extends AppController
 {
@@ -41,11 +46,12 @@ class LancamentosController extends AppController
             if ($form->validate($dados)) {
                 $gasto = GastoForm::limpar($dados);
                 try {
-                    $lancamento = (new LancarGasto(new GravarLancamento($hoje, $this->usuarioId())))
-                        ->executar($gasto + ['chave_envio' => $chave]);
-                    $categoria = $this->fetchTable('Financeiro.Categorias')->get($gasto['categoria_id']);
+                    $gravar = new GravarLancamento($hoje, $this->usuarioId());
+                    $lancamento = $gasto['pagar_com'] === GastoForm::CARTAO
+                        ? (new LancarCompraNoCartao($gravar))->executar($gasto + ['chave_envio' => $chave])
+                        : (new LancarGasto($gravar))->executar($gasto + ['chave_envio' => $chave]);
                     $this->Flash->sucesso(
-                        sprintf('%s, %s, salvo', $categoria->nome, Formatador::formatarMoeda($gasto['valor_centavos'])),
+                        $this->salvo($gasto),
                         ['params' => ['desfazer' => '/pessoal/lancamentos/' . $lancamento->id . '/desfazer']],
                     );
 
@@ -62,7 +68,7 @@ class LancamentosController extends AppController
                 $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
             }
         } else {
-            $form->setData(['data' => $hoje->format('Y-m-d')]);
+            $form->setData(['data' => $hoje->format('Y-m-d'), 'pagar_com' => GastoForm::CONTA, 'parcelas' => 1]);
         }
 
         $sugestoes = new SugestoesDeGasto();
@@ -77,9 +83,63 @@ class LancamentosController extends AppController
             'descricoes' => $sugestoes->descricoes(),
             'categorias' => new ListaDeCategorias(),
             'contas' => (new SaldosDasContas())->resumo()['contas'],
+            'cartoes' => (new ListaDeCartoes())->ativos(),
         ]);
 
         return null;
+    }
+
+    /**
+     * "Como ficam as faturas" no Lançar (HU-16), em JSON: as duas primeiras faturas da compra,
+     * com quanto têm hoje e quanto passam a ter, e o mês da última parcela. Dados inválidos:
+     * a prévia vazia, sem erro.
+     */
+    public function faturas(): Response
+    {
+        $consulta = $this->request->getQueryParams();
+        $data = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($consulta['data'] ?? '')) ? new Date((string)$consulta['data']) : null;
+        $valor = Dinheiro::deTexto((string)($consulta['valor'] ?? '')) ?? 0;
+        $parcelas = (int)($consulta['parcelas'] ?? 0);
+        $previa = null;
+        if ($data !== null && $valor > 0 && $parcelas >= 1 && $parcelas <= LancarCompraNoCartao::MAXIMO_DE_PARCELAS && $valor >= $parcelas) {
+            $previa = (new FaturasDoCartao())->previa((int)($consulta['cartao_id'] ?? 0), $data, $valor, $parcelas);
+        }
+        $faturas = [];
+        foreach (array_slice($previa['faturas'] ?? [], 0, 2) as $indice => $fatura) {
+            $mes = Formatador::formatarMes($fatura['mes']->year, $fatura['mes']->month);
+            $rotulo = explode(' de ', $mes)[0];
+            $faturas[] = [
+                'rotulo' => $indice === 0 ? $rotulo . ', vence dia ' . $fatura['vence_em']->day : $rotulo,
+                'atual' => Formatador::formatarCampo($fatura['atual']),
+                'depois' => Formatador::formatarMoeda($fatura['depois']),
+            ];
+        }
+        $termina = null;
+        if (count($previa['faturas'] ?? []) > 2) {
+            $ultima = end($previa['faturas'])['mes'];
+            $termina = 'Termina em ' . mb_strtolower(Formatador::formatarMes($ultima->year, $ultima->month)) . '.';
+        }
+
+        return $this->response
+            ->withType('application/json')
+            ->withStringBody((string)json_encode(['faturas' => $faturas, 'termina' => $termina], JSON_UNESCAPED_UNICODE));
+    }
+
+    /**
+     * O aviso de salvo: "Lanches, R$ 32,50, salvo"; no cartão parcelado, com as parcelas.
+     *
+     * @param array<string, mixed> $gasto
+     */
+    private function salvo(array $gasto): string
+    {
+        $categoria = $this->fetchTable('Financeiro.Categorias')->get($gasto['categoria_id']);
+        $valor = Formatador::formatarMoeda($gasto['valor_centavos']);
+        if ($gasto['pagar_com'] === GastoForm::CARTAO) {
+            $cartao = $this->fetchTable('Financeiro.Cartoes')->get($gasto['cartao_id'], contain: ['Contas']);
+            $valor .= ($gasto['parcelas'] > 1 ? " em {$gasto['parcelas']}x" : '') . ' no ' . $cartao->conta->nome;
+        }
+
+        return sprintf('%s, %s, salvo', $categoria->nome, $valor);
     }
 
     /**

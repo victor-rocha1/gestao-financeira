@@ -173,6 +173,7 @@ foreach ($itens as $item) {
             'descricoes' => $edicao['descricoes'],
             'categorias' => $edicao['categorias'],
             'contas' => $edicao['contas'],
+            'cartoes' => [],
         ]),
     ]) ?>
 <?php endif; ?>

@@ -43,6 +43,24 @@ final class Dinheiro
     }
 
     /**
+     * Divide um valor em partes de centavos inteiros (Arquitetura, Cartões): 100,00 em 3 vira
+     * 33,34 + 33,33 + 33,33. A sobra vai para as primeiras partes, e a soma é sempre o total.
+     *
+     * @return array<int>
+     * @throws \InvalidArgumentException Total negativo ou menos de uma parte.
+     */
+    public static function dividir(int $total, int $partes): array
+    {
+        if ($total < 0 || $partes < 1) {
+            throw new InvalidArgumentException('Divida um valor positivo em uma parte ou mais.');
+        }
+        $base = intdiv($total, $partes);
+        $sobra = $total % $partes;
+
+        return array_map(fn(int $indice): int => $base + ($indice < $sobra ? 1 : 0), range(0, $partes - 1));
+    }
+
+    /**
      * Valor digitado no formato brasileiro ("1.234,56", "32,50" ou "7") em centavos.
      * Vazio se o texto não for um valor válido, for negativo ou passar do máximo.
      */

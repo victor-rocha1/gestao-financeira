@@ -117,4 +117,42 @@ class GastoFormTest extends TestCase
         $this->assertSame('A descrição tem até 160 caracteres.', $this->mensagem('descricao', ['descricao' => str_repeat('a', 161)]));
         $this->assertSame([], $this->erros(['descricao' => str_repeat('á', 160)]));
     }
+
+    /**
+     * Cartão de exemplo do perfil aberto (HU-16).
+     */
+    private function cartao(string $perfil = 'perfil_pessoal', ?string $arquivada = null): int
+    {
+        $conta = $this->inserir('contas', ['perfil_id' => $this->ids[$perfil], 'tipo' => 'cartao', 'nome' => 'Cartão ' . $perfil . $arquivada, 'arquivada_em' => $arquivada]);
+
+        return $this->inserir('cartoes', ['perfil_id' => $this->ids[$perfil], 'conta_id' => $conta, 'limite_centavos' => 100000, 'dia_fechamento' => 8, 'dia_vencimento' => 16]);
+    }
+
+    public function testNoCartaoPedeCartaoEParcelasEDispensaAConta(): void
+    {
+        $cartao = (string)$this->cartao();
+        $noCartao = ['pagar_com' => 'cartao', 'cartao_id' => $cartao, 'parcelas' => '3', 'conta_id' => ''];
+
+        $this->assertSame([], $this->erros($noCartao));
+        $this->assertSame([], $this->erros(['parcelas' => '48'] + $noCartao));
+        $this->assertSame('Escolha o cartão.', $this->mensagem('cartao_id', ['cartao_id' => ''] + $noCartao));
+        $this->assertSame('Escolha o cartão.', $this->mensagem('cartao_id', ['cartao_id' => (string)$this->cartao('perfil_vr')] + $noCartao));
+        $this->assertSame('Escolha o cartão.', $this->mensagem('cartao_id', ['cartao_id' => (string)$this->cartao('perfil_pessoal', '2027-01-02 10:00:00')] + $noCartao));
+        foreach (['0', '49', 'x', ''] as $parcelas) {
+            $this->assertSame('Escolha de 1 a 48 parcelas.', $this->mensagem('parcelas', ['parcelas' => $parcelas] + $noCartao), $parcelas);
+        }
+        $this->assertSame('Escolha a conta.', $this->mensagem('conta_id', ['conta_id' => '']));
+        $this->assertSame('Escolha conta ou cartão.', $this->mensagem('pagar_com', ['pagar_com' => 'pix']));
+    }
+
+    public function testLimparDizComoFoiPago(): void
+    {
+        $base = ['valor' => '100,00', 'categoria_id' => '7', 'conta_id' => '3', 'data' => '2027-05-14', 'descricao' => ''];
+
+        $conta = GastoForm::limpar($base);
+        $cartao = GastoForm::limpar(['pagar_com' => 'cartao', 'cartao_id' => '9', 'parcelas' => '3'] + $base);
+
+        $this->assertSame(['conta', null, 1], [$conta['pagar_com'], $conta['cartao_id'], $conta['parcelas']]);
+        $this->assertSame(['cartao', 9, 3, 10000], [$cartao['pagar_com'], $cartao['cartao_id'], $cartao['parcelas'], $cartao['valor_centavos']]);
+    }
 }

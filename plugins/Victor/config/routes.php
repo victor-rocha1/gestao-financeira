@@ -95,6 +95,8 @@ return function (RouteBuilder $routes): void {
         // Lançar gasto (HU-09) e o Desfazer do aviso, só por POST.
         $lancamentos = ['controller' => 'Lancamentos', 'perfil' => 'pessoal'];
         $rotas->connect('/lancar', $lancamentos + ['action' => 'novo'], ['_method' => ['GET', 'POST']]);
+        // "Como ficam as faturas" da compra no cartão (HU-16), em JSON.
+        $rotas->get('/lancar/faturas', $lancamentos + ['action' => 'faturas']);
         // Desfazer: o lançamento recém-criado, a exclusão e a última edição (HU-12).
         foreach (['desfazer' => 'desfazer', 'restaurar' => 'restaurar', 'desfazer-edicao' => 'desfazerEdicao'] as $caminho => $acao) {
             $rotas->post('/lancamentos/{id}/' . $caminho, $lancamentos + ['action' => $acao])
