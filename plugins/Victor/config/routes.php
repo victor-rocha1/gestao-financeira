@@ -43,6 +43,13 @@ return function (RouteBuilder $routes): void {
                 ->setPass(['id']);
         }
 
+        // Lançar gasto (HU-09) e o Desfazer do aviso, só por POST.
+        $lancamentos = ['controller' => 'Lancamentos', 'perfil' => 'pessoal'];
+        $rotas->connect('/lancar', $lancamentos + ['action' => 'novo'], ['_method' => ['GET', 'POST']]);
+        $rotas->post('/lancamentos/{id}/desfazer', $lancamentos + ['action' => 'desfazer'])
+            ->setPatterns(['id' => '[0-9]+'])
+            ->setPass(['id']);
+
         // Seções que ainda mostram "Em breve": cada história troca a sua pela tela de verdade.
         foreach (array_keys(SecoesController::SECOES) as $secao) {
             $rotas->get('/' . $secao, ['controller' => 'Secoes', 'action' => 'emBreve', 'perfil' => 'pessoal', 'secao' => $secao]);

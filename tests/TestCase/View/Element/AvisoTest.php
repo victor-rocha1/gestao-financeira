@@ -22,7 +22,7 @@ class AvisoTest extends TestCase
      */
     private function aviso(string $tipo, string $mensagem = 'Lanches salvo', array $params = []): string
     {
-        $request = new ServerRequest();
+        $request = (new ServerRequest())->withAttribute('csrfToken', 'token-de-exemplo');
         $request->getSession()->write('Flash.flash', [[
             'message' => $mensagem,
             'key' => 'flash',
@@ -76,7 +76,11 @@ class AvisoTest extends TestCase
     {
         $html = $this->aviso('sucesso', 'Lanches salvo', ['desfazer' => '/desfazer/1']);
 
-        $this->assertMatchesRegularExpression('#<a [^>]*href="/desfazer/1"[^>]*>\s*Desfazer\s*</a>#', $html);
+        // Desfazer muda dados: vai por POST, com o token do formulário (nunca por link).
+        $this->assertMatchesRegularExpression('#<form [^>]*method="post"[^>]*action="/desfazer/1"#', $html);
+        $this->assertMatchesRegularExpression('#<button [^>]*type="submit"[^>]*class="aviso__desfazer"[^>]*>\s*Desfazer\s*</button>#', $html);
+        $this->assertStringContainsString('name="_csrfToken"', $html);
+        $this->assertStringNotContainsString('<a ', $html);
         $this->assertStringContainsString('data-duracao="8000"', $html);
     }
 

@@ -99,15 +99,6 @@ class MenuControllerTest extends TestCase
         $this->assertSame([$aba], $this->textos($this->pagina(), MenuTest::BARRA . "[@aria-current='page']"));
     }
 
-    public function testLancarTambemMostraEmBreve(): void
-    {
-        // Categorias deixou de ser "Em breve" na HU-08 (CategoriasControllerTest).
-        $this->get('/pessoal/lancar');
-        $this->assertResponseOk();
-        $this->assertSame(['Lançar'], $this->textos($this->pagina(), '//h1'));
-        $this->assertResponseContains('Em breve');
-    }
-
     public function testTelaMenuListaOsDemais(): void
     {
         $this->get('/pessoal/menu');

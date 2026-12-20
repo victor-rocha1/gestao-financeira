@@ -41,4 +41,23 @@ final class Dinheiro
 
         return $total;
     }
+
+    /**
+     * Valor digitado no formato brasileiro ("1.234,56", "32,50" ou "7") em centavos.
+     * Vazio se o texto não for um valor válido, for negativo ou passar do máximo.
+     */
+    public static function deTexto(string $texto): ?int
+    {
+        $texto = trim($texto);
+        if (!preg_match('/^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/', $texto, $partes)) {
+            return null;
+        }
+        $reais = str_replace('.', '', $partes[1]);
+        if (strlen(ltrim($reais, '0')) > 12) {
+            return null;
+        }
+        $centavos = (int)$reais * 100 + (int)str_pad($partes[2] ?? '0', 2, '0');
+
+        return $centavos > self::MAXIMO_CENTAVOS ? null : $centavos;
+    }
 }

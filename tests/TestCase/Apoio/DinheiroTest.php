@@ -38,4 +38,21 @@ class DinheiroTest extends TestCase
 
         Dinheiro::somar(PHP_INT_MAX, 1);
     }
+
+    public function testDeTexto(): void
+    {
+        $this->assertSame(3250, Dinheiro::deTexto('32,50'));
+        $this->assertSame(123456, Dinheiro::deTexto('1.234,56'));
+        $this->assertSame(700, Dinheiro::deTexto('7'));
+        $this->assertSame(50, Dinheiro::deTexto('0,5'));
+        $this->assertSame(1200, Dinheiro::deTexto(' 12,00 '));
+        $this->assertSame(0, Dinheiro::deTexto('0,00'));
+    }
+
+    public function testDeTextoRecusa(): void
+    {
+        foreach (['', 'abc', '1,234', '12.5', '-3,00', '1.23,00', '1000000000000,00'] as $texto) {
+            $this->assertNull(Dinheiro::deTexto($texto), $texto);
+        }
+    }
 }

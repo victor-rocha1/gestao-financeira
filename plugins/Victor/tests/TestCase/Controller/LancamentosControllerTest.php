@@ -1,0 +1,329 @@
+<?php
+declare(strict_types=1);
+
+namespace Victor\Test\TestCase\Controller;
+
+use Cake\Chronos\Chronos;
+use Cake\I18n\Date;
+use Cake\TestSuite\IntegrationTestTrait;
+use Cake\TestSuite\TestCase;
+use Financeiro\Action\GravarLancamento;
+use Financeiro\Action\LancarGasto;
+use Financeiro\Model\PerfilAberto;
+use Financeiro\Test\TestCase\Action\DadosDoPerfilTrait;
+use Financeiro\Test\TestCase\View\LerHtmlTrait;
+
+/**
+ * Lançar gasto em /pessoal/lancar (HU-09): valor primeiro, "Com o que foi?", conta, data e
+ * descrição; salvar tira da conta e avisa com "Desfazer". Dados fictícios.
+ */
+class LancamentosControllerTest extends TestCase
+{
+    use DadosDoPerfilTrait;
+    use IntegrationTestTrait;
+    use LerHtmlTrait;
+
+    private const ENDERECO = '/pessoal/lancar';
+
+    private ?Chronos $antes = null;
+
+    private int $chave = 500;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->antes = Chronos::getTestNow();
+        Chronos::setTestNow(new Chronos('2027-05-14 10:00:00', 'America/Sao_Paulo'));
+        $this->criarDados();
+        $pessoal = $this->ids['perfil_pessoal'];
+        $this->conexao->update('categorias', ['nome' => 'Restaurantes', 'icone' => 'fork-knife', 'cor' => 'rosa'], ['id' => $this->ids['categoria_refeicao']]);
+        $this->ids['lanches'] = $this->inserir('categorias', ['perfil_id' => $pessoal, 'grupo' => 'gasto', 'categoria_pai_id' => $this->ids['categoria_refeicao'], 'nome' => 'Lanches', 'ordem' => 0]);
+        $this->ids['acai'] = $this->inserir('categorias', ['perfil_id' => $pessoal, 'grupo' => 'gasto', 'categoria_pai_id' => $this->ids['categoria_refeicao'], 'nome' => 'Açaí e doces', 'ordem' => 1]);
+        $this->ids['categoria_vr'] = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_vr'], 'grupo' => 'gasto', 'nome' => 'Gasto da empresa']);
+        $this->session(['Auth' => ['id' => $this->ids['usuario'], 'versao_sessao' => 1]]);
+        $this->enableCsrfToken();
+        $this->enableRetainFlashMessages();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->apagarDados();
+        Chronos::setTestNow($this->antes);
+        parent::tearDown();
+    }
+
+    private function pagina(): string
+    {
+        return (string)$this->_response->getBody();
+    }
+
+    /**
+     * Gasto gravado pela Action, como se tivesse vindo de outro dia.
+     */
+    private function gastar(string $categoria, ?string $descricao = null): int
+    {
+        PerfilAberto::definir($this->ids['perfil_pessoal']);
+
+        return (new LancarGasto(new GravarLancamento(new Date('2027-05-14'))))->executar([
+            'valor_centavos' => 1000,
+            'categoria_id' => $this->ids[$categoria],
+            'conta_id' => $this->ids['conta_inter'],
+            'data' => new Date('2027-05-10'),
+            'descricao' => $descricao,
+            'chave_envio' => self::chave($this->chave++),
+        ])->id;
+    }
+
+    /**
+     * @param array<string, mixed> $troca
+     * @return array<string, mixed>
+     */
+    private function envio(array $troca = []): array
+    {
+        return $troca + [
+            'chave_envio' => self::chave(900),
+            'voltar' => '/pessoal/contas-bancarias',
+            'valor' => '32,50',
+            'categoria_id' => (string)$this->ids['lanches'],
+            'conta_id' => (string)$this->ids['conta_inter'],
+            'data' => '2027-05-14',
+            'descricao' => 'BK',
+        ];
+    }
+
+    private function ultimoLancamento(): ?int
+    {
+        // O fetchColumn do CakePHP devolve false quando a coluna é nula.
+        $id = $this->conexao->execute('SELECT MAX(id) FROM lancamentos')->fetchColumn(0);
+
+        return $id === false || $id === null ? null : (int)$id;
+    }
+
+    public function testAbreComOValorPrimeiro(): void
+    {
+        $this->get(self::ENDERECO);
+
+        $this->assertResponseOk();
+        $this->assertSame(['Lançar gasto'], $this->textos($this->pagina(), '//h1'));
+        $campos = $this->nos($this->pagina(), "//form[contains(@class,'lancar')]//*[self::input or self::select][not(@type='hidden')]");
+        $this->assertSame('valor', $campos[0]->getAttribute('name'));
+        $this->assertSame('decimal', $campos[0]->getAttribute('inputmode'));
+        $this->assertSame('autofocus', $campos[0]->getAttribute('autofocus'));
+        $this->assertSame(['Salvar despesa'], $this->textos($this->pagina(), "//form[contains(@class,'lancar')]//button[@type='submit']"));
+        // A chave do envio barra o mesmo formulário gravado duas vezes.
+        $chave = $this->nos($this->pagina(), "//input[@name='chave_envio']")[0]->getAttribute('value');
+        $this->assertMatchesRegularExpression('/^[0-9a-f-]{36}$/', $chave);
+    }
+
+    public function testAtalhosEEscolhaDaCategoria(): void
+    {
+        $this->gastar('acai');
+        $this->gastar('acai');
+        $this->gastar('lanches', 'KFC');
+
+        $this->get(self::ENDERECO);
+
+        $this->assertSame(['Açaí e doces', 'Lanches'], $this->textos($this->pagina(), "//*[contains(@class,'lancar__atalhos')]//button"));
+        $atalho = $this->nos($this->pagina(), "//*[contains(@class,'lancar__atalhos')]//button")[0];
+        $this->assertSame((string)$this->ids['acai'], $atalho->getAttribute('data-categoria'));
+        $this->assertSame((string)$this->ids['categoria_refeicao'], $atalho->getAttribute('data-principal'));
+        // Ou escolha a categoria: as principais de gasto, com o ícone e a cor da categoria.
+        $this->assertSame(['Restaurantes'], $this->textos($this->pagina(), "//*[contains(@class,'lancar__principais')]//button"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//*[contains(@class,'lancar__principais')]//*[contains(@class,'linha__icone--rosa')]"));
+        // As subcategorias são a escolha de verdade (rádio), por principal.
+        $this->assertSame(
+            ['Lanches', 'Açaí e doces'],
+            $this->textos($this->pagina(), "//*[@data-painel='{$this->ids['categoria_refeicao']}']//label[input[@type='radio'][@name='categoria_id']]"),
+        );
+        $this->assertStringNotContainsString('Gasto da empresa', $this->pagina());
+        // Descrições já usadas, por subcategoria.
+        $this->assertSame(['KFC'], $this->textos($this->pagina(), "//*[@data-sugestoes='{$this->ids['lanches']}']//button"));
+    }
+
+    public function testSemHistoricoSemAtalhos(): void
+    {
+        $this->get(self::ENDERECO);
+
+        $this->assertCount(0, $this->nos($this->pagina(), "//*[contains(@class,'lancar__atalhos')]"));
+        // Sem atalho, "Com o que foi?" já é o título das categorias.
+        $this->assertResponseContains('Com o que foi?');
+        $this->assertResponseNotContains('Ou escolha a categoria');
+        $this->assertSame(['Restaurantes'], $this->textos($this->pagina(), "//*[contains(@class,'lancar__principais')]//button"));
+    }
+
+    public function testSoContasECarteiraComOSaldo(): void
+    {
+        $this->gastar('lanches');
+
+        $this->get(self::ENDERECO);
+
+        $this->assertSame(
+            ['Conta inter, -R$ 10,00', 'Conta bradesco, R$ 0,00', 'Conta carteira, R$ 0,00'],
+            $this->textos($this->pagina(), "//select[@name='conta_id']/option"),
+        );
+        $this->assertStringNotContainsString('Cartão de crédito', $this->pagina());
+    }
+
+    public function testDataDeHojePorPadrao(): void
+    {
+        $this->get(self::ENDERECO);
+
+        $data = $this->nos($this->pagina(), "//input[@name='data']")[0];
+        $this->assertSame('date', $data->getAttribute('type'));
+        $this->assertSame('2027-05-14', $data->getAttribute('value'));
+        $this->assertSame('2027-05-14', $data->getAttribute('max'));
+    }
+
+    public function testSemLivreDepoisDeSalvar(): void
+    {
+        $this->get(self::ENDERECO);
+
+        // "Quanto fica livre" é do MVP 3; "De quem é" e "Pagar com", de outras histórias.
+        $this->assertStringNotContainsString('Livre depois de salvar', $this->pagina());
+        $this->assertStringNotContainsString('De quem é', $this->pagina());
+        $this->assertStringNotContainsString('Pagar com', $this->pagina());
+    }
+
+    public function testSalvaTiraDaContaEAvisaComDesfazer(): void
+    {
+        $this->post(self::ENDERECO, $this->envio());
+
+        $id = $this->ultimoLancamento();
+        $this->assertNotNull($id);
+        $this->assertSame(-3250, $this->saldo('inter'));
+        $this->assertRedirect('/pessoal/contas-bancarias');
+        $this->assertFlashMessage('Lanches, R$ 32,50, salvo');
+        $this->assertFlashElement('flash/sucesso');
+        $this->assertSame("/pessoal/lancamentos/$id/desfazer", $this->_requestSession->read('Flash.flash.0.params.desfazer'));
+    }
+
+    public function testMesmoEnvioDuasVezesGravaUmaSo(): void
+    {
+        $this->post(self::ENDERECO, $this->envio());
+        $this->post(self::ENDERECO, $this->envio());
+
+        $this->assertSame(-3250, $this->saldo('inter'));
+        $this->assertFlashMessage('Este lançamento já foi gravado.');
+    }
+
+    public function testVoltaParaATelaDeOrigem(): void
+    {
+        $this->configRequest(['headers' => ['Referer' => 'http://localhost/pessoal/categorias']]);
+        $this->get(self::ENDERECO);
+        $this->assertSame('/pessoal/categorias', $this->nos($this->pagina(), "//input[@name='voltar']")[0]->getAttribute('value'));
+        $this->assertSame('/pessoal/categorias', $this->nos($this->pagina(), "//a[normalize-space(.)='Cancelar']")[0]->getAttribute('href'));
+
+        foreach (['https://exemplo.invalido/x', '//exemplo.invalido', '/vr', '/pessoal/lancar'] as $voltar) {
+            $this->post(self::ENDERECO, $this->envio(['voltar' => $voltar, 'chave_envio' => self::chave($this->chave++)]));
+            $this->assertRedirect('/pessoal', $voltar);
+        }
+    }
+
+    public function testErrosNosCampos(): void
+    {
+        $this->post(self::ENDERECO, $this->envio(['valor' => '0,00', 'categoria_id' => '', 'data' => '2027-05-15']));
+
+        $this->assertResponseOk();
+        $this->assertNull($this->ultimoLancamento());
+        $this->assertFlashMessage('Não foi salvo. Confira 3 campos.');
+        $this->assertResponseContains('Informe um valor maior que zero.');
+        $this->assertResponseContains('Escolha com o que foi para salvar.');
+        $this->assertResponseContains('A data não pode ser no futuro.');
+        // O que foi digitado continua no formulário, com a mesma chave.
+        $this->assertSame('BK', $this->nos($this->pagina(), "//input[@name='descricao']")[0]->getAttribute('value'));
+        $this->assertSame(self::chave(900), $this->nos($this->pagina(), "//input[@name='chave_envio']")[0]->getAttribute('value'));
+    }
+
+    public function testUmErroSo(): void
+    {
+        $this->post(self::ENDERECO, $this->envio(['categoria_id' => (string)$this->ids['categoria_refeicao']]));
+
+        $this->assertFlashMessage('Não foi salvo. Confira 1 campo.');
+        $this->assertResponseContains('Escolha a subcategoria.');
+        // A principal escolhida volta aberta.
+        $this->assertSame(
+            (string)$this->ids['categoria_refeicao'],
+            $this->nos($this->pagina(), "//form[contains(@class,'lancar')]")[0]->getAttribute('data-principal'),
+        );
+    }
+
+    public function testCategoriaDeOutroPerfilRecusada(): void
+    {
+        $this->post(self::ENDERECO, $this->envio(['categoria_id' => (string)$this->ids['categoria_vr']]));
+
+        $this->assertNull($this->ultimoLancamento());
+        $this->assertResponseContains('Escolha com o que foi para salvar.');
+    }
+
+    public function testDesfazerExclui(): void
+    {
+        $this->post(self::ENDERECO, $this->envio());
+        $id = $this->ultimoLancamento();
+
+        $this->configRequest(['headers' => ['Referer' => 'http://localhost/pessoal/contas-bancarias']]);
+        $this->post("/pessoal/lancamentos/$id/desfazer");
+
+        $this->assertSame(0, $this->saldo('inter'));
+        $this->assertRedirect('/pessoal/contas-bancarias');
+        $this->assertFlashMessage('Lançamento desfeito.');
+
+        $this->post("/pessoal/lancamentos/$id/desfazer");
+        $this->assertFlashMessage('Lançamento não encontrado.');
+    }
+
+    public function testDesfazerSoPorPost(): void
+    {
+        $id = $this->gastar('lanches');
+
+        $this->get("/pessoal/lancamentos/$id/desfazer");
+
+        $this->assertResponseCode(404);
+        $this->assertSame(-1000, $this->saldo('inter'));
+    }
+
+    public function testDesfazerDeOutroPerfilDa404(): void
+    {
+        PerfilAberto::definir($this->ids['perfil_vr']);
+        $id = (new LancarGasto(new GravarLancamento(new Date('2027-05-14'))))->executar([
+            'valor_centavos' => 1000,
+            'categoria_id' => $this->ids['categoria_vr'],
+            'conta_id' => $this->ids['conta_vr'],
+            'data' => new Date('2027-05-10'),
+            'descricao' => null,
+            'chave_envio' => self::chave(800),
+        ])->id;
+
+        $this->post("/pessoal/lancamentos/$id/desfazer");
+
+        $this->assertResponseCode(404);
+        $linha = $this->conexao->execute('SELECT deleted_at FROM lancamentos WHERE id = ?', [$id])->fetch('assoc');
+        $this->assertSame(['deleted_at' => null], $linha);
+    }
+
+    public function testSemContaConvidaACadastrar(): void
+    {
+        $this->conexao->update('contas', ['arquivada_em' => '2027-05-01 10:00:00'], ['perfil_id' => $this->ids['perfil_pessoal']]);
+
+        $this->get(self::ENDERECO);
+
+        $this->assertResponseContains('Cadastre uma conta antes de lançar.');
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/contas-bancarias/nova']"));
+    }
+
+    public function testEscapaDescricao(): void
+    {
+        $this->gastar('lanches', '<b>x</b>');
+
+        $this->get(self::ENDERECO);
+
+        $this->assertStringNotContainsString('<b>x</b>', $this->pagina());
+        $this->assertResponseContains('&lt;b&gt;x&lt;/b&gt;');
+    }
+
+    public function testNenhumItemAcesoNoMenu(): void
+    {
+        $this->get(self::ENDERECO);
+
+        $this->assertCount(0, $this->nos($this->pagina(), "//*[@aria-current='page']"));
+    }
+}

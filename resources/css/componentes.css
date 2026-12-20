@@ -13,6 +13,126 @@ body {
     outline-offset: 2px;
 }
 
+/* O atributo hidden vale mesmo em componente com display próprio (o JavaScript usa para os passos). */
+[hidden] {
+    display: none !important;
+}
+
+/* Chip (Figma: atalhos e sugestões do Lançar): botão ou rádio de 36 px, com 44 px de toque. */
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 18px;
+    background: var(--cor-painel);
+    box-shadow: inset 0 0 0 1px var(--cor-borda-controle);
+    color: var(--cor-texto);
+    font: 600 14px/20px var(--font-sans);
+    cursor: pointer;
+}
+
+.chip::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+}
+
+.chip:has(.chip__radio:checked) {
+    background: var(--cor-principal);
+    box-shadow: none;
+    color: var(--cor-sobre-principal);
+}
+
+.chip:has(.chip__radio:focus-visible) {
+    outline: 2px solid var(--cor-principal);
+    outline-offset: 2px;
+}
+
+.chip__radio {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Opção com ícone (Figma: "Ou escolha a categoria"): 44 px, borda e o ícone na cor da categoria. */
+.opcao {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--cor-painel);
+    box-shadow: inset 0 0 0 1px var(--cor-borda-controle);
+    color: var(--cor-texto);
+    font: 500 16px/24px var(--font-sans);
+    text-align: left;
+    cursor: pointer;
+}
+
+.opcao .linha__icone {
+    width: auto;
+    height: auto;
+    background: none;
+}
+
+/* Valor grande (Figma: Valor do Lançar): o número em destaque, o R$ menor. */
+.valor-grande__linha {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    color: var(--cor-principal);
+}
+
+.valor-grande__moeda {
+    font: 700 24px/32px var(--font-sans);
+}
+
+.valor-grande .valor-grande__campo {
+    width: 100%;
+    min-height: 60px;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+    font: 700 52px/60px var(--font-sans);
+    letter-spacing: -1px;
+}
+
+.valor-grande .valor-grande__campo::placeholder {
+    color: var(--cor-texto-secundario);
+}
+
+/* Vazio, o R$ fica cinza como o 0,00 (Figma). */
+.valor-grande__linha:has(.valor-grande__campo:placeholder-shown) {
+    color: var(--cor-texto-secundario);
+}
+
+/* O foco do valor é um traço embaixo, sem caixa em volta. */
+.valor-grande .valor-grande__campo:focus-visible {
+    outline: none;
+}
+
+.valor-grande__linha:has(.valor-grande__campo:focus-visible) {
+    box-shadow: inset 0 -2px var(--cor-principal);
+}
+
+.valor-grande--erro .valor-grande__linha,
+.valor-grande.campo--erro .valor-grande__linha {
+    color: var(--cor-erro);
+}
+
 /* Botão */
 .botao {
     position: relative;
@@ -427,13 +547,20 @@ body {
     margin: 0;
 }
 
+.aviso__acao {
+    display: contents;
+}
+
 .aviso__desfazer {
     /* 4 px de respiro como no Figma; o padding maior e a margem negativa dão os 44 px de toque. */
     margin: -6px 0;
     padding: 10px 4px;
+    border: 0;
+    background: none;
     color: var(--aviso-cor);
     font: 600 16px/24px var(--font-sans);
     text-decoration: none;
+    cursor: pointer;
 }
 
 .aviso__fechar {

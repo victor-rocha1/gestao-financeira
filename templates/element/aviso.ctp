@@ -3,6 +3,7 @@
  * Aviso temporário (Figma: Aviso temporário). Chamado pelos elements flash/{tipo}.
  *
  * Nos Controllers: $this->Flash->sucesso('Salvo', ['params' => ['desfazer' => $url]]).
+ * O Desfazer muda dados: é um formulário POST (com o token), nunca um link.
  * Some sozinho: sucesso e informação em 5 s, atenção ou com "Desfazer" em 8 s,
  * erro só ao fechar. Sem JavaScript, continua visível.
  *
@@ -36,7 +37,9 @@ $mensagem = isset($params['escape']) && $params['escape'] === false ? $message :
     <?= $this->element('icone', ['nome' => $tipos[$tipo]['icone'], 'preenchido' => true]) ?>
     <p class="aviso__mensagem"><?= $mensagem ?></p>
     <?php if ($desfazer !== null) : ?>
-        <a class="aviso__desfazer" href="<?= h($this->Url->build($desfazer)) ?>">Desfazer</a>
+        <?= $this->Form->create(null, ['url' => $desfazer, 'class' => 'aviso__acao']) ?>
+            <button type="submit" class="aviso__desfazer">Desfazer</button>
+        <?= $this->Form->end() ?>
     <?php endif; ?>
     <button type="button" class="aviso__fechar" aria-label="Fechar aviso" x-on:click="fechar">
         <?= $this->element('icone', ['nome' => 'x']) ?>
