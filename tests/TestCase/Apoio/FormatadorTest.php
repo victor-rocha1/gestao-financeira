@@ -62,4 +62,10 @@ class FormatadorTest extends TestCase
         $this->assertSame('Maio de 2027', Formatador::formatarMes(2027, 5));
         $this->assertSame('Março de 2028', Formatador::formatarMes(2028, 3));
     }
+
+    public function testNomeDoMes(): void
+    {
+        $this->assertSame('maio', Formatador::nomeDoMes(new Date('2027-05-14')));
+        $this->assertSame('março', Formatador::nomeDoMes(new Date('2028-03-01')));
+    }
 }

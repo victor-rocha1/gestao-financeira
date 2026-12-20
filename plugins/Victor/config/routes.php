@@ -61,6 +61,17 @@ return function (RouteBuilder $routes): void {
                 ->setPatterns(['id' => '[0-9]+'])
                 ->setPass(['id']);
         }
+        // O cartão e as faturas (HU-17). O mês da fatura vai no endereço (AAAA-MM).
+        $mes = '[0-9]{4}-(0[1-9]|1[0-2])';
+        $rotas->get('/cartoes/{id}', $cartoes + ['action' => 'ver'])
+            ->setPatterns(['id' => '[0-9]+'])
+            ->setPass(['id']);
+        $rotas->get('/cartoes/{id}/faturas/{mes}', $cartoes + ['action' => 'fatura'])
+            ->setPatterns(['id' => '[0-9]+', 'mes' => $mes])
+            ->setPass(['id', 'mes']);
+        $rotas->post('/cartoes/{id}/faturas/{mes}/conferir', $cartoes + ['action' => 'conferir'])
+            ->setPatterns(['id' => '[0-9]+', 'mes' => $mes])
+            ->setPass(['id', 'mes']);
 
         // Categorias (HU-08). Uma página por categoria; as ações, só por POST.
         $categorias = ['controller' => 'Categorias', 'perfil' => 'pessoal'];

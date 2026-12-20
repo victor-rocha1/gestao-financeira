@@ -5,14 +5,19 @@ namespace Victor\Controller;
 
 use App\Apoio\Formatador;
 use Cake\Http\Response;
+use Cake\I18n\Date;
 use Financeiro\Action\CadastrarCartao;
+use Financeiro\Action\ConferirFatura;
+use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Enum\Banco;
 use Financeiro\Model\Entity\Cartao;
+use Financeiro\Service\FaturasDoCartao;
 use Financeiro\Service\ListaDeCartoes;
 
 /**
- * Cartões de crédito do perfil Pessoal (HU-15): a lista, o cadastro, a edição e o arquivamento.
- * Recebe e responde; quem grava é a Action CadastrarCartao.
+ * Cartões de crédito do perfil Pessoal: a lista, o cadastro, a edição e o arquivamento (HU-15);
+ * o cartão, as faturas e a conferência com o banco (HU-17). Recebe e responde; quem grava são
+ * as Actions CadastrarCartao e ConferirFatura, e quem calcula é o FaturasDoCartao.
  */
 class CartoesController extends AppController
 {
@@ -24,12 +29,95 @@ class CartoesController extends AppController
     public function index(): void
     {
         $lista = new ListaDeCartoes();
+        $faturas = new FaturasDoCartao();
+        $hoje = Date::today();
+        $cartoes = $lista->ativos();
+        $paineis = [];
+        foreach ($cartoes as $cartao) {
+            $paineis[] = [
+                'cartao' => $cartao,
+                'compras' => $faturas->porCategoria($cartao, $hoje->firstOfMonth()),
+                'faturas' => $faturas->linhaDoTempo($cartao, $faturas->faturaAberta($cartao, $hoje), $hoje, 1, 0),
+            ];
+        }
         $this->set([
             'titulo' => 'Cartões',
+            'subtitulo' => Formatador::formatarMes($hoje->year, $hoje->month),
             'secao' => 'cartoes',
-            'cartoes' => $lista->ativos(),
+            'cartoes' => $cartoes,
+            'paineis' => $paineis,
+            'mes' => $hoje->firstOfMonth(),
             'arquivados' => $lista->arquivados(),
         ]);
+    }
+
+    /**
+     * O cartão: dias, limite, compras do mês por categoria e as faturas do ano.
+     *
+     * @param string $id
+     * @return void
+     */
+    public function ver(string $id): void
+    {
+        $cartao = $this->cartao($id);
+        $faturas = new FaturasDoCartao();
+        $hoje = Date::today();
+        $this->set([
+            'titulo' => (string)$cartao->conta?->nome,
+            'subtitulo' => 'Cartão de crédito',
+            'secao' => 'cartoes',
+            'voltar' => self::LISTA,
+            'cartao' => $cartao,
+            'mes' => $hoje->firstOfMonth(),
+            'limite' => $faturas->limite($cartao, $hoje),
+            'compras' => $faturas->porCategoria($cartao, $hoje->firstOfMonth()),
+            'ano' => $faturas->doAno($cartao, $hoje),
+        ]);
+    }
+
+    /**
+     * Uma fatura: os meses em volta, as compras, o resumo e a conferência com o banco.
+     *
+     * @param string $id
+     * @param string $mes AAAA-MM (a rota só aceita esse formato).
+     * @return void
+     */
+    public function fatura(string $id, string $mes): void
+    {
+        $cartao = $this->cartao($id);
+        $faturas = new FaturasDoCartao();
+        $data = new Date($mes . '-01');
+        $linha = $faturas->linhaDoTempo($cartao, $data, Date::today());
+        $this->set([
+            'titulo' => 'Fatura de ' . Formatador::nomeDoMes($data),
+            'subtitulo' => 'Cartão ' . $cartao->conta?->nome,
+            'secao' => 'cartoes',
+            'voltar' => self::LISTA . '/' . $cartao->id,
+            'cartao' => $cartao,
+            'cartoes' => (new ListaDeCartoes())->ativos(),
+            'linha' => $linha,
+            'fatura' => $linha[2],
+            'compras' => $faturas->compras($cartao, $data),
+        ]);
+    }
+
+    /**
+     * Conferir com o banco: guarda o total do aplicativo do banco e volta para a fatura.
+     *
+     * @param string $id
+     * @param string $mes AAAA-MM
+     * @return \Cake\Http\Response
+     */
+    public function conferir(string $id, string $mes): Response
+    {
+        $cartao = $this->cartao($id);
+        try {
+            (new ConferirFatura())->executar($cartao->id, new Date($mes . '-01'), (string)$this->request->getData('total'));
+        } catch (LancamentoRecusadoException $recusado) {
+            $this->Flash->erro($recusado->getMessage());
+        }
+
+        return $this->redirect(self::LISTA . "/{$cartao->id}/faturas/$mes");
     }
 
     /**
@@ -100,6 +188,15 @@ class CartoesController extends AppController
         $this->Flash->sucesso('Cartão reativado.');
 
         return $this->redirect(self::LISTA);
+    }
+
+    /**
+     * O cartão do perfil aberto, com a conta e a conta que paga. De outro perfil: 404.
+     */
+    private function cartao(string $id): Cartao
+    {
+        /** @var \Financeiro\Model\Entity\Cartao */
+        return $this->fetchTable('Financeiro.Cartoes')->get((int)$id, contain: ['Contas', 'ContaPagamento']);
     }
 
     /**

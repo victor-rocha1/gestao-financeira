@@ -7,12 +7,14 @@ use Cake\I18n\Date;
 use Cake\TestSuite\TestCase;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\LancarCompraNoCartao;
+use Financeiro\Model\Entity\Cartao;
 use Financeiro\Service\FaturasDoCartao;
 use Financeiro\Test\TestCase\Action\DadosDoPerfilTrait;
 
 /**
- * Faturas de um cartão (HU-16): a prévia de "Como ficam as faturas" no Lançar. Cartão de
- * exemplo: fecha dia 8, vence dia 16. Dados fictícios.
+ * Faturas de um cartão: a prévia de "Como ficam as faturas" no Lançar (HU-16), a linha do
+ * tempo, as compras de cada fatura, o limite e o ano (HU-17). Cartão de exemplo: fecha dia 8,
+ * vence dia 16. Dados fictícios.
  */
 class FaturasDoCartaoTest extends TestCase
 {
@@ -42,15 +44,15 @@ class FaturasDoCartaoTest extends TestCase
         parent::tearDown();
     }
 
-    private function comprar(int $centavos, int $parcelas, string $data): int
+    private function comprar(int $centavos, int $parcelas, string $data, ?string $descricao = null, ?int $categoria = null): int
     {
         return (new LancarCompraNoCartao(new GravarLancamento(new Date('2027-05-14'))))->executar([
             'valor_centavos' => $centavos,
-            'categoria_id' => $this->ids['categoria_refeicao'],
+            'categoria_id' => $categoria ?? $this->ids['categoria_refeicao'],
             'cartao_id' => $this->cartao,
             'parcelas' => $parcelas,
             'data' => new Date($data),
-            'descricao' => null,
+            'descricao' => $descricao,
             'chave_envio' => self::chave($this->envio++),
         ])->id;
     }
@@ -105,5 +107,137 @@ class FaturasDoCartaoTest extends TestCase
             'atual' => $fatura['atual'],
             'depois' => $fatura['depois'],
         ];
+    }
+
+    /**
+     * Cenário de 14 de maio: compra em 6x de R$ 100,00 em 20 de janeiro (faturas de fevereiro a
+     * julho), livros em 12 de abril (maio), mercado em 5 de maio (maio) e lanche em 10 de maio
+     * (junho). A fatura de março foi paga.
+     *
+     * @return array<string, int>
+     */
+    private function cenario(): array
+    {
+        $mercado = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'grupo' => 'gasto', 'nome' => 'Mercado', 'icone' => 'shopping-cart', 'cor' => 'verde']);
+        $ids = [
+            'parcelada' => $this->comprar(60000, 6, '2027-01-20', 'Geladeira'),
+            'livros' => $this->comprar(18640, 1, '2027-04-12'),
+            'mercado' => $this->comprar(41270, 1, '2027-05-05', 'Compra do mês', $mercado),
+            'lanche' => $this->comprar(8200, 1, '2027-05-10'),
+        ];
+        $marco = (int)$this->conexao->execute('SELECT id FROM faturas WHERE mes = ?', ['2027-03-01'])->fetchColumn(0);
+        $contaDoCartao = (int)$this->conexao->execute('SELECT conta_id FROM cartoes WHERE id = ?', [$this->cartao])->fetchColumn(0);
+        (new GravarLancamento(new Date('2027-05-14')))->criar([
+            'chave_envio' => self::chave($this->envio++),
+            'tipo' => 'pagamento_fatura',
+            'data' => '2027-03-15',
+            'descricao' => null,
+            'valor_total_centavos' => 10000,
+            'linhas' => [
+                ['conta_id' => $contaDoCartao, 'valor_centavos' => 10000, 'fatura_id' => $marco],
+                ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => -10000],
+            ],
+        ]);
+
+        return $ids;
+    }
+
+    private function cartaoComConta(): Cartao
+    {
+        return $this->fetchTable('Financeiro.Cartoes')->get($this->cartao, contain: ['Contas']);
+    }
+
+    public function testLinhaDoTempoComTotalPagoESituacao(): void
+    {
+        $this->cenario();
+
+        $linha = (new FaturasDoCartao())->linhaDoTempo($this->cartaoComConta(), new Date('2027-05-01'), new Date('2027-05-14'));
+
+        $this->assertSame(
+            [
+                ['2027-03-01', 10000, 10000, 'paga'],
+                ['2027-04-01', 10000, 0, 'atrasada'],
+                ['2027-05-01', 10000 + 18640 + 41270, 0, 'fechada'],
+                ['2027-06-01', 10000 + 8200, 0, 'aberta'],
+                ['2027-07-01', 10000, 0, 'futura'],
+            ],
+            array_map(fn(array $fatura): array => [$fatura['mes']->format('Y-m-d'), $fatura['total'], $fatura['pago'], $fatura['situacao']], $linha),
+        );
+        $this->assertSame(['2027-05-08', '2027-05-16'], [$linha[2]['fecha_em']->format('Y-m-d'), $linha[2]['vence_em']->format('Y-m-d')]);
+    }
+
+    public function testFaturaAbertaEOTotalInformado(): void
+    {
+        $this->cenario();
+        $this->conexao->update('faturas', ['total_informado_centavos' => 70000], ['mes' => '2027-05-01']);
+        $servico = new FaturasDoCartao();
+
+        $this->assertSame('2027-06-01', $servico->faturaAberta($this->cartaoComConta(), new Date('2027-05-14'))->format('Y-m-d'));
+        $this->assertSame('2027-05-01', $servico->faturaAberta($this->cartaoComConta(), new Date('2027-05-07'))->format('Y-m-d'));
+        $linha = $servico->linhaDoTempo($this->cartaoComConta(), new Date('2027-05-01'), new Date('2027-05-14'), 0, 1);
+        $this->assertSame([70000, null], array_column($linha, 'informado'));
+    }
+
+    public function testMesSemFaturaAparecePeloCiclo(): void
+    {
+        $linha = (new FaturasDoCartao())->linhaDoTempo($this->cartaoComConta(), new Date('2027-09-01'), new Date('2027-05-14'), 1, 0);
+
+        $this->assertSame(
+            [['2027-08-01', 0, 'futura', null], ['2027-09-01', 0, 'futura', null]],
+            array_map(fn(array $fatura): array => [$fatura['mes']->format('Y-m-d'), $fatura['total'], $fatura['situacao'], $fatura['id']], $linha),
+        );
+        $passada = (new FaturasDoCartao())->linhaDoTempo($this->cartaoComConta(), new Date('2027-02-01'), new Date('2027-05-14'), 0, 0);
+        $this->assertSame('vazia', $passada[0]['situacao']);
+    }
+
+    public function testComprasDaFaturaComParcela(): void
+    {
+        $ids = $this->cenario();
+
+        $compras = (new FaturasDoCartao())->compras($this->cartaoComConta(), new Date('2027-05-01'));
+
+        $this->assertSame(
+            [
+                [$ids['mercado'], 'Mercado', '5 de maio. Compra do mês', 41270, 'shopping-cart', 'verde'],
+                [$ids['livros'], 'Categoria refeicao', '12 de abril', 18640, null, 'cinza'],
+                [$ids['parcelada'], 'Categoria refeicao', 'Parcela 4 de 6. Geladeira', 10000, null, 'cinza'],
+            ],
+            array_map(fn(array $compra): array => [$compra['id'], $compra['titulo'], $compra['detalhe'], $compra['valor'], $compra['icone'], $compra['cor']], $compras),
+        );
+    }
+
+    public function testComprasDoMesPorCategoria(): void
+    {
+        $this->cenario();
+
+        $mes = (new FaturasDoCartao())->porCategoria($this->cartaoComConta(), new Date('2027-05-01'));
+
+        $this->assertSame(41270 + 8200 + 10000, $mes['total']);
+        $this->assertSame(
+            [['Mercado', 41270], ['Categoria refeicao', 18200]],
+            array_map(fn(array $categoria): array => [$categoria['nome'], $categoria['total']], $mes['categorias']),
+        );
+    }
+
+    public function testLimiteComFaturaDoMesProximasEDisponivel(): void
+    {
+        $this->cenario();
+        $this->conexao->update('cartoes', ['limite_centavos' => 200000], ['id' => $this->cartao]);
+
+        $limite = (new FaturasDoCartao())->limite($this->cartaoComConta(), new Date('2027-05-14'));
+
+        $this->assertSame(
+            ['limite' => 200000, 'doMes' => 69910, 'proximas' => 28200, 'disponivel' => 200000 - 10000 - 10000 - 69910 - 28200],
+            $limite,
+        );
+    }
+
+    public function testFaturasDoAno(): void
+    {
+        $this->cenario();
+
+        $ano = (new FaturasDoCartao())->doAno($this->cartaoComConta(), new Date('2027-05-14'));
+
+        $this->assertSame([1 => 0, 2 => 10000, 3 => 10000, 4 => 10000, 5 => 69910], $ano);
     }
 }

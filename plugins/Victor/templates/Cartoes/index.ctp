@@ -1,15 +1,22 @@
 <?php
 /**
- * Cartões (HU-15): os cartões de crédito cadastrados, com os dias e o limite, e o cadastro.
- * A tela completa do Figma (Co-carto-es: compras por categoria e faturas) chega com a HU-17.
+ * Cartões (HU-15 e HU-17; Figma: Co-carto-es e Ce-carto-es): cada cartão com a arte, o total
+ * das compras do mês, as compras por categoria e as faturas fechada e aberta. Tocar no cartão
+ * abre a página dele; tocar numa fatura abre a fatura. Os arquivados ficam embaixo.
+ *
+ * No protótipo há ainda as abas Parceladas (HU-19) e Bradesco (o extrato, que aqui abre por
+ * Contas bancárias, HU-13).
  *
  * @var \App\View\AppView $this
  * @var array<\Financeiro\Model\Entity\Cartao> $cartoes
+ * @var list<array{cartao: \Financeiro\Model\Entity\Cartao, compras: array, faturas: list<array>}> $paineis
+ * @var \Cake\I18n\Date $mes O mês de hoje.
  * @var array<\Financeiro\Model\Entity\Cartao> $arquivados
  */
 use App\Apoio\Formatador;
 
 $lista = '/pessoal/cartoes';
+$nomeDoMes = Formatador::nomeDoMes($mes);
 // O element() junta as variáveis da tela com as passadas: cada chamada leva todas as chaves.
 $botao = fn(array $dados): string => $this->element('botao', $dados + [
     'variacao' => 'principal',
@@ -20,32 +27,6 @@ $botao = fn(array $dados): string => $this->element('botao', $dados + [
     'desativado' => false,
     'carregando' => false,
     'atributos' => [],
-]);
-$linhas = function (array $cartoes, bool $arquivados): string {
-    $html = '';
-    foreach ($cartoes as $cartao) {
-        $html .= $this->element('linha', [
-            'titulo' => (string)$cartao->conta?->nome,
-            'descricao' => $arquivados
-                ? 'Arquivado'
-                : sprintf('Fecha dia %d, vence dia %d', $cartao->dia_fechamento, $cartao->dia_vencimento),
-            'icone' => $arquivados ? 'archive' : 'credit-card',
-            'cor' => 'principal',
-            'url' => "/pessoal/cartoes/{$cartao->id}/editar",
-            'tipo' => null,
-            'valor' => $arquivados ? null : 'Limite ' . Formatador::formatarMoeda($cartao->limite_centavos),
-            'atributos' => [],
-        ]);
-    }
-
-    return $html;
-};
-$bloco = fn(string $id, string $titulo, string $conteudo): string => $this->element('secao', [
-    'id' => $id,
-    'titulo' => $titulo,
-    'conteudo' => $conteudo,
-    'complemento' => null,
-    'descricao' => null,
 ]);
 
 $this->start('acoes');
@@ -60,9 +41,78 @@ $this->end();
     ]) ?>
 <?php else : ?>
     <div class="cartoes">
-        <?= $bloco('cartoes-ativos', 'Seus cartões', $linhas($cartoes, false)) ?>
+        <?= $this->element('Victor.abas_cartoes', ['cartoes' => $cartoes, 'atual' => null, 'mes' => $mes->format('Y-m')]) ?>
+        <div class="cartoes__grade">
+            <?php foreach ($paineis as $painel) : ?>
+                <?php
+                /** @var \Financeiro\Model\Entity\Cartao $cartao */
+                $cartao = $painel['cartao'];
+                $nome = (string)$cartao->conta?->nome;
+                $titulo = "cartao-{$cartao->id}-nome";
+                ?>
+                <section class="secao cartao-painel" aria-labelledby="<?= $titulo ?>">
+                    <a class="cartao-painel__cabecalho" href="<?= h($this->Url->build("$lista/{$cartao->id}")) ?>">
+                        <?= $this->element('Financeiro.arte_cartao', ['banco' => $cartao->conta?->banco, 'marca' => $cartao->conta?->banco ?? $nome, 'tamanho' => 'pequena']) ?>
+                        <span class="cartao-painel__titulo">
+                            <h2 class="cartao-painel__nome" id="<?= $titulo ?>"><?= h($nome) ?></h2>
+                            <span class="cartao-painel__tipo">Crédito</span>
+                        </span>
+                        <span class="cartao-painel__valor">
+                            <span class="cartao-painel__total"><?= h(Formatador::formatarMoeda($painel['compras']['total'])) ?></span>
+                            <span class="cartao-painel__legenda"><span class="cartao-painel__longo">em compras </span>em <?= h($nomeDoMes) ?></span>
+                        </span>
+                    </a>
+                    <h3 class="cartao-painel__subtitulo">Por categoria</h3>
+                    <?php if ($painel['compras']['categorias'] === []) : ?>
+                        <p class="cartao-painel__nada">Nenhuma compra em <?= h($nomeDoMes) ?>.</p>
+                    <?php else : ?>
+                        <ul class="cartao-painel__categorias">
+                            <?php foreach ($painel['compras']['categorias'] as $categoria) : ?>
+                                <li class="cartao-painel__categoria">
+                                    <span class="cartao-painel__icone cartao-painel__icone--<?= h($categoria['cor']) ?>"><?= $this->element('icone', ['nome' => $categoria['icone'] ?? 'tag', 'preenchido' => true]) ?></span>
+                                    <span class="cartao-painel__categoria-nome"><?= h($categoria['nome']) ?></span>
+                                    <span class="cartao-painel__categoria-valor"><?= h(Formatador::formatarMoeda($categoria['total'])) ?></span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                    <div class="cartao-painel__faturas">
+                        <?php foreach ($painel['faturas'] as $fatura) : ?>
+                            <a class="cartao-painel__fatura" href="<?= h($this->Url->build("$lista/{$cartao->id}/faturas/" . $fatura['mes']->format('Y-m'))) ?>">
+                                <span class="cartao-painel__fatura-texto">
+                                    <span class="cartao-painel__fatura-nome">Fatura de <?= h(Formatador::nomeDoMes($fatura['mes'])) ?>, vence em <?= h(Formatador::formatarData($fatura['vence_em'])) ?></span>
+                                    <span class="cartao-painel__fatura-valor"><?= h(Formatador::formatarMoeda($fatura['total'])) ?></span>
+                                </span>
+                                <?= $this->element('Victor.situacao_fatura', ['situacao' => $fatura['situacao']]) ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                </section>
+            <?php endforeach; ?>
+        </div>
     </div>
 <?php endif; ?>
 <?php if ($arquivados !== []) : ?>
-    <?= $bloco('cartoes-arquivados', 'Arquivados', $linhas($arquivados, true)) ?>
+    <?php
+    $linhas = '';
+    foreach ($arquivados as $cartao) {
+        $linhas .= $this->element('linha', [
+            'titulo' => (string)$cartao->conta?->nome,
+            'descricao' => 'Arquivado',
+            'icone' => 'archive',
+            'cor' => 'principal',
+            'url' => "$lista/{$cartao->id}/editar",
+            'tipo' => null,
+            'valor' => null,
+            'atributos' => [],
+        ]);
+    }
+    ?>
+    <?= $this->element('secao', [
+        'id' => 'cartoes-arquivados',
+        'titulo' => 'Arquivados',
+        'conteudo' => $linhas,
+        'complemento' => null,
+        'descricao' => null,
+    ]) ?>
 <?php endif; ?>

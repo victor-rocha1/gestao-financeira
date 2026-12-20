@@ -67,6 +67,14 @@ final class Formatador
     }
 
     /**
+     * Só o nome do mês, em minúsculas: "maio".
+     */
+    public static function nomeDoMes(Date $data): string
+    {
+        return self::MESES[$data->month];
+    }
+
+    /**
      * O mês com o ano: "Maio de 2027".
      */
     public static function formatarMes(int $ano, int $mes): string

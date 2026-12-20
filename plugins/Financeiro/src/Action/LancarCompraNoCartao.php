@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace Financeiro\Action;
 
 use App\Apoio\Dinheiro;
-use Cake\I18n\Date;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Enum\TipoLancamento;
@@ -91,6 +90,8 @@ final class LancarCompraNoCartao
         $ciclo = new CicloDoCartao($cartao->dia_fechamento, $cartao->dia_vencimento);
         $parcelado = $compra['parcelas'] > 1;
         $meses = $ciclo->faturasDasParcelas($data, $compra['parcelas']);
+        /** @var \Financeiro\Model\Table\FaturasTable $faturas */
+        $faturas = $this->fetchTable('Financeiro.Faturas');
         $linhas = [];
         foreach (Dinheiro::dividir($compra['valor_centavos'], $compra['parcelas']) as $indice => $valor) {
             $parcela = $parcelado ? $indice + 1 : null;
@@ -103,33 +104,11 @@ final class LancarCompraNoCartao
             $linhas[] = [
                 'conta_id' => $cartao->conta_id,
                 'valor_centavos' => -$valor,
-                'fatura_id' => $this->fatura($cartao, $ciclo, $meses[$indice]),
+                'fatura_id' => $faturas->garantir($cartao, $meses[$indice])->id,
                 'parcela' => $parcela,
             ];
         }
 
         return $linhas;
-    }
-
-    /**
-     * A fatura do cartão no mês; se ainda não existe, é criada com as datas do ciclo.
-     */
-    private function fatura(Cartao $cartao, CicloDoCartao $ciclo, Date $mes): int
-    {
-        $faturas = $this->fetchTable('Financeiro.Faturas');
-        $fatura = $faturas->find()->where([
-            $faturas->aliasField('cartao_id') => $cartao->id,
-            $faturas->aliasField('mes') => $mes,
-        ])->first();
-        if ($fatura === null) {
-            $fatura = $faturas->saveOrFail($faturas->newEntity([
-                'cartao_id' => $cartao->id,
-                'mes' => $mes,
-                'fecha_em' => $ciclo->fechamento($mes),
-                'vence_em' => $ciclo->vencimento($mes),
-            ]));
-        }
-
-        return (int)$fatura->get('id');
     }
 }

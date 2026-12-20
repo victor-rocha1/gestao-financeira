@@ -1023,3 +1023,145 @@ button.linha {
 .formulario__acoes form {
     display: contents;
 }
+
+/*
+ * Arte do cartão (HU-17; Figma: Co-carto-es e Co-carta-o-inter): as duas cores do banco com o
+ * corte inclinado, o nome do banco, o chip, a aproximação e a bandeira. Pequena: 132 por 83.
+ * Grande: de ponta a ponta do bloco, na proporção de um cartão.
+ */
+.arte-cartao {
+    position: relative;
+    display: block;
+    flex: 0 0 auto;
+    width: 132px;
+    aspect-ratio: 132 / 83;
+    overflow: hidden;
+    border-radius: 6px;
+    background: linear-gradient(105deg, var(--arte-1) 0 52%, var(--arte-2) 52% 100%);
+    color: var(--cor-sobre-principal);
+    --arte-1: var(--cor-principal);
+    --arte-2: var(--cor-principal-forte);
+}
+
+.arte-cartao--inter {
+    --arte-1: var(--cor-cartao-arte-inter);
+    --arte-2: var(--cor-cartao-arte-inter-2);
+}
+
+.arte-cartao--bradesco {
+    --arte-1: var(--cor-cartao-arte-bradesco);
+    --arte-2: var(--cor-cartao-arte-bradesco-2);
+}
+
+.arte-cartao__marca {
+    position: absolute;
+    top: 9%;
+    left: 6%;
+    font: 700 11px/1 var(--font-sans);
+    letter-spacing: -0.02em;
+}
+
+.arte-cartao__chip {
+    position: absolute;
+    top: 36%;
+    left: 6%;
+    width: 12%;
+    aspect-ratio: 4 / 3;
+    border-radius: 3px;
+    background: var(--cor-cartao-chip);
+}
+
+.arte-cartao__aproximacao {
+    position: absolute;
+    top: 38%;
+    right: 7%;
+    font-size: 10px;
+    line-height: 1;
+}
+
+.arte-cartao__bandeira {
+    position: absolute;
+    right: 6%;
+    bottom: 12%;
+    display: flex;
+}
+
+.arte-cartao__bandeira span {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--cor-sobre-principal);
+}
+
+.arte-cartao__bandeira span + span {
+    margin-left: -4px;
+    opacity: 0.85;
+}
+
+.arte-cartao--grande {
+    width: 100%;
+    border-radius: 16px;
+}
+
+.arte-cartao--grande .arte-cartao__marca {
+    top: 9%;
+    left: 6.5%;
+    font-size: 30px;
+}
+
+.arte-cartao--grande .arte-cartao__chip {
+    width: 12%;
+    border-radius: 6px;
+}
+
+.arte-cartao--grande .arte-cartao__aproximacao {
+    font-size: 26px;
+}
+
+.arte-cartao--grande .arte-cartao__bandeira span {
+    width: 34px;
+    height: 34px;
+}
+
+.arte-cartao--grande .arte-cartao__bandeira span + span {
+    margin-left: -12px;
+}
+
+/* Situação da fatura (Figma: Paga, Fechada, Aberta, Futura): selo colorido. */
+.situacao {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    align-self: flex-start;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font: 600 14px/20px var(--font-sans);
+    white-space: nowrap;
+}
+
+.situacao--paga {
+    background: var(--cor-sucesso-suave);
+    color: var(--cor-sucesso);
+}
+
+.situacao--fechada,
+.situacao--parcial {
+    background: var(--cor-atencao-suave);
+    color: var(--cor-atencao);
+}
+
+.situacao--aberta {
+    background: var(--cor-info-suave);
+    color: var(--cor-info);
+}
+
+.situacao--futura,
+.situacao--vazia {
+    background: var(--cor-rebaixada);
+    color: var(--cor-texto-secundario);
+}
+
+.situacao--atrasada {
+    background: var(--cor-erro-suave);
+    color: var(--cor-erro);
+}

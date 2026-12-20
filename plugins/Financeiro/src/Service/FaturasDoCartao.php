@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Financeiro\Service;
 
 use App\Apoio\Dinheiro;
+use App\Apoio\Formatador;
 use Cake\I18n\Date;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Cake\ORM\Query\SelectQuery;
@@ -11,14 +12,29 @@ use Financeiro\Enum\TipoLancamento;
 use Financeiro\Model\Entity\Cartao;
 
 /**
- * As faturas de um cartão do perfil aberto (HU-16).
+ * As faturas de um cartão do perfil aberto: a prévia do Lançar (HU-16), a linha do tempo, as
+ * compras de cada fatura, o limite e o ano (HU-17).
  *
- * O total de uma fatura é o que as compras puseram nela: as linhas do cartão com a fatura, de
- * lançamentos não excluídos, fora os pagamentos.
+ * - Total da fatura: o que as linhas do cartão com a fatura puseram nela, de lançamentos não
+ *   excluídos, fora o que entrou por pagamento.
+ * - Pago: o que entrou na fatura por pagamento (linha positiva de pagamento_fatura).
+ * - Situação (Arquitetura, Cartões), pelas datas e pelos pagamentos: futura, aberta (a que
+ *   recebe as compras de hoje), fechada (até o vencimento), atrasada, parcial ou paga. Fatura
+ *   passada sem nada: vazia.
  */
 final class FaturasDoCartao
 {
     use LocatorAwareTrait;
+
+    public const SITUACOES = [
+        'paga' => 'Paga',
+        'parcial' => 'Parcial',
+        'fechada' => 'Fechada',
+        'aberta' => 'Aberta',
+        'futura' => 'Futura',
+        'atrasada' => 'Atrasada',
+        'vazia' => 'Sem compras',
+    ];
 
     /**
      * "Como ficam as faturas" no Lançar: para cada parcela, a fatura em que ela cai, quanto a
@@ -33,13 +49,13 @@ final class FaturasDoCartao
         if ($cartao === null) {
             return null;
         }
-        $ciclo = new CicloDoCartao($cartao->dia_fechamento, $cartao->dia_vencimento);
+        $ciclo = $this->ciclo($cartao);
         $meses = $ciclo->faturasDasParcelas($data, $parcelas);
-        $totais = $this->totais($cartao, $meses);
+        $movimentos = $this->movimentos($cartao);
         $faturas = [];
         foreach (Dinheiro::dividir($valorCentavos, $parcelas) as $indice => $parcela) {
             $mes = $meses[$indice];
-            $atual = $totais[$mes->format('Y-m-d')] ?? 0;
+            $atual = $movimentos[$mes->format('Y-m-d')]['total'] ?? 0;
             $faturas[] = [
                 'mes' => $mes,
                 'vence_em' => $ciclo->vencimento($mes),
@@ -52,34 +68,254 @@ final class FaturasDoCartao
     }
 
     /**
-     * O total das compras em cada fatura do cartão nos meses dados.
+     * As faturas em volta de um mês, da mais antiga à mais nova. Mês sem fatura gravada aparece
+     * com as datas do ciclo e total zero.
      *
-     * @param array<\Cake\I18n\Date> $meses
-     * @return array<string, int> "AAAA-MM-01" => centavos.
+     * @return list<array{id: int|null, mes: \Cake\I18n\Date, fecha_em: \Cake\I18n\Date, vence_em: \Cake\I18n\Date, total: int, pago: int, informado: int|null, situacao: string}>
+     *   Informado: o total do aplicativo do banco, guardado em Conferir com o banco.
      */
-    private function totais(Cartao $cartao, array $meses): array
+    public function linhaDoTempo(Cartao $cartao, Date $centro, Date $hoje, int $antes = 2, int $depois = 2): array
     {
-        $query = $this->fetchTable('Financeiro.LinhasLancamento')->find()
+        $movimentos = $this->movimentos($cartao);
+        $ciclo = $this->ciclo($cartao);
+        $aberta = $ciclo->faturaDaCompra($hoje);
+        $linha = [];
+        foreach (range(-$antes, $depois) as $deslocamento) {
+            $mes = $centro->firstOfMonth()->addMonths($deslocamento);
+            $fatura = $movimentos[$mes->format('Y-m-d')] ?? [
+                'id' => null,
+                'fecha_em' => $ciclo->fechamento($mes),
+                'vence_em' => $ciclo->vencimento($mes),
+                'total' => 0,
+                'pago' => 0,
+                'informado' => null,
+            ];
+            $linha[] = ['mes' => $mes] + $fatura + ['situacao' => self::situacao($mes, $fatura, $aberta, $hoje)];
+        }
+
+        return $linha;
+    }
+
+    /**
+     * A fatura que recebe as compras de hoje.
+     */
+    public function faturaAberta(Cartao $cartao, Date $hoje): Date
+    {
+        return $this->ciclo($cartao)->faturaDaCompra($hoje);
+    }
+
+    /**
+     * As compras de uma fatura, da mais nova: a categoria, a data ou a parcela, a descrição e
+     * o valor que entrou na fatura.
+     *
+     * @return list<array{id: int, titulo: string, detalhe: string, valor: int, icone: string|null, cor: string}>
+     */
+    public function compras(Cartao $cartao, Date $mes): array
+    {
+        $linhas = $this->fetchTable('Financeiro.LinhasLancamento')->find()
+            ->contain(['Lancamentos' => ['Linhas']])
             ->innerJoinWith('Lancamentos', fn(SelectQuery $lancamentos) => $lancamentos->where([
                 'Lancamentos.deleted_at IS' => null,
                 'Lancamentos.tipo !=' => TipoLancamento::PagamentoFatura->value,
             ]))
             ->innerJoinWith('Faturas', fn(SelectQuery $faturas) => $faturas->where([
                 'Faturas.cartao_id' => $cartao->id,
-                'Faturas.mes IN' => $meses,
+                'Faturas.mes' => $mes->firstOfMonth(),
             ]))
-            ->where(['LinhasLancamento.conta_id' => $cartao->conta_id]);
-        $linhas = $query
-            ->select(['mes' => 'Faturas.mes', 'soma' => $query->func()->sum('LinhasLancamento.valor_centavos')])
-            ->groupBy(['Faturas.mes'])
-            ->disableHydration()
+            ->where(['LinhasLancamento.conta_id' => $cartao->conta_id])
+            ->orderBy(['Lancamentos.data' => 'DESC', 'Lancamentos.id' => 'DESC', 'LinhasLancamento.id' => 'ASC'])
             ->all();
-        $totais = [];
+        $categorias = $this->fetchTable('Financeiro.Categorias')->find()->all()->indexBy('id')->toArray();
+        $lista = new ListaDeCategorias();
+        $compras = [];
         foreach ($linhas as $linha) {
-            $mes = $linha['mes'] instanceof Date ? $linha['mes']->format('Y-m-d') : (string)$linha['mes'];
-            $totais[$mes] = -(int)$linha['soma'];
+            /** @var \Financeiro\Model\Entity\Lancamento $lancamento */
+            $lancamento = $linha->get('lancamento');
+            $categoria = null;
+            foreach ($lancamento->linhas as $outra) {
+                if ($outra->categoria_id !== null && $outra->parcela === $linha->parcela) {
+                    $categoria = $categorias[$outra->categoria_id] ?? null;
+                }
+            }
+            $quando = $linha->parcela !== null
+                ? "Parcela {$linha->parcela} de {$lancamento->parcelas}"
+                : Formatador::formatarData($lancamento->data);
+            $aparencia = $categoria === null ? ['icone' => null, 'cor' => 'cinza'] : $lista->aparencia($categoria);
+            $compras[] = [
+                'id' => $lancamento->id,
+                'titulo' => $categoria->nome ?? ($lancamento->descricao ?? 'Compra'),
+                'detalhe' => $lancamento->descricao === null ? $quando : "$quando. {$lancamento->descricao}",
+                'valor' => -$linha->valor_centavos,
+                'icone' => $aparencia['icone'],
+                'cor' => $aparencia['cor'],
+            ];
         }
 
-        return $totais;
+        return $compras;
+    }
+
+    /**
+     * O que foi comprado no cartão com competência no mês (D1), por categoria principal, do
+     * maior para o menor.
+     *
+     * @return array{total: int, categorias: list<array{nome: string, icone: string|null, cor: string, total: int}>}
+     */
+    public function porCategoria(Cartao $cartao, Date $mes): array
+    {
+        $linhasDoCartao = $this->fetchTable('Financeiro.LinhasLancamento')->find()
+            ->select(['LinhasLancamento.lancamento_id'])
+            ->where(['LinhasLancamento.conta_id' => $cartao->conta_id]);
+        $linhas = $this->fetchTable('Financeiro.LinhasLancamento')->find()
+            ->innerJoinWith('Lancamentos', fn(SelectQuery $lancamentos) => $lancamentos->where(['Lancamentos.deleted_at IS' => null]))
+            ->where([
+                'LinhasLancamento.categoria_id IS NOT' => null,
+                'LinhasLancamento.competencia' => $mes->firstOfMonth(),
+                'LinhasLancamento.lancamento_id IN' => $linhasDoCartao,
+            ])
+            ->all();
+        $categorias = $this->fetchTable('Financeiro.Categorias')->find()->all()->indexBy('id')->toArray();
+        $lista = new ListaDeCategorias();
+        $porPrincipal = [];
+        $total = 0;
+        foreach ($linhas as $linha) {
+            $categoria = $categorias[$linha->categoria_id] ?? null;
+            if ($categoria === null || $categoria->grupo !== 'gasto') {
+                continue;
+            }
+            $principal = $categoria->categoria_pai_id === null ? $categoria : ($categorias[$categoria->categoria_pai_id] ?? $categoria);
+            $porPrincipal[$principal->id] ??= ['nome' => $principal->nome] + $lista->aparencia($principal) + ['total' => 0];
+            $porPrincipal[$principal->id]['total'] += $linha->valor_centavos;
+            $total += $linha->valor_centavos;
+        }
+        $lista = array_values($porPrincipal);
+        usort($lista, fn(array $a, array $b): int => $b['total'] <=> $a['total'] ?: strcmp($a['nome'], $b['nome']));
+
+        return ['total' => $total, 'categorias' => $lista];
+    }
+
+    /**
+     * O limite e o que ele já tem de compromisso: o que falta pagar da fatura do mês, das
+     * próximas e o que sobra disponível (o limite menos tudo que falta pagar).
+     *
+     * @return array{limite: int, doMes: int, proximas: int, disponivel: int}
+     */
+    public function limite(Cartao $cartao, Date $hoje): array
+    {
+        $mesDeHoje = $hoje->firstOfMonth();
+        $doMes = 0;
+        $proximas = 0;
+        $devendo = 0;
+        foreach ($this->movimentos($cartao) as $mes => $fatura) {
+            $falta = max(0, $fatura['total'] - $fatura['pago']);
+            $devendo += $falta;
+            $data = new Date($mes);
+            if ($data->equals($mesDeHoje)) {
+                $doMes = $falta;
+            } elseif ($data->greaterThan($mesDeHoje)) {
+                $proximas += $falta;
+            }
+        }
+
+        return [
+            'limite' => $cartao->limite_centavos,
+            'doMes' => $doMes,
+            'proximas' => $proximas,
+            'disponivel' => $cartao->limite_centavos - $devendo,
+        ];
+    }
+
+    /**
+     * O total de cada fatura do ano de hoje, de janeiro até o mês de hoje.
+     *
+     * @return array<int, int> Mês => total.
+     */
+    public function doAno(Cartao $cartao, Date $hoje): array
+    {
+        $movimentos = $this->movimentos($cartao);
+        $ano = [];
+        foreach (range(1, $hoje->month) as $mes) {
+            $ano[$mes] = $movimentos[sprintf('%d-%02d-01', $hoje->year, $mes)]['total'] ?? 0;
+        }
+
+        return $ano;
+    }
+
+    /**
+     * O nome de uma situação, como na tela.
+     */
+    public static function rotulo(string $situacao): string
+    {
+        return self::SITUACOES[$situacao] ?? $situacao;
+    }
+
+    /**
+     * @param array{vence_em: \Cake\I18n\Date, total: int, pago: int} $fatura
+     */
+    private static function situacao(Date $mes, array $fatura, Date $aberta, Date $hoje): string
+    {
+        return match (true) {
+            $mes->greaterThan($aberta) => 'futura',
+            $mes->equals($aberta) => 'aberta',
+            $fatura['total'] <= 0 => $fatura['pago'] > 0 ? 'paga' : 'vazia',
+            $fatura['pago'] >= $fatura['total'] => 'paga',
+            $fatura['pago'] > 0 => 'parcial',
+            !$fatura['vence_em']->lessThan($hoje) => 'fechada',
+            default => 'atrasada',
+        };
+    }
+
+    private function ciclo(Cartao $cartao): CicloDoCartao
+    {
+        return new CicloDoCartao($cartao->dia_fechamento, $cartao->dia_vencimento);
+    }
+
+    /**
+     * As faturas gravadas do cartão, com o total e o pago de cada uma.
+     *
+     * @return array<string, array{id: int, fecha_em: \Cake\I18n\Date, vence_em: \Cake\I18n\Date, total: int, pago: int, informado: int|null}> "AAAA-MM-01" => fatura.
+     */
+    private function movimentos(Cartao $cartao): array
+    {
+        $faturas = [];
+        $porId = [];
+        $gravadas = $this->fetchTable('Financeiro.Faturas')->find()
+            ->where(['Faturas.cartao_id' => $cartao->id])
+            ->orderBy(['Faturas.mes' => 'ASC'])
+            ->all();
+        foreach ($gravadas as $fatura) {
+            $mes = $fatura->get('mes')->format('Y-m-d');
+            $faturas[$mes] = [
+                'id' => (int)$fatura->get('id'),
+                'fecha_em' => $fatura->get('fecha_em'),
+                'vence_em' => $fatura->get('vence_em'),
+                'total' => 0,
+                'pago' => 0,
+                'informado' => $fatura->get('total_informado_centavos') === null ? null : (int)$fatura->get('total_informado_centavos'),
+            ];
+            $porId[(int)$fatura->get('id')] = $mes;
+        }
+        if ($porId === []) {
+            return [];
+        }
+        $linhas = $this->fetchTable('Financeiro.LinhasLancamento')->find()
+            ->select(['LinhasLancamento.fatura_id', 'LinhasLancamento.valor_centavos', 'Lancamentos.tipo'])
+            ->innerJoinWith('Lancamentos', fn(SelectQuery $lancamentos) => $lancamentos->where(['Lancamentos.deleted_at IS' => null]))
+            ->where([
+                'LinhasLancamento.conta_id' => $cartao->conta_id,
+                'LinhasLancamento.fatura_id IN' => array_keys($porId),
+            ])
+            ->disableHydration()
+            ->all();
+        foreach ($linhas as $linha) {
+            $mes = $porId[(int)$linha['fatura_id']];
+            $valor = (int)$linha['valor_centavos'];
+            if ($linha['_matchingData']['Lancamentos']['tipo'] === TipoLancamento::PagamentoFatura->value && $valor > 0) {
+                $faturas[$mes]['pago'] += $valor;
+            } else {
+                $faturas[$mes]['total'] -= $valor;
+            }
+        }
+
+        return $faturas;
     }
 }

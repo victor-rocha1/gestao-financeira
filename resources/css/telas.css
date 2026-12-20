@@ -931,3 +931,414 @@ a.passos__titulo:hover {
         flex: 1 1 0;
     }
 }
+
+/*
+ * Cartões (HU-17; Figma: Co-carto-es, Co-carta-o-inter, Co-fatura-inter e as do celular).
+ * Abas do tamanho do nome; no celular, rolam de lado se não couberem.
+ */
+.abas--compactas {
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.abas--compactas .abas__aba {
+    flex: 0 0 auto;
+    padding: 10px 17px;
+}
+
+.cartoes,
+.fatura {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.cartoes__grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+    gap: 18px;
+    align-items: start;
+}
+
+.cartao-painel {
+    gap: 0;
+}
+
+.cartao-painel__cabecalho {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 14px;
+    border-radius: 8px;
+    color: var(--cor-texto);
+    text-decoration: none;
+}
+
+.cartao-painel__cabecalho:focus-visible {
+    outline: 2px solid var(--cor-principal);
+    outline-offset: 4px;
+}
+
+.cartao-painel__titulo,
+.cartao-painel__valor {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.cartao-painel__titulo {
+    flex: 1 1 0;
+}
+
+.cartao-painel__valor {
+    align-items: flex-end;
+    text-align: right;
+}
+
+.cartao-painel__nome {
+    margin: 0;
+    font: 600 18px/24px var(--font-sans);
+}
+
+.cartao-painel__tipo,
+.cartao-painel__legenda {
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.cartao-painel__total {
+    font: 700 24px/30px var(--font-sans);
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+}
+
+.cartao-painel__subtitulo {
+    margin: 0 0 4px;
+    font: 600 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.cartao-painel__categorias {
+    margin: 0 0 14px;
+    padding: 0;
+    list-style: none;
+}
+
+.cartao-painel__categoria {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 38px;
+    font: 400 16px/24px var(--font-sans);
+}
+
+.cartao-painel__icone {
+    font-size: 20px;
+    line-height: 1;
+}
+
+.cartao-painel__icone--principal,
+.cartao-painel__icone--azul { color: var(--cor-categoria-azul); }
+.cartao-painel__icone--verde { color: var(--cor-categoria-verde); }
+.cartao-painel__icone--roxo { color: var(--cor-categoria-roxo); }
+.cartao-painel__icone--rosa { color: var(--cor-categoria-rosa); }
+.cartao-painel__icone--laranja { color: var(--cor-categoria-laranja); }
+.cartao-painel__icone--petroleo { color: var(--cor-categoria-petroleo); }
+.cartao-painel__icone--cinza { color: var(--cor-categoria-cinza); }
+
+.cartao-painel__categoria-nome {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.cartao-painel__categoria-valor {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.cartao-painel__nada {
+    margin: 0 0 14px;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.cartao-painel__faturas {
+    display: flex;
+    flex-direction: column;
+}
+
+.cartao-painel__fatura {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 14px 0;
+    box-shadow: inset 0 1px var(--cor-borda);
+    color: var(--cor-texto);
+    text-decoration: none;
+}
+
+.cartao-painel__fatura:last-child {
+    padding-bottom: 0;
+}
+
+.cartao-painel__fatura:focus-visible {
+    outline: 2px solid var(--cor-principal);
+    outline-offset: 2px;
+}
+
+.cartao-painel__fatura-texto {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.cartao-painel__fatura-nome {
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.cartao-painel__fatura-valor {
+    font: 600 16px/24px var(--font-sans);
+}
+
+.cartao-painel__fatura .situacao {
+    align-self: center;
+}
+
+/* O cartão: a arte à esquerda (420) e os blocos à direita (686). */
+.cartao-detalhe,
+.cartao-detalhe__lado,
+.cartao-detalhe__principal {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.cartao-detalhe__dias {
+    margin: 0;
+}
+
+.cartao-detalhe__dia {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    box-shadow: inset 0 1px var(--cor-borda);
+    font: 400 16px/22px var(--font-sans);
+}
+
+.cartao-detalhe__dia dt {
+    color: var(--cor-texto-secundario);
+}
+
+.cartao-detalhe__dia dd {
+    margin: 0;
+    font-weight: 600;
+}
+
+.cartao-detalhe .barra-dividida {
+    margin-bottom: 16px;
+}
+
+.cartao-detalhe__categorias {
+    display: flex;
+    flex-direction: column;
+}
+
+.grafico-ano {
+    display: flex;
+    justify-content: space-around;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.grafico-ano__mes {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    max-width: 96px;
+}
+
+.grafico-ano__valor {
+    font: 600 14px/20px var(--font-sans);
+}
+
+.grafico-ano__barra {
+    display: block;
+    width: 28px;
+    height: 120px;
+}
+
+.grafico-ano__preenchido--inter { fill: var(--cor-cartao-inter); }
+.grafico-ano__preenchido--bradesco { fill: var(--cor-cartao-bradesco); }
+.grafico-ano__preenchido--principal { fill: var(--cor-principal); }
+
+.grafico-ano__nome {
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+/* A fatura: os meses em volta, as compras e, ao lado, o resumo e a conferência. */
+.faixa-faturas__lista {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 13px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.faixa-faturas__mes {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    height: 100%;
+    padding: 11px 12px 12px;
+    border-radius: 12px;
+    background: var(--cor-painel);
+    box-shadow: inset 0 0 0 1px var(--cor-borda);
+    color: var(--cor-texto);
+    text-decoration: none;
+}
+
+.fatura { --cor-do-cartao: var(--cor-principal); }
+.fatura--inter { --cor-do-cartao: var(--cor-cartao-inter); }
+.fatura--bradesco { --cor-do-cartao: var(--cor-cartao-bradesco); }
+
+.faixa-faturas__mes[aria-current='page'] {
+    box-shadow: inset 0 0 0 1px var(--cor-do-cartao);
+}
+
+.faixa-faturas__mes:focus-visible {
+    outline: 2px solid var(--cor-principal);
+    outline-offset: 2px;
+}
+
+.faixa-faturas__nome {
+    font: 600 14px/20px var(--font-sans);
+}
+
+.faixa-faturas__valor {
+    font: 600 16px/22px var(--font-sans);
+    white-space: nowrap;
+}
+
+.fatura__total {
+    margin: 0;
+    font: 700 24px/30px var(--font-sans);
+    letter-spacing: -0.015em;
+}
+
+.fatura__datas {
+    display: flex;
+    flex-direction: column;
+    margin-top: 14px;
+}
+
+.fatura__datas .linha__titulo {
+    font-weight: 400;
+    color: var(--cor-texto-secundario);
+}
+
+.conferir {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: end;
+}
+
+.conferir__resultado {
+    display: flex;
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    font-size: 20px;
+}
+
+.conferir__resultado--ok {
+    background: var(--cor-sucesso-suave);
+    color: var(--cor-sucesso);
+}
+
+.conferir__resultado--diferente {
+    background: var(--cor-atencao-suave);
+    color: var(--cor-atencao);
+}
+
+.conferir__texto {
+    display: flex;
+    flex-direction: column;
+}
+
+.conferir__titulo {
+    font: 600 16px/24px var(--font-sans);
+    color: var(--cor-texto);
+}
+
+.conferir__detalhe {
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+@media (min-width: 1024px) {
+    .cartao-detalhe {
+        display: grid;
+        grid-template-columns: minmax(0, 420fr) minmax(0, 686fr);
+        align-items: start;
+    }
+
+    .fatura__colunas {
+        grid-template-columns: minmax(0, 700fr) minmax(0, 406fr);
+    }
+}
+
+@media (max-width: 767.98px) {
+    .abas--compactas .abas__aba {
+        padding-inline: 12px;
+    }
+
+    .cartoes,
+    .fatura,
+    .cartao-detalhe,
+    .cartao-detalhe__lado,
+    .cartao-detalhe__principal {
+        gap: 12px;
+    }
+
+    .cartoes__grade,
+    .cartao-detalhe {
+        margin-inline: -16px;
+        gap: 12px;
+    }
+
+    .cartao-painel__total {
+        font-size: 22px;
+    }
+
+    .cartao-painel__longo {
+        display: none;
+    }
+
+    .cartao-painel__cabecalho .arte-cartao {
+        width: 112px;
+    }
+
+    .faixa-faturas__lista {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .faixa-faturas__item--longe {
+        display: none;
+    }
+
+    .fatura__colunas {
+        margin-inline: -16px;
+    }
+}

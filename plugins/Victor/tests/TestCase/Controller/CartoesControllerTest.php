@@ -3,15 +3,20 @@ declare(strict_types=1);
 
 namespace Victor\Test\TestCase\Controller;
 
+use Cake\Chronos\Chronos;
+use Cake\I18n\Date;
 use Cake\TestSuite\IntegrationTestTrait;
-use Financeiro\Test\TestCase\View\Element\MenuTest;
 use Cake\TestSuite\TestCase;
+use Financeiro\Action\GravarLancamento;
+use Financeiro\Action\LancarCompraNoCartao;
+use Financeiro\Test\TestCase\View\Element\MenuTest;
 use Financeiro\Test\TestCase\Action\DadosDoPerfilTrait;
 use Financeiro\Test\TestCase\View\LerHtmlTrait;
 
 /**
- * Cartões em /pessoal/cartoes (HU-15): a lista, o cadastro, a edição e o arquivamento.
- * Dados fictícios.
+ * Cartões em /pessoal/cartoes: a lista, o cadastro, a edição e o arquivamento (HU-15); o
+ * cartão, as faturas e a conferência com o banco (HU-17). Hoje é 14 de maio de 2027. Dados
+ * fictícios.
  */
 class CartoesControllerTest extends TestCase
 {
@@ -21,9 +26,15 @@ class CartoesControllerTest extends TestCase
 
     private const ENDERECO = '/pessoal/cartoes';
 
+    private ?Chronos $antes = null;
+
+    private int $envio = 80;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->antes = Chronos::getTestNow();
+        Chronos::setTestNow(new Chronos('2027-05-14 10:00:00', 'America/Sao_Paulo'));
         $this->criarDados();
         $this->session(['Auth' => ['id' => $this->ids['usuario'], 'versao_sessao' => 1]]);
         $this->enableCsrfToken();
@@ -33,12 +44,33 @@ class CartoesControllerTest extends TestCase
     protected function tearDown(): void
     {
         $this->apagarDados();
+        Chronos::setTestNow($this->antes);
         parent::tearDown();
     }
 
     private function pagina(): string
     {
         return (string)$this->_response->getBody();
+    }
+
+    /**
+     * O texto de cada nó com os espaços juntados: "Maio R$ 599,10 Fechada".
+     *
+     * @return list<string>
+     */
+    protected function textos(string $html, string $xpath): array
+    {
+        return array_map(fn($no): string => trim((string)preg_replace('/\s+/u', ' ', $no->textContent)), $this->nos($html, $xpath));
+    }
+
+    /**
+     * O nome de cada aba (o aria-label: no celular a aba mostra um nome curto).
+     *
+     * @return list<string>
+     */
+    private function abas(string $xpath = ''): array
+    {
+        return array_map(fn($no): string => $no->getAttribute('aria-label'), $this->nos($this->pagina(), "//nav[contains(@class,'abas')]/a$xpath"));
     }
 
     /**
@@ -80,20 +112,194 @@ class CartoesControllerTest extends TestCase
         $this->assertCount(1, $this->nos($this->pagina(), "//section[contains(@class,'estado-vazio')]//a[@href='/pessoal/cartoes/novo']"));
     }
 
-    public function testListaOsCartoesComDiasELimite(): void
+    private function comprar(int $cartao, int $centavos, string $data, int $parcelas = 1, ?string $descricao = null, ?int $categoria = null): int
+    {
+        return (new LancarCompraNoCartao(new GravarLancamento(new Date('2027-05-14'))))->executar([
+            'valor_centavos' => $centavos,
+            'categoria_id' => $categoria ?? $this->ids['categoria_refeicao'],
+            'cartao_id' => $cartao,
+            'parcelas' => $parcelas,
+            'data' => new Date($data),
+            'descricao' => $descricao,
+            'chave_envio' => self::chave($this->envio++),
+        ])->id;
+    }
+
+    /**
+     * Livros em 12 de abril e mercado em 5 de maio caem na fatura de maio (fechou dia 8); o
+     * lanche de 10 de maio cai na de junho.
+     *
+     * @return array<string, int>
+     */
+    private function cenario(int $cartao): array
+    {
+        $mercado = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'grupo' => 'gasto', 'nome' => 'Mercado', 'icone' => 'shopping-cart', 'cor' => 'verde']);
+
+        return [
+            'livros' => $this->comprar($cartao, 18640, '2027-04-12'),
+            'mercado' => $this->comprar($cartao, 41270, '2027-05-05', 1, 'Compra do mês', $mercado),
+            'lanche' => $this->comprar($cartao, 8200, '2027-05-10'),
+        ];
+    }
+
+    public function testListaOsCartoesComComprasDoMesEFaturas(): void
     {
         $id = $this->criarCartao();
+        $this->cenario($id);
         $this->criarCartao('Cartão da empresa', 'perfil_vr');
 
         $this->get(self::ENDERECO);
 
         $this->assertResponseOk();
-        $this->assertSame(['Cartão de exemplo'], $this->textos($this->pagina(), "//*[contains(@class,'linha__titulo')]"));
-        $this->assertSame(['Fecha dia 8, vence dia 16'], $this->textos($this->pagina(), "//*[contains(@class,'linha__descricao')]"));
-        $this->assertResponseContains('R$ 1.500,00');
-        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/cartoes/$id/editar']"));
-        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/cartoes/novo']"));
+        $pagina = $this->pagina();
+        $this->assertSame(['Cartões', 'Fatura Cartão de exemplo'], $this->abas());
+        $this->assertSame(['Cartões'], $this->abas("[@aria-current='page']"));
+        $this->assertCount(1, $this->nos($pagina, "//nav[contains(@class,'abas')]/a[@href='/pessoal/cartoes/$id/faturas/2027-05']"));
+        $this->assertSame(['Cartão de exemplo'], $this->textos($pagina, "//*[contains(@class,'cartao-painel__nome')]"));
+        $this->assertCount(1, $this->nos($pagina, "//a[@href='/pessoal/cartoes/$id'][contains(@class,'cartao-painel__cabecalho')]"));
+        $this->assertSame(['R$ 494,70'], $this->textos($pagina, "//*[contains(@class,'cartao-painel__total')]"));
+        $this->assertSame(['em compras em maio'], $this->textos($pagina, "//*[contains(@class,'cartao-painel__legenda')]"));
+        $this->assertSame(
+            ['Mercado R$ 412,70', 'Categoria refeicao R$ 82,00'],
+            $this->textos($pagina, "//*[contains(concat(' ',@class,' '),' cartao-painel__categoria ')]"),
+        );
+        $this->assertSame(
+            ['Fatura de maio, vence em 16 de maio R$ 599,10 Fechada', 'Fatura de junho, vence em 16 de junho R$ 82,00 Aberta'],
+            $this->textos($pagina, "//a[contains(@class,'cartao-painel__fatura')]"),
+        );
+        $this->assertCount(1, $this->nos($pagina, "//a[@href='/pessoal/cartoes/$id/faturas/2027-06']"));
+        $this->assertCount(1, $this->nos($pagina, "//a[@href='/pessoal/cartoes/novo']"));
         $this->assertResponseNotContains('Cartão da empresa');
+    }
+
+    public function testCartaoSemComprasNoMes(): void
+    {
+        $this->criarCartao();
+
+        $this->get(self::ENDERECO);
+
+        $this->assertSame(['R$ 0,00'], $this->textos($this->pagina(), "//*[contains(@class,'cartao-painel__total')]"));
+        $this->assertSame(['Nenhuma compra em maio.'], $this->textos($this->pagina(), "//*[contains(@class,'cartao-painel__nada')]"));
+    }
+
+    public function testCartaoMostraDiasLimiteCategoriasEAno(): void
+    {
+        $id = $this->criarCartao();
+        $this->cenario($id);
+
+        $this->get(self::ENDERECO . "/$id");
+
+        $this->assertResponseOk();
+        $pagina = $this->pagina();
+        $this->assertSame(['Cartão de exemplo'], $this->textos($pagina, '//h1'));
+        $this->assertSame(['Cartões'], $this->textos($pagina, MenuTest::LATERAL . "[@aria-current='page']"));
+        $this->assertCount(1, $this->nos($pagina, "//a[contains(@class,'topo__voltar')][@href='/pessoal/cartoes']"));
+        $this->assertSame(['Fecha todo dia 8', 'Vence todo dia 16'], $this->textos($pagina, "//*[contains(concat(' ',@class,' '),' cartao-detalhe__dia ')]"));
+        $this->assertSame(['Ver fatura de maio'], $this->textos($pagina, "//a[@href='/pessoal/cartoes/$id/faturas/2027-05']"));
+        $this->assertSame(['Limite de R$ 1.500,00'], $this->textos($pagina, "//h2[@id='limite-titulo']"));
+        $this->assertSame(
+            ['Fatura de maio R$ 599,10', 'Próximas faturas R$ 82,00', 'Disponível R$ 818,90'],
+            $this->textos($pagina, "//section[@aria-labelledby='limite-titulo']//*[contains(@class,'resumo__item')]"),
+        );
+        $this->assertSame(['Compras de maio por categoria'], $this->textos($pagina, "//h2[@id='categorias-titulo']"));
+        $this->assertSame(['Mercado', 'Categoria refeicao'], $this->textos($pagina, "//section[@aria-labelledby='categorias-titulo']//*[contains(@class,'linha__titulo')]"));
+        $this->assertSame(['Faturas de 2027'], $this->textos($pagina, "//h2[@id='ano-titulo']"));
+        $this->assertSame(
+            ['0 Jan', '0 Fev', '0 Mar', '0 Abr', '599 Mai'],
+            $this->textos($pagina, "//*[contains(@class,'grafico-ano__mes')]"),
+        );
+        $this->assertCount(1, $this->nos($pagina, "//a[@href='/pessoal/cartoes/$id/editar']"));
+    }
+
+    public function testFaturaMostraMesesComprasEResumo(): void
+    {
+        $id = $this->criarCartao();
+        $compras = $this->cenario($id);
+
+        $this->get(self::ENDERECO . "/$id/faturas/2027-05");
+
+        $this->assertResponseOk();
+        $pagina = $this->pagina();
+        $this->assertSame(['Fatura de maio'], $this->textos($pagina, '//h1'));
+        $this->assertSame(['Fatura Cartão de exemplo'], $this->abas("[@aria-current='page']"));
+        $this->assertSame(
+            ['Março R$ 0,00 Sem compras', 'Abril R$ 0,00 Sem compras', 'Maio R$ 599,10 Fechada', 'Junho R$ 82,00 Aberta', 'Julho R$ 0,00 Futura'],
+            $this->textos($pagina, "//*[contains(@class,'faixa-faturas')]//a"),
+        );
+        $this->assertSame(['Maio R$ 599,10 Fechada'], $this->textos($pagina, "//*[contains(@class,'faixa-faturas')]//a[@aria-current='page']"));
+        $this->assertCount(1, $this->nos($pagina, "//*[contains(@class,'faixa-faturas')]//a[@href='/pessoal/cartoes/$id/faturas/2027-03']"));
+        $this->assertSame(['Compras, R$ 599,10'], $this->textos($pagina, "//h2[@id='compras-titulo']"));
+        $this->assertSame(['Mercado', 'Categoria refeicao'], $this->textos($pagina, "//*[contains(@class,'movimentacao__titulo')]"));
+        $this->assertSame(['5 de maio. Compra do mês', '12 de abril'], $this->textos($pagina, "//*[contains(@class,'movimentacao__detalhe')]"));
+        $this->assertCount(1, $this->nos($pagina, "//a[@href='/pessoal/movimentacoes/{$compras['mercado']}']"));
+        $this->assertSame(['R$ 599,10'], $this->textos($pagina, "//*[contains(@class,'fatura__total')]"));
+        $this->assertSame(
+            ['Fechou em 8 de maio', 'Vence em 16 de maio', 'Débito na Conta inter'],
+            $this->textos($pagina, "//section[@aria-labelledby='resumo-titulo']//*[contains(concat(' ',@class,' '),' linha ')]"),
+        );
+    }
+
+    public function testFaturaSemCompras(): void
+    {
+        $id = $this->criarCartao();
+
+        $this->get(self::ENDERECO . "/$id/faturas/2027-09");
+
+        $this->assertResponseOk();
+        $this->assertSame(['Fatura de setembro'], $this->textos($this->pagina(), '//h1'));
+        $this->assertSame(['Nenhuma compra nesta fatura.'], $this->textos($this->pagina(), "//*[contains(@class,'extrato__nada')]"));
+        $this->assertSame(['Fecha em 8 de setembro', 'Vence em 16 de setembro', 'Débito na Conta inter'], $this->textos($this->pagina(), "//section[@aria-labelledby='resumo-titulo']//*[contains(concat(' ',@class,' '),' linha ')]"));
+    }
+
+    public function testConferirComOBanco(): void
+    {
+        $id = $this->criarCartao();
+        $this->cenario($id);
+        $fatura = self::ENDERECO . "/$id/faturas/2027-05";
+
+        $this->get($fatura);
+        $this->assertSame([], $this->textos($this->pagina(), "//*[contains(@class,'conferir__resultado')]"));
+
+        $this->post("$fatura/conferir", ['total' => '599,10']);
+        $this->assertRedirect($fatura);
+        $this->get($fatura);
+        $this->assertSame(['599,10'], array_map(fn($no): string => $no->getAttribute('value'), $this->nos($this->pagina(), "//input[@name='total']")));
+        $this->assertSame(['Os valores batem Nenhuma diferença encontrada.'], $this->textos($this->pagina(), "//*[contains(@class,'conferir__resultado')]"));
+
+        $this->post("$fatura/conferir", ['total' => '600,00']);
+        $this->get($fatura);
+        $this->assertSame(['Os valores não batem O banco mostra R$ 0,90 a mais que aqui.'], $this->textos($this->pagina(), "//*[contains(@class,'conferir__resultado')]"));
+
+        $this->post("$fatura/conferir", ['total' => '500,00']);
+        $this->get($fatura);
+        $this->assertSame(['Os valores não batem O banco mostra R$ 99,10 a menos que aqui.'], $this->textos($this->pagina(), "//*[contains(@class,'conferir__resultado')]"));
+
+        $this->post("$fatura/conferir", ['total' => 'abc']);
+        $this->assertRedirect($fatura);
+        $this->assertFlashMessage('Informe o total como está no aplicativo do banco, por exemplo 1.321,00.');
+    }
+
+    public function testCartaoEFaturaDeOutroPerfilNaoAbrem(): void
+    {
+        $id = $this->criarCartao('Cartão da empresa', 'perfil_vr');
+
+        foreach (["/$id", "/$id/faturas/2027-05"] as $caminho) {
+            $this->get(self::ENDERECO . $caminho);
+            $this->assertResponseCode(404, $caminho);
+        }
+        $this->post(self::ENDERECO . "/$id/faturas/2027-05/conferir", ['total' => '10,00']);
+        $this->assertResponseCode(404);
+        $this->assertSame(0, $this->contar('faturas'));
+    }
+
+    public function testMesInvalidoNaoAbre(): void
+    {
+        $id = $this->criarCartao();
+
+        foreach (['2027-13', '2027-5', 'maio'] as $mes) {
+            $this->get(self::ENDERECO . "/$id/faturas/$mes");
+            $this->assertResponseCode(404, $mes);
+        }
     }
 
     public function testCadastraPeloFormulario(): void
