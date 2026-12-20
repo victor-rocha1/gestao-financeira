@@ -64,7 +64,10 @@ class RotasTest extends TestCase
             // Lançar gasto (HU-09): o Desfazer do aviso.
             'lancamentos/{id}/desfazer',
             // Movimentar conta (HU-10): uma aba por endereço.
-            'contas-bancarias/movimentar', 'contas-bancarias/movimentar/{aba}'];
+            'contas-bancarias/movimentar', 'contas-bancarias/movimentar/{aba}',
+            // Ver, editar e excluir uma movimentação e desfazer (HU-12).
+            'movimentacoes/{id}', 'movimentacoes/{id}/editar', 'movimentacoes/{id}/excluir',
+            'lancamentos/{id}/restaurar', 'lancamentos/{id}/desfazer-edicao'];
 
         return array_merge(
             ['/pessoal', '/vr'],

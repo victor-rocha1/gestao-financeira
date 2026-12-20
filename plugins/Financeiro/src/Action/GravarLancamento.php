@@ -118,21 +118,90 @@ final class GravarLancamento
     {
         $limpos = $this->conferir($dados, false);
 
-        return $this->naPorta(function () use ($id, $versao, $limpos): Lancamento {
+        return $this->naPorta(fn(): Lancamento => $this->aplicar($this->travar($id, $versao), $limpos, 'editou'));
+    }
+
+    /**
+     * Desfaz a última edição (HU-12): volta aos dados e às linhas de antes dela. Só vale se
+     * ninguém salvou depois.
+     *
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     * @throws \Financeiro\Action\Exception\LancamentoDesatualizadoException
+     */
+    public function desfazerEdicao(int $id, int $versao): Lancamento
+    {
+        $historico = $this->fetchTable('Financeiro.HistoricoAlteracoes');
+        $edicao = $historico->find()
+            ->where([
+                $historico->aliasField('entidade') => 'lancamentos',
+                $historico->aliasField('entidade_id') => $id,
+                $historico->aliasField('acao') => 'editou',
+            ])
+            ->orderBy([$historico->aliasField('id') => 'DESC'])
+            ->first();
+        $antes = $edicao?->get('antes');
+        if (!is_array($antes)) {
+            $this->recusar('Não há alteração para desfazer.');
+        }
+        $limpos = $this->conferir([
+            'tipo' => $antes['tipo'],
+            'data' => $antes['data'],
+            'descricao' => $antes['descricao'],
+            'parcelas' => $antes['parcelas'],
+            'valor_total_centavos' => $antes['valor_total_centavos'],
+            'linhas' => $antes['linhas'],
+        ], false);
+
+        return $this->naPorta(function () use ($id, $versao, $edicao, $limpos): Lancamento {
             $lancamento = $this->travar($id, $versao);
-            $antes = $this->retrato($id);
-            $linhas = $this->fetchTable('Financeiro.LinhasLancamento');
-            foreach ($linhas->find()->where([$linhas->aliasField('lancamento_id') => $id])->all() as $linha) {
-                $linhas->deleteOrFail($linha);
+            if (($edicao->get('depois')['versao'] ?? null) !== $versao) {
+                $this->recusar('Só dá para desfazer a última alteração.');
             }
-            $lancamento->patch($limpos['lancamento'], ['guard' => false]);
-            $lancamento->set('versao', $versao + 1);
+
+            return $this->aplicar($lancamento, $limpos, 'desfez');
+        });
+    }
+
+    /**
+     * Desfaz a exclusão (HU-12): o lançamento volta aos cálculos.
+     *
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     * @throws \Financeiro\Action\Exception\LancamentoDesatualizadoException
+     */
+    public function restaurar(int $id, int $versao): Lancamento
+    {
+        return $this->naPorta(function () use ($id, $versao): Lancamento {
+            $lancamento = $this->travar($id, $versao, true);
+            $antes = $this->retrato($id);
+            $lancamento->patch(['deleted_at' => null, 'versao' => $versao + 1], ['guard' => false]);
             $this->fetchTable('Financeiro.Lancamentos')->saveOrFail($lancamento);
-            $this->gravarLinhas($id, $limpos['linhas']);
-            $this->registrar('editou', $id, $antes, $this->retrato($id));
+            $this->registrar('desfez', $id, $antes, $this->retrato($id));
 
             return $this->carregar($id);
         });
+    }
+
+    /**
+     * Troca os dados e as linhas de um lançamento já travado e registra no histórico.
+     *
+     * @param array{lancamento: array<string, mixed>, linhas: array<int, array<string, mixed>>} $limpos
+     */
+    private function aplicar(Lancamento $lancamento, array $limpos, string $acao): Lancamento
+    {
+        $id = $lancamento->id;
+        $versao = $lancamento->versao;
+        $antes = $this->retrato($id);
+        $linhas = $this->fetchTable('Financeiro.LinhasLancamento');
+        foreach ($linhas->find()->where([$linhas->aliasField('lancamento_id') => $id])->all() as $linha) {
+            $linhas->deleteOrFail($linha);
+        }
+        $lancamento->patch($limpos['lancamento'], ['guard' => false]);
+        $lancamento->set('versao', $versao + 1);
+        $this->fetchTable('Financeiro.Lancamentos')->saveOrFail($lancamento);
+        $this->gravarLinhas($id, $limpos['linhas']);
+        $this->registrar($acao, $id, $antes, $this->retrato($id));
+
+        return $this->carregar($id);
     }
 
     /**
@@ -184,9 +253,9 @@ final class GravarLancamento
 
     /**
      * Lê o lançamento do perfil aberto travando a linha até o fim da transação, e confere
-     * que não foi excluído e que a versão é a lida pelo formulário.
+     * que não foi excluído (ao restaurar, que foi) e que a versão é a lida pelo formulário.
      */
-    private function travar(int $id, int $versao): Lancamento
+    private function travar(int $id, int $versao, bool $excluido = false): Lancamento
     {
         $tabela = $this->fetchTable('Financeiro.Lancamentos');
         /** @var \Financeiro\Model\Entity\Lancamento|null $lancamento */
@@ -194,8 +263,8 @@ final class GravarLancamento
             ->where([$tabela->aliasField('id') => $id])
             ->epilog('FOR UPDATE')
             ->first();
-        if ($lancamento === null || $lancamento->deleted_at !== null) {
-            throw new LancamentoRecusadoException('Lançamento não encontrado.');
+        if ($lancamento === null || ($lancamento->deleted_at !== null) !== $excluido) {
+            throw new LancamentoRecusadoException($excluido ? 'Este lançamento não está excluído.' : 'Lançamento não encontrado.');
         }
         if ($lancamento->versao !== $versao) {
             throw new LancamentoDesatualizadoException(

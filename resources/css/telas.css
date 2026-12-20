@@ -489,3 +489,131 @@
         width: auto;
     }
 }
+
+/* Detalhe, edição e exclusão de uma movimentação (HU-12; Figma: Co-movimentac-a-o-detalhes,
+   Co-movimentac-a-o-editar, Co-excluir-movimentac-a-o e Ce-movimentac-a-o-detalhes). */
+.movimentacao--link {
+    color: inherit;
+    text-decoration: none;
+    border-radius: 8px;
+}
+
+.movimentacao--link:hover .movimentacao__titulo {
+    text-decoration: underline;
+}
+
+.gaveta {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 40;
+    width: min(480px, 100vw);
+    height: 100dvh;
+    max-width: 100vw;
+    max-height: 100dvh;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+    background: var(--cor-painel);
+    color: var(--cor-texto);
+    box-shadow: 0 24px 48px color-mix(in srgb, var(--cor-menu) 22%, transparent);
+    overflow-y: auto;
+}
+
+.gaveta::backdrop {
+    background: color-mix(in srgb, var(--cor-menu) 40%, transparent);
+}
+
+.gaveta__caixa {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 24px;
+}
+
+.gaveta__topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.gaveta__titulo {
+    margin: 0;
+    font: 600 20px/28px var(--font-sans);
+}
+
+/* O formulário do gasto dentro da gaveta: sem a largura da página do Lançar. */
+.gaveta .lancar-pagina,
+.gaveta .lancar {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.detalhe {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.detalhe__valor {
+    margin: 0;
+    font: 700 40px/48px var(--font-sans);
+    letter-spacing: -0.02em;
+}
+
+.detalhe__dados {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+}
+
+.detalhe__dados > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    box-shadow: inset 0 1px var(--cor-borda);
+}
+
+.detalhe__dados dt {
+    color: var(--cor-texto-secundario);
+}
+
+.detalhe__dados dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+}
+
+.detalhe__subtitulo {
+    margin: 0 0 4px;
+    font: 600 16px/24px var(--font-sans);
+}
+
+.detalhe__acoes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.detalhe__efeito {
+    margin-bottom: 24px;
+}
+
+@media (max-width: 767.98px) {
+    .gaveta {
+        width: 100vw;
+    }
+
+    .gaveta__caixa {
+        padding: 16px;
+    }
+
+    .detalhe__acoes > * {
+        flex: 1 1 0;
+    }
+}

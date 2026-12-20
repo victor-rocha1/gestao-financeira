@@ -16,6 +16,9 @@
  * @var array<string, array<int, string>> $categorias
  * @var array<int, string> $contas
  * @var array<int, string> $pessoas
+ * @var array<string, mixed>|null $detalhe ListaDeMovimentacoes::detalhe(), na gaveta (HU-12).
+ * @var bool $editavel
+ * @var array<string, mixed>|null $edicao O formulário do gasto, na gaveta (HU-12).
  */
 use App\Apoio\Formatador;
 
@@ -142,7 +145,7 @@ foreach ($itens as $item) {
                 <h2><?= h(Formatador::formatarDia($doDia[0]['data'])) ?></h2>
                 <ul class="movimentacoes__itens">
                     <?php foreach ($doDia as $item) : ?>
-                        <?= $this->element('Financeiro.movimentacao', ['item' => $item]) ?>
+                        <?= $this->element('Financeiro.movimentacao', ['item' => $item, 'url' => $lista . '/' . $item['id']]) ?>
                     <?php endforeach; ?>
                 </ul>
             </div>
@@ -152,3 +155,24 @@ foreach ($itens as $item) {
         <?php endif; ?>
     </section>
 </div>
+<?php if ($detalhe !== null) : ?>
+    <?= $this->element('Victor.movimentacao_detalhe', ['detalhe' => $detalhe, 'editavel' => $editavel, 'lista' => $lista]) ?>
+<?php elseif ($edicao !== null) : ?>
+    <?= $this->element('gaveta', [
+        'id' => 'editar-movimentacao',
+        'titulo' => 'Editar gasto',
+        'fechar' => $lista . '/' . $edicao['id'],
+        'conteudo' => $this->element('Victor.formulario_gasto', [
+            'form' => $edicao['form'],
+            'hoje' => $edicao['hoje'],
+            'acao' => $lista . '/' . $edicao['id'] . '/editar',
+            'ocultos' => ['versao' => (string)$edicao['versao']],
+            'voltar' => $lista . '/' . $edicao['id'],
+            'botao' => 'Salvar alterações',
+            'atalhos' => $edicao['atalhos'],
+            'descricoes' => $edicao['descricoes'],
+            'categorias' => $edicao['categorias'],
+            'contas' => $edicao['contas'],
+        ]),
+    ]) ?>
+<?php endif; ?>

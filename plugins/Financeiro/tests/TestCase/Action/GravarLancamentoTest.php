@@ -321,6 +321,64 @@ class GravarLancamentoTest extends TestCase
         $this->gravar->excluir($lancamento->id, 1);
     }
 
+    /**
+     * Desfazer a exclusão (HU-12): o lançamento volta aos cálculos e o histórico registra.
+     */
+    public function testRestaurarExcluidoVoltaAosCalculos(): void
+    {
+        $lancamento = $this->gravar->criar($this->despesa());
+        $this->gravar->excluir($lancamento->id, 1);
+
+        $restaurado = $this->gravar->restaurar($lancamento->id, 2);
+
+        $this->assertNull($restaurado->deleted_at);
+        $this->assertSame(3, $restaurado->versao);
+        $this->assertSame(-8200, $this->saldo('inter'));
+        $acoes = $this->conexao->execute('SELECT acao FROM historico_alteracoes ORDER BY id')->fetchAll();
+        $this->assertSame(['criou', 'excluiu', 'desfez'], array_column($acoes, 0));
+    }
+
+    public function testRestaurarSoOQueFoiExcluido(): void
+    {
+        $lancamento = $this->gravar->criar($this->despesa());
+
+        $this->expectException(LancamentoRecusadoException::class);
+        $this->gravar->restaurar($lancamento->id, 1);
+    }
+
+    /**
+     * Desfazer a edição (HU-12): volta exatamente ao que era antes, com as mesmas linhas.
+     */
+    public function testDesfazerEdicaoVoltaAoAnterior(): void
+    {
+        $lancamento = $this->gravar->criar($this->despesa());
+        $this->gravar->editar($lancamento->id, 1, $this->despesa(9000, 'bradesco'));
+
+        $desfeito = $this->gravar->desfazerEdicao($lancamento->id, 2);
+
+        $this->assertSame(3, $desfeito->versao);
+        $this->assertSame(8200, $desfeito->valor_total_centavos);
+        $this->assertSame(-8200, $this->saldo('inter'));
+        $this->assertSame(0, $this->saldo('bradesco'));
+        $acoes = $this->conexao->execute('SELECT acao FROM historico_alteracoes ORDER BY id')->fetchAll();
+        $this->assertSame(['criou', 'editou', 'desfez'], array_column($acoes, 0));
+    }
+
+    public function testDesfazerEdicaoSoDaUltimaVersao(): void
+    {
+        $lancamento = $this->gravar->criar($this->despesa());
+
+        try {
+            $this->gravar->desfazerEdicao($lancamento->id, 1);
+            $this->fail('Desfez sem edição.');
+        } catch (LancamentoRecusadoException) {
+        }
+
+        $this->gravar->editar($lancamento->id, 1, $this->despesa(9000));
+        $this->expectException(LancamentoDesatualizadoException::class);
+        $this->gravar->desfazerEdicao($lancamento->id, 1);
+    }
+
     public function testExcluirTiraDosCalculosEGuardaOLancamento(): void
     {
         $lancamento = $this->gravar->criar($this->despesa());

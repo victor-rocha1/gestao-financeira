@@ -123,6 +123,62 @@ final class ListaDeMovimentacoes
     }
 
     /**
+     * Uma movimentação aberta (HU-12): o item da lista, a categoria, o efeito de excluir em cada
+     * conta e o histórico de alterações, do mais novo. Excluída ou de outro perfil: não encontrada.
+     *
+     * @return array{
+     *     lancamento: \Financeiro\Model\Entity\Lancamento,
+     *     item: array<string, mixed>,
+     *     categoria: string|null,
+     *     efeitos: list<array{conta: string, antes: int, depois: int}>,
+     *     historico: list<array{titulo: string, quando: string}>
+     * }
+     * @throws \Cake\Datasource\Exception\RecordNotFoundException
+     */
+    public function detalhe(int $id): array
+    {
+        $this->contas = $this->fetchTable('Financeiro.Contas')->find()->all()->indexBy('id')->toArray();
+        $this->categorias = $this->fetchTable('Financeiro.Categorias')->find()->all()->indexBy('id')->toArray();
+        /** @var \Financeiro\Model\Entity\Lancamento $lancamento */
+        $lancamento = $this->fetchTable('Financeiro.Lancamentos')->find()
+            ->contain(['Linhas'])
+            ->where(['Lancamentos.id' => $id, 'Lancamentos.deleted_at IS' => null])
+            ->firstOrFail();
+
+        $categoria = null;
+        $efeitos = [];
+        $saldos = new SaldosDasContas();
+        foreach ($lancamento->linhas as $linha) {
+            if ($linha->categoria_id !== null) {
+                $daLinha = $this->categorias[$linha->categoria_id] ?? null;
+                $principal = $daLinha?->categoria_pai_id === null ? $daLinha : ($this->categorias[$daLinha->categoria_pai_id] ?? $daLinha);
+                $categoria = $principal?->nome;
+            } elseif (isset($this->contas[$linha->conta_id]) && in_array($this->contas[$linha->conta_id]->tipo, array_map(fn(TipoConta $tipo): string => $tipo->value, TipoConta::comSaldo()), true)) {
+                $antes = $saldos->saldoDe($linha->conta_id);
+                $efeitos[] = ['conta' => $this->contas[$linha->conta_id]->nome, 'antes' => $antes, 'depois' => $antes - $linha->valor_centavos];
+            }
+        }
+
+        $nomes = ['criou' => 'Lançado', 'editou' => 'Alterado', 'excluiu' => 'Excluído', 'desfez' => 'Desfeito'];
+        $historico = [];
+        $registros = $this->fetchTable('Financeiro.HistoricoAlteracoes')->find()
+            ->where(['HistoricoAlteracoes.entidade' => 'lancamentos', 'HistoricoAlteracoes.entidade_id' => $id])
+            ->orderBy(['HistoricoAlteracoes.id' => 'DESC'])
+            ->all();
+        foreach ($registros as $registro) {
+            $quando = $registro->get('criado_em')->setTimezone('America/Sao_Paulo');
+            $historico[] = [
+                'titulo' => $nomes[$registro->get('acao')] ?? (string)$registro->get('acao'),
+                'quando' => Formatador::formatarData(new Date($quando->format('Y-m-d'))) . ', ' . $quando->format('H:i'),
+            ];
+        }
+        $item = $this->item($lancamento);
+        unset($item['grupo']);
+
+        return ['lancamento' => $lancamento, 'item' => $item, 'categoria' => $categoria, 'efeitos' => $efeitos, 'historico' => $historico];
+    }
+
+    /**
      * "2027" (o ano) ou "2027-05" (o mês). Fora disso, ou antes do sistema, o mês de hoje.
      *
      * @return array{valor: string, rotulo: string, ano: int, mes: int|null, inicio: \Cake\I18n\Date, fim: \Cake\I18n\Date}

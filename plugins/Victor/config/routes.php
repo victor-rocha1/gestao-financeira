@@ -51,14 +51,30 @@ return function (RouteBuilder $routes): void {
         }
 
         // Movimentações (HU-11): a lista com os filtros por GET.
-        $rotas->get('/movimentacoes', ['controller' => 'Movimentacoes', 'action' => 'index', 'perfil' => 'pessoal']);
+        $movimentacoes = ['controller' => 'Movimentacoes', 'perfil' => 'pessoal'];
+        $rotas->get('/movimentacoes', $movimentacoes + ['action' => 'index']);
+        // Detalhe, edição e exclusão (HU-12). Excluir só por POST.
+        $rotas->get('/movimentacoes/{id}', $movimentacoes + ['action' => 'ver'])
+            ->setPatterns(['id' => '[0-9]+'])
+            ->setPass(['id']);
+        $rotas->connect('/movimentacoes/{id}/editar', $movimentacoes + ['action' => 'editar'], [
+            '_method' => ['GET', 'POST'],
+            'id' => '[0-9]+',
+            'pass' => ['id'],
+        ]);
+        $rotas->post('/movimentacoes/{id}/excluir', $movimentacoes + ['action' => 'excluir'])
+            ->setPatterns(['id' => '[0-9]+'])
+            ->setPass(['id']);
 
         // Lançar gasto (HU-09) e o Desfazer do aviso, só por POST.
         $lancamentos = ['controller' => 'Lancamentos', 'perfil' => 'pessoal'];
         $rotas->connect('/lancar', $lancamentos + ['action' => 'novo'], ['_method' => ['GET', 'POST']]);
-        $rotas->post('/lancamentos/{id}/desfazer', $lancamentos + ['action' => 'desfazer'])
-            ->setPatterns(['id' => '[0-9]+'])
-            ->setPass(['id']);
+        // Desfazer: o lançamento recém-criado, a exclusão e a última edição (HU-12).
+        foreach (['desfazer' => 'desfazer', 'restaurar' => 'restaurar', 'desfazer-edicao' => 'desfazerEdicao'] as $caminho => $acao) {
+            $rotas->post('/lancamentos/{id}/' . $caminho, $lancamentos + ['action' => $acao])
+                ->setPatterns(['id' => '[0-9]+'])
+                ->setPass(['id']);
+        }
 
         // Seções que ainda mostram "Em breve": cada história troca a sua pela tela de verdade.
         foreach (array_keys(SecoesController::SECOES) as $secao) {

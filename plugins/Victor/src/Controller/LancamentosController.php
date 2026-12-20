@@ -100,6 +100,40 @@ class LancamentosController extends AppController
     }
 
     /**
+     * Desfaz a exclusão (HU-12): o lançamento volta aos cálculos.
+     */
+    public function restaurar(string $id): ?Response
+    {
+        return $this->desfazerCom($id, 'restaurar', 'Exclusão desfeita.');
+    }
+
+    /**
+     * Desfaz a última edição (HU-12).
+     */
+    public function desfazerEdicao(string $id): ?Response
+    {
+        return $this->desfazerCom($id, 'desfazerEdicao', 'Alteração desfeita.');
+    }
+
+    /**
+     * Roda uma operação de desfazer da GravarLancamento no lançamento do perfil aberto e volta
+     * para a tela de onde veio.
+     */
+    private function desfazerCom(string $id, string $operacao, string $mensagem): ?Response
+    {
+        $this->request->allowMethod('post');
+        $lancamento = $this->fetchTable('Financeiro.Lancamentos')->get((int)$id);
+        try {
+            (new GravarLancamento(Date::today(), $this->usuarioId()))->{$operacao}($lancamento->id, $lancamento->versao);
+            $this->Flash->sucesso($mensagem);
+        } catch (LancamentoRecusadoException | LancamentoDesatualizadoException $erro) {
+            $this->Flash->erro($erro->getMessage());
+        }
+
+        return $this->redirect($this->caminhoDoPerfil($this->referer(self::INICIO, true)) ?? self::INICIO);
+    }
+
+    /**
      * Para onde o formulário volta: o campo `voltar` (POST), senão a tela de origem (GET).
      */
     private function voltar(): string

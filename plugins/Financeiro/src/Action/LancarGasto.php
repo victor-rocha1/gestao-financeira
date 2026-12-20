@@ -23,10 +23,31 @@ final class LancarGasto
      */
     public function executar(array $gasto): Lancamento
     {
+        return $this->gravar->criar(['chave_envio' => $gasto['chave_envio']] + $this->dados($gasto));
+    }
+
+    /**
+     * Troca o gasto (HU-12): valor, categoria, conta, data e descrição. A conta antiga recebe
+     * o valor de volta e a nova perde, na mesma gravação.
+     *
+     * @param array{valor_centavos: int, categoria_id: int, conta_id: int, data: \Cake\I18n\Date, descricao: string|null} $gasto
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     * @throws \Financeiro\Action\Exception\LancamentoDesatualizadoException
+     */
+    public function editar(int $id, int $versao, array $gasto): Lancamento
+    {
+        return $this->gravar->editar($id, $versao, $this->dados($gasto));
+    }
+
+    /**
+     * @param array<string, mixed> $gasto
+     * @return array<string, mixed>
+     */
+    private function dados(array $gasto): array
+    {
         $valor = $gasto['valor_centavos'];
 
-        return $this->gravar->criar([
-            'chave_envio' => $gasto['chave_envio'],
+        return [
             'tipo' => TipoLancamento::Gasto->value,
             'data' => $gasto['data'],
             'descricao' => $gasto['descricao'],
@@ -39,6 +60,6 @@ final class LancarGasto
                 ],
                 ['conta_id' => $gasto['conta_id'], 'valor_centavos' => -$valor],
             ],
-        ]);
+        ];
     }
 }

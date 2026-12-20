@@ -75,4 +75,33 @@ class LancarGastoTest extends TestCase
             $this->assertSame(-3250, $this->saldo('inter'));
         }
     }
+
+    /**
+     * Teste de aceite da HU-12: editar um gasto de R$ 82,00 para R$ 90,00 muda o saldo em
+     * exatamente R$ 8,00; desfazer volta ao anterior.
+     */
+    public function testEditarDe82Para90MudaOSaldoEmOito(): void
+    {
+        $gravar = new GravarLancamento(new Date('2027-05-14'), $this->ids['usuario']);
+        $acao = new LancarGasto($gravar);
+        $lancamento = $acao->executar(['valor_centavos' => 8200] + $this->dados());
+        $antes = $this->saldo('inter');
+
+        $editado = $acao->editar($lancamento->id, 1, ['valor_centavos' => 9000] + $this->dados());
+
+        $this->assertSame(2, $editado->versao);
+        $this->assertSame(-800, $this->saldo('inter') - $antes);
+        $gravar->desfazerEdicao($lancamento->id, 2);
+        $this->assertSame($antes, $this->saldo('inter'));
+    }
+
+    public function testTrocarAContaDevolveAAntigaELancaNaNova(): void
+    {
+        $lancamento = $this->acao()->executar($this->dados());
+
+        $this->acao()->editar($lancamento->id, 1, ['conta_id' => $this->ids['conta_carteira']] + $this->dados());
+
+        $this->assertSame(0, $this->saldo('inter'));
+        $this->assertSame(-3250, $this->saldo('carteira'));
+    }
 }
