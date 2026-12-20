@@ -152,7 +152,7 @@ class CartoesControllerTest extends TestCase
 
         $this->assertResponseOk();
         $pagina = $this->pagina();
-        $this->assertSame(['Cartões', 'Fatura Cartão de exemplo'], $this->abas());
+        $this->assertSame(['Cartões', 'Fatura Cartão de exemplo', 'Parceladas'], $this->abas());
         $this->assertSame(['Cartões'], $this->abas("[@aria-current='page']"));
         $this->assertCount(1, $this->nos($pagina, "//nav[contains(@class,'abas')]/a[@href='/pessoal/cartoes/$id/faturas/2027-05']"));
         $this->assertSame(['Cartão de exemplo'], $this->textos($pagina, "//*[contains(@class,'cartao-painel__nome')]"));
@@ -367,6 +367,46 @@ class CartoesControllerTest extends TestCase
 
         $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-07");
         $this->assertFlashMessage('Esta fatura não tem nada a pagar.');
+    }
+
+    public function testParceladas(): void
+    {
+        $id = $this->criarCartao();
+        $geladeira = $this->comprar($id, 60000, '2027-01-20', 6, 'Geladeira');
+        $this->comprar($id, 30000, '2027-05-10', 3);
+        $this->comprar($id, 5000, '2027-05-05');
+
+        $this->get(self::ENDERECO . '/parceladas');
+
+        $this->assertResponseOk();
+        $pagina = $this->pagina();
+        $this->assertSame(['Compras parceladas'], $this->textos($pagina, '//h1'));
+        $this->assertSame(['2 compras em andamento'], $this->textos($pagina, "//*[contains(@class,'topo__subtitulo')]"));
+        $this->assertSame(['Parceladas'], $this->abas("[@aria-current='page']"));
+        $this->assertSame(
+            ['Falta pagar R$ 600,00', 'Na fatura de maio R$ 100,00'],
+            $this->textos($pagina, "//section[@aria-labelledby='resumo-titulo']//*[contains(@class,'resumo__item')]"),
+        );
+        $this->assertSame(
+            [
+                'Geladeira Cartão de exemplo R$ 100,00 por mês 3 de 6 pagas Falta R$ 300,00, até jul 2027',
+                'Categoria refeicao Cartão de exemplo R$ 100,00 por mês 0 de 3 pagas Falta R$ 300,00, até ago 2027',
+            ],
+            $this->textos($pagina, "//a[contains(concat(' ',@class,' '),' parcelada ')]"),
+        );
+        $this->assertCount(1, $this->nos($pagina, "//a[@href='/pessoal/movimentacoes/$geladeira']"));
+        $this->assertSame(['200 jun', '200 jul', '100 ago'], $this->textos($pagina, "//*[contains(@class,'grafico-ano__mes')]"));
+        $this->assertSame(['Em setembro não resta nenhuma parcela.'], $this->textos($pagina, "//*[contains(@class,'parceladas__fim')]"));
+    }
+
+    public function testSemParceladas(): void
+    {
+        $this->criarCartao();
+
+        $this->get(self::ENDERECO . '/parceladas');
+
+        $this->assertResponseOk();
+        $this->assertSame(['Nenhuma compra parcelada'], $this->textos($this->pagina(), "//*[contains(@class,'estado-vazio__titulo')]"));
     }
 
     public function testCartaoEFaturaDeOutroPerfilNaoAbrem(): void

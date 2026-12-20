@@ -18,10 +18,12 @@ use Financeiro\Enum\Banco;
 use Financeiro\Model\Entity\Cartao;
 use Financeiro\Service\FaturasDoCartao;
 use Financeiro\Service\ListaDeCartoes;
+use Financeiro\Service\ListaDeParceladas;
 
 /**
  * Cartões de crédito do perfil Pessoal: a lista, o cadastro, a edição e o arquivamento (HU-15);
- * o cartão, as faturas e a conferência com o banco (HU-17); o pagamento da fatura (HU-18).
+ * o cartão, as faturas e a conferência com o banco (HU-17); o pagamento da fatura (HU-18); as
+ * compras parceladas (HU-19).
  * Recebe e responde; quem grava são as Actions CadastrarCartao, ConferirFatura e PagarFatura,
  * e quem calcula é o FaturasDoCartao.
  */
@@ -194,6 +196,27 @@ class CartoesController extends AppController
         $this->Flash->sucesso('Cartão reativado.');
 
         return $this->redirect(self::LISTA);
+    }
+
+    /**
+     * As compras parceladas de todos os cartões: o que falta, cada compra e os meses que vêm.
+     *
+     * @return void
+     */
+    public function parceladas(): void
+    {
+        $hoje = Date::today();
+        $parceladas = (new ListaDeParceladas())->resumo($hoje);
+        $quantas = count($parceladas['compras']);
+        $this->set([
+            'titulo' => 'Compras parceladas',
+            'subtitulo' => $quantas === 1 ? '1 compra em andamento' : "$quantas compras em andamento",
+            'secao' => 'cartoes',
+            'voltar' => self::LISTA,
+            'parceladas' => $parceladas,
+            'cartoes' => (new ListaDeCartoes())->ativos(),
+            'mes' => $hoje->firstOfMonth(),
+        ]);
     }
 
     /**

@@ -72,6 +72,8 @@ return function (RouteBuilder $routes): void {
         $rotas->post('/cartoes/{id}/faturas/{mes}/conferir', $cartoes + ['action' => 'conferir'])
             ->setPatterns(['id' => '[0-9]+', 'mes' => $mes])
             ->setPass(['id', 'mes']);
+        // Compras parceladas de todos os cartões (HU-19).
+        $rotas->get('/cartoes/parceladas', $cartoes + ['action' => 'parceladas']);
         // Pagar uma fatura (HU-18).
         $rotas->connect('/cartoes/{id}/faturas/{mes}/pagar', $cartoes + ['action' => 'pagar'], [
             '_method' => ['GET', 'POST'],

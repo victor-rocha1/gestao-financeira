@@ -53,18 +53,10 @@ if ($categorias === '') {
     $categorias = '<p class="extrato__nada">' . h("Nenhuma compra em $nomeDoMes.") . '</p>';
 }
 
-// Faturas do ano: barras desenhadas em SVG (sem estilo inline), a mais alta com a altura toda.
-$maior = max([1, ...array_values($ano)]);
-$barras = '';
+$barras = [];
 foreach ($ano as $numero => $total) {
-    $altura = (int)round(100 * max(0, $total) / $maior);
-    $nome = mb_convert_case(mb_substr(Formatador::nomeDoMes(new Date(sprintf('%d-%02d-01', $mes->year, $numero))), 0, 3), MB_CASE_TITLE);
-    $barras .= '<li class="grafico-ano__mes">'
-        . '<span class="grafico-ano__valor">' . h(number_format(intdiv(max(0, $total) + 50, 100), 0, ',', '.')) . '</span> '
-        . '<svg class="grafico-ano__barra" viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
-        . '<rect class="grafico-ano__preenchido grafico-ano__preenchido--' . $cor . '" x="0" y="' . (100 - $altura) . '" width="10" height="' . $altura . '"/></svg> '
-        . '<span class="grafico-ano__nome">' . h($nome) . '</span>'
-        . '</li>';
+    $nome = Formatador::nomeDoMes(new Date(sprintf('%d-%02d-01', $mes->year, $numero)));
+    $barras[] = ['rotulo' => mb_convert_case(mb_substr($nome, 0, 3), MB_CASE_TITLE), 'valor' => $total];
 }
 ?>
 <div class="cartao-detalhe">
@@ -104,7 +96,7 @@ foreach ($ano as $numero => $total) {
         <?= $this->element('secao', [
             'id' => 'ano',
             'titulo' => 'Faturas de ' . $mes->year,
-            'conteudo' => '<ol class="grafico-ano">' . $barras . '</ol>',
+            'conteudo' => $this->element('Financeiro.grafico_barras', ['barras' => $barras, 'cor' => $cor]),
             'complemento' => null,
             'descricao' => null,
         ]) ?>
