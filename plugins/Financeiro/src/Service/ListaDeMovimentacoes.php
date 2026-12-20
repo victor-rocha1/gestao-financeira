@@ -5,8 +5,10 @@ namespace Financeiro\Service;
 
 use App\Apoio\Dinheiro;
 use App\Apoio\Formatador;
+use Cake\Datasource\Exception\RecordNotFoundException;
 use Cake\I18n\Date;
 use Cake\ORM\Locator\LocatorAwareTrait;
+use Cake\ORM\Query\SelectQuery;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Enum\CorCategoria;
 use Financeiro\Enum\TipoConta;
@@ -176,6 +178,159 @@ final class ListaDeMovimentacoes
         unset($item['grupo']);
 
         return ['lancamento' => $lancamento, 'item' => $item, 'categoria' => $categoria, 'efeitos' => $efeitos, 'historico' => $historico];
+    }
+
+    /**
+     * Extrato de uma conta no mês (HU-13): entradas e retiradas separadas, com o total de cada
+     * bloco, de quem é cada linha (sua ou da pessoa cujo dinheiro está guardado na conta), o
+     * saldo no começo e no fim do mês (começo + entradas - retiradas = fim) e de quem é o saldo.
+     * Mês fora do sistema (antes de 2027 ou depois de hoje): o mês de hoje. Conta sem saldo
+     * (pessoa, patrimônio) ou de outro perfil: não encontrada.
+     *
+     * @return array{
+     *     conta: \Financeiro\Model\Entity\Conta,
+     *     periodo: array{valor: string, rotulo: string, anterior: string|null, proximo: string|null},
+     *     entradas: list<array<string, mixed>>,
+     *     retiradas: list<array<string, mixed>>,
+     *     totalEntradas: int,
+     *     totalRetiradas: int,
+     *     saldoInicio: int,
+     *     saldoFim: int,
+     *     donos: list<array{nome: string|null, entrou: int, saiu: int, saldo: int}>
+     * }
+     * @throws \Cake\Datasource\Exception\RecordNotFoundException
+     */
+    public function extrato(int $contaId, string $mes): array
+    {
+        $this->contas = $this->fetchTable('Financeiro.Contas')->find()->all()->indexBy('id')->toArray();
+        $this->categorias = $this->fetchTable('Financeiro.Categorias')->find()->all()->indexBy('id')->toArray();
+        $conta = $this->contas[$contaId] ?? null;
+        $comSaldo = array_map(fn(TipoConta $tipo): string => $tipo->value, TipoConta::comSaldo());
+        if ($conta === null || !in_array($conta->tipo, $comSaldo, true)) {
+            throw new RecordNotFoundException('Conta não encontrada.');
+        }
+
+        $primeiro = new Date(GravarLancamento::INICIO);
+        $periodo = $this->periodo(preg_match('/^\d{4}-\d{2}$/', $mes) ? $mes : '');
+        if ($periodo['inicio']->lessThan($primeiro) || $periodo['inicio']->greaterThan($this->hoje)) {
+            $periodo = $this->periodo('');
+        }
+        $inicio = $periodo['inicio'];
+
+        $entradas = [];
+        $retiradas = [];
+        $donos = [null => ['nome' => null, 'entrou' => 0, 'saiu' => 0, 'saldo' => 0]];
+        foreach ($this->lancamentos($inicio, $periodo['fim']) as $lancamento) {
+            $valor = 0;
+            $dono = null;
+            foreach ($lancamento->linhas as $linha) {
+                if ($linha->conta_id === $contaId) {
+                    $valor += $linha->valor_centavos;
+                } elseif ($linha->guardado_em_conta_id === $contaId) {
+                    $dono = $this->contas[$linha->conta_id]->nome ?? null;
+                }
+            }
+            if ($valor === 0) {
+                continue;
+            }
+            $item = $this->item($lancamento);
+            $detalhe = Formatador::formatarData($lancamento->data) . ($dono === null ? ', seu' : ', dela');
+            $item = [
+                'detalhe' => $lancamento->descricao === null ? $detalhe : "$detalhe. {$lancamento->descricao}",
+                'valor' => $valor,
+                'neutro' => false,
+                'marca' => $dono,
+            ] + $item;
+            unset($item['grupo']);
+            $donos[$dono] ??= ['nome' => $dono, 'entrou' => 0, 'saiu' => 0, 'saldo' => 0];
+            if ($valor > 0) {
+                $entradas[] = $item;
+                $donos[$dono]['entrou'] += $valor;
+            } else {
+                $retiradas[] = $item;
+                $donos[$dono]['saiu'] -= $valor;
+            }
+        }
+
+        $totalEntradas = array_sum(array_column($entradas, 'valor'));
+        $totalRetiradas = -array_sum(array_column($retiradas, 'valor'));
+        $saldoInicio = $this->saldoAntes($contaId, $inicio);
+        $saldoFim = $saldoInicio + $totalEntradas - $totalRetiradas;
+
+        // O que é de cada pessoa na conta no fim do mês; o resto é seu.
+        $dasPessoas = 0;
+        foreach ($this->guardadoAte($contaId, $periodo['fim']) as $pessoa => $valor) {
+            $nome = $this->contas[$pessoa]->nome ?? null;
+            if ($nome === null || ($valor === 0 && !isset($donos[$nome]))) {
+                continue;
+            }
+            $donos[$nome] ??= ['nome' => $nome, 'entrou' => 0, 'saiu' => 0, 'saldo' => 0];
+            $donos[$nome]['saldo'] = $valor;
+            $dasPessoas += $valor;
+        }
+        $donos[null]['saldo'] = $saldoFim - $dasPessoas;
+
+        return [
+            'conta' => $conta,
+            'periodo' => [
+                'valor' => $periodo['valor'],
+                'rotulo' => $periodo['rotulo'],
+                'anterior' => $inicio->greaterThan($primeiro) ? $inicio->subMonths(1)->format('Y-m') : null,
+                'proximo' => $periodo['fim']->lessThan($this->hoje) ? $inicio->addMonths(1)->format('Y-m') : null,
+            ],
+            'entradas' => $entradas,
+            'retiradas' => $retiradas,
+            'totalEntradas' => $totalEntradas,
+            'totalRetiradas' => $totalRetiradas,
+            'saldoInicio' => $saldoInicio,
+            'saldoFim' => $saldoFim,
+            'donos' => array_values($donos),
+        ];
+    }
+
+    /**
+     * O saldo da conta antes da data: as linhas dos lançamentos não excluídos.
+     */
+    private function saldoAntes(int $contaId, Date $data): int
+    {
+        $query = $this->fetchTable('Financeiro.LinhasLancamento')->find()
+            ->innerJoinWith('Lancamentos', fn(SelectQuery $lancamentos) => $lancamentos->where([
+                'Lancamentos.deleted_at IS' => null,
+                'Lancamentos.data <' => $data,
+            ]))
+            ->where(['LinhasLancamento.conta_id' => $contaId]);
+
+        return (int)$query->select(['soma' => $query->func()->sum('LinhasLancamento.valor_centavos')])
+            ->disableHydration()
+            ->first()['soma'];
+    }
+
+    /**
+     * O dinheiro de cada pessoa guardado na conta até a data (a linha da pessoa é negativa
+     * quando o dinheiro dela entra na conta).
+     *
+     * @return array<int, int> Conta da pessoa => valor.
+     */
+    private function guardadoAte(int $contaId, Date $data): array
+    {
+        $query = $this->fetchTable('Financeiro.LinhasLancamento')->find()
+            ->innerJoinWith('Lancamentos', fn(SelectQuery $lancamentos) => $lancamentos->where([
+                'Lancamentos.deleted_at IS' => null,
+                'Lancamentos.data <=' => $data,
+            ]))
+            ->where(['LinhasLancamento.guardado_em_conta_id' => $contaId]);
+        $resultado = $query
+            ->select(['pessoa' => 'LinhasLancamento.conta_id', 'valor' => $query->func()->sum('LinhasLancamento.valor_centavos')])
+            ->groupBy(['LinhasLancamento.conta_id'])
+            ->disableHydration()
+            ->all();
+
+        $guardado = [];
+        foreach ($resultado as $linha) {
+            $guardado[(int)$linha['pessoa']] = -(int)$linha['valor'];
+        }
+
+        return $guardado;
     }
 
     /**

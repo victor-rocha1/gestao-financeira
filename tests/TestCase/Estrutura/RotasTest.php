@@ -65,6 +65,8 @@ class RotasTest extends TestCase
             'lancamentos/{id}/desfazer',
             // Movimentar conta (HU-10): uma aba por endereço.
             'contas-bancarias/movimentar', 'contas-bancarias/movimentar/{aba}',
+            // Extrato de uma conta (HU-13).
+            'contas-bancarias/{id}/extrato',
             // Ver, editar e excluir uma movimentação e desfazer (HU-12).
             'movimentacoes/{id}', 'movimentacoes/{id}/editar', 'movimentacoes/{id}/excluir',
             'lancamentos/{id}/restaurar', 'lancamentos/{id}/desfazer-edicao',

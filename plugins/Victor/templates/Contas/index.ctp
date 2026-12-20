@@ -49,6 +49,13 @@ $editarBotao = fn(int $id, string $nome): string => $botao([
     'url' => $editar($id),
     'atributos' => ['aria-label' => "Editar $nome"],
 ]);
+// Extrato da conta (HU-13): no cabeçalho do bloco, como no Figma, ao lado do Editar.
+$acoesDaConta = fn(int $id, string $nome): string => '<div class="secao__acoes">' . $botao([
+    'texto' => 'Ver entradas e retiradas',
+    'variacao' => 'discreto',
+    'url' => "$lista/$id/extrato",
+    'atributos' => ['aria-label' => "Ver entradas e retiradas de $nome"],
+]) . $editarBotao($id, $nome) . '</div>';
 
 $nomes = array_map(fn(array $linhaConta): string => $linhaConta['conta']->nome, $resumo['contas']);
 if (count($nomes) > 1) {
@@ -139,7 +146,7 @@ $this->end();
                 }
                 $corpo .= '</div>';
                 ?>
-                <?= $bloco('conta-' . $conta->id, $conta->nome, $corpo, $editarBotao($conta->id, $conta->nome)) ?>
+                <?= $bloco('conta-' . $conta->id, $conta->nome, $corpo, $acoesDaConta($conta->id, $conta->nome)) ?>
             <?php endforeach; ?>
         </div>
         <div class="contas__coluna">

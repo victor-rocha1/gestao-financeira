@@ -19,6 +19,7 @@ use Financeiro\Enum\TipoConta;
 use Financeiro\Form\MovimentoForm;
 use Financeiro\Model\Entity\Conta;
 use Financeiro\Service\ListaDeCategorias;
+use Financeiro\Service\ListaDeMovimentacoes;
 use Financeiro\Service\SaldosDasContas;
 
 /**
@@ -29,6 +30,27 @@ use Financeiro\Service\SaldosDasContas;
 class ContasController extends AppController
 {
     private const LISTA = '/pessoal/contas-bancarias';
+
+    /**
+     * Extrato de uma conta no mês (HU-13): entradas, retiradas e de quem é o saldo.
+     * Conta sem saldo (pessoa) ou de outro perfil: 404.
+     */
+    public function extrato(string $id): void
+    {
+        $hoje = Date::today();
+        $extrato = (new ListaDeMovimentacoes($hoje))->extrato((int)$id, (string)$this->request->getQuery('mes'));
+        $this->set([
+            'titulo' => $extrato['conta']->nome,
+            'subtitulo' => 'Entradas e retiradas, ' . mb_strtolower($extrato['periodo']['rotulo']),
+            'secao' => 'contas-bancarias',
+            'extrato' => $extrato,
+            'meses' => array_filter(ListaDeMovimentacoes::periodos($hoje), fn(string $valor): bool => str_contains($valor, '-'), ARRAY_FILTER_USE_KEY),
+            // No Pessoal, a pessoa é a mãe (Figma). Com mais de uma, cada linha leva o nome.
+            'pessoas' => $this->fetchTable('Financeiro.Contas')->find()
+                ->where(['Contas.tipo' => TipoConta::Pessoa->value, 'Contas.arquivada_em IS' => null])
+                ->count(),
+        ]);
+    }
 
     /**
      * @return void

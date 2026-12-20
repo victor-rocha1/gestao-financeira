@@ -107,6 +107,89 @@
     max-width: 700px;
 }
 
+/* Ações no cabeçalho de um bloco: "Ver entradas e retiradas" e "Editar" (Figma: Contas). */
+.secao__acoes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+/*
+ * Extrato de uma conta (HU-13; Figma: Co-extrato-bradesco e Ce-extrato-bradesco).
+ * Computador: entradas e retiradas à esquerda (660), o saldo e de quem é à direita (446).
+ * Celular: uma coluna, o saldo primeiro, blocos de ponta a ponta.
+ */
+.extrato,
+.extrato__coluna,
+.extrato__colunas {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.extrato__filtros {
+    grid-template-columns: minmax(0, 240px) auto;
+}
+
+.extrato__saldo {
+    margin: 0;
+    font: 700 24px/30px var(--font-sans);
+    letter-spacing: -0.015em;
+    color: var(--cor-texto);
+}
+
+.extrato__nota,
+.extrato__nada {
+    margin: 0;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.extrato__nada {
+    padding: 10px 0;
+    box-shadow: inset 0 1px var(--cor-borda);
+}
+
+.extrato__donos {
+    display: flex;
+    flex-direction: column;
+    margin-top: 12px;
+}
+
+@media (min-width: 1024px) {
+    .extrato__colunas {
+        display: grid;
+        grid-template-columns: minmax(0, 660fr) minmax(0, 446fr);
+        align-items: start;
+    }
+
+    .extrato__coluna--principal {
+        grid-row: 1;
+        grid-column: 1;
+    }
+
+    .extrato__coluna--lado {
+        grid-column: 2;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .extrato,
+    .extrato__coluna,
+    .extrato__colunas {
+        gap: 12px;
+    }
+
+    .extrato__colunas {
+        margin-inline: -16px;
+    }
+
+    .extrato__filtros {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 @media (min-width: 1024px) {
     .contas__colunas,
     .categorias {

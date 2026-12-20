@@ -37,6 +37,10 @@ return function (RouteBuilder $routes): void {
             'aba' => '[a-z]+',
             'pass' => ['aba'],
         ]);
+        // Extrato de uma conta (HU-13): o mês vai em ?mes=AAAA-MM.
+        $rotas->get('/contas-bancarias/{id}/extrato', $contas + ['action' => 'extrato'])
+            ->setPatterns(['id' => '[0-9]+'])
+            ->setPass(['id']);
         foreach (['arquivar', 'reativar', 'apagar'] as $acao) {
             $rotas->post('/contas-bancarias/{id}/' . $acao, $contas + ['action' => $acao])
                 ->setPatterns(['id' => '[0-9]+'])

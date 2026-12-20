@@ -3,12 +3,14 @@ declare(strict_types=1);
 
 namespace Financeiro\Test\TestCase\Service;
 
+use Cake\Datasource\Exception\RecordNotFoundException;
 use Cake\I18n\Date;
 use Cake\TestSuite\TestCase;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\LancarGasto;
 use Financeiro\Action\MovimentarConta;
 use Financeiro\Service\ListaDeMovimentacoes;
+use Financeiro\Service\SaldosDasContas;
 use Financeiro\Test\TestCase\Action\DadosDoPerfilTrait;
 
 /**
@@ -189,6 +191,89 @@ class ListaDeMovimentacoesTest extends TestCase
         $this->assertSame([], $resultado['itens']);
         $this->assertTrue($resultado['temAlguma']);
         $this->assertSame(['receitas' => 0, 'despesas' => 0, 'retiradas' => 0, 'sobra' => 0], $resultado['resumo']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function extrato(string $conta, string $mes = '2027-05'): array
+    {
+        return (new ListaDeMovimentacoes(new Date('2027-05-14')))->extrato($this->ids[$conta], $mes);
+    }
+
+    public function testExtratoSeparaEntradasERetiradasComOTotalDeCada(): void
+    {
+        $extrato = $this->extrato('conta_bradesco');
+
+        $this->assertSame(['Depósito de Mãe', 'Entre suas contas'], array_column($extrato['entradas'], 'titulo'));
+        $this->assertSame(['Retirada de Mãe'], array_column($extrato['retiradas'], 'titulo'));
+        $this->assertSame([30000, 50000], array_column($extrato['entradas'], 'valor'));
+        $this->assertSame([-28735], array_column($extrato['retiradas'], 'valor'));
+        $this->assertSame(80000, $extrato['totalEntradas']);
+        $this->assertSame(28735, $extrato['totalRetiradas']);
+        $this->assertSame('Conta bradesco', $extrato['conta']->nome);
+    }
+
+    public function testCadaLinhaDoExtratoDizADataEDeQuemE(): void
+    {
+        $extrato = $this->extrato('conta_bradesco');
+        $entradas = array_column($extrato['entradas'], null, 'id');
+
+        $this->assertSame('11 de maio, dela', $entradas[$this->lancamentos['deposito']]['detalhe']);
+        $this->assertSame('Mãe', $entradas[$this->lancamentos['deposito']]['marca']);
+        $this->assertSame('7 de maio, seu', $entradas[$this->lancamentos['transferencia']]['detalhe']);
+        $this->assertNull($entradas[$this->lancamentos['transferencia']]['marca']);
+        $this->assertSame('12 de maio, dela. Compras do mês dela', $extrato['retiradas'][0]['detalhe']);
+        $this->assertFalse($extrato['retiradas'][0]['neutro']);
+    }
+
+    public function testTotaisDoExtratoBatemComOSaldoDaConta(): void
+    {
+        foreach (['conta_inter', 'conta_bradesco'] as $conta) {
+            $extrato = $this->extrato($conta);
+
+            $this->assertSame($extrato['saldoInicio'] + $extrato['totalEntradas'] - $extrato['totalRetiradas'], $extrato['saldoFim'], $conta);
+            $this->assertSame((new SaldosDasContas())->saldoDe($this->ids[$conta]), $extrato['saldoFim'], $conta);
+        }
+        $this->assertSame(-1000, $this->extrato('conta_inter')['saldoInicio']);
+    }
+
+    public function testExtratoTrocaDeMes(): void
+    {
+        $abril = $this->extrato('conta_inter', '2027-04');
+
+        $this->assertSame([], $abril['entradas']);
+        $this->assertSame(['Padaria'], array_column($abril['retiradas'], 'titulo'));
+        $this->assertSame(['valor' => '2027-04', 'rotulo' => 'Abril de 2027', 'anterior' => '2027-03', 'proximo' => '2027-05'], $abril['periodo']);
+        $this->assertSame(0, $abril['saldoInicio']);
+        $this->assertSame(-1000, $abril['saldoFim']);
+
+        $this->assertNull($this->extrato('conta_inter')['periodo']['proximo']);
+        $this->assertNull($this->extrato('conta_inter', '2027-01')['periodo']['anterior']);
+        foreach (['', '2027', '2027-13', '2026-12'] as $invalido) {
+            $this->assertSame('2027-05', $this->extrato('conta_inter', $invalido)['periodo']['valor'], $invalido);
+        }
+    }
+
+    public function testExtratoDizDeQuemEOSaldo(): void
+    {
+        $this->assertSame([
+            ['nome' => null, 'entrou' => 50000, 'saiu' => 0, 'saldo' => 50000],
+            ['nome' => 'Mãe', 'entrou' => 30000, 'saiu' => 28735, 'saldo' => 1265],
+        ], $this->extrato('conta_bradesco')['donos']);
+    }
+
+    public function testSoContaComSaldoTemExtrato(): void
+    {
+        foreach (['conta_mae', 'conta_vr', 'conta_inexistente'] as $conta) {
+            $this->ids['conta_inexistente'] = 999999;
+            try {
+                $this->extrato($conta);
+                $this->fail("$conta não devia ter extrato");
+            } catch (RecordNotFoundException) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 
     public function testPeriodosParaEscolher(): void
