@@ -15,7 +15,6 @@ class SecoesController extends AppController
      * @var array<string, string>
      */
     public const SECOES = [
-        'movimentacoes' => 'Movimentações',
         'cartoes' => 'Cartões',
         'contas-a-pagar' => 'Contas a pagar',
         'investimentos' => 'Investimentos',

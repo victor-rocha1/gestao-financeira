@@ -1,0 +1,154 @@
+<?php
+/**
+ * Movimentações (HU-11; Figma: Co-movimentac-o-es, Ce-movimentac-o-es e
+ * Co-movimentac-o-es-mercado-no-ano).
+ *
+ * Filtros por GET (busca, período, categoria e conta), o resumo do topo e a lista por dia.
+ * Com uma categoria escolhida, o resumo vira o da categoria (gasto no período, média e mês a mês).
+ *
+ * @var \App\View\AppView $this
+ * @var array<string, mixed> $resultado ListaDeMovimentacoes::listar()
+ * @var list<array<string, mixed>> $itens A parte da lista que aparece agora.
+ * @var array<string, mixed>|null $proxima Endereço do "Carregar mais".
+ * @var array<string, mixed> $filtros
+ * @var bool $filtrando
+ * @var array<string, string> $periodos
+ * @var array<string, array<int, string>> $categorias
+ * @var array<int, string> $contas
+ * @var array<int, string> $pessoas
+ */
+use App\Apoio\Formatador;
+
+$lista = '/pessoal/movimentacoes';
+$moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
+$botao = fn(array $dados): string => $this->element('botao', $dados + [
+    'variacao' => 'principal',
+    'icone' => null,
+    'imagem' => null,
+    'tipo' => 'button',
+    'url' => null,
+    'desativado' => false,
+    'carregando' => false,
+    'atributos' => [],
+]);
+
+if (!$resultado['temAlguma']) {
+    echo $this->element('estado_vazio', [
+        'titulo' => 'Nenhuma movimentação ainda',
+        'texto' => 'Os gastos, as entradas e as transferências aparecem aqui, por dia.',
+        'acao' => $botao(['texto' => 'Lançar gasto', 'icone' => 'plus', 'url' => '/pessoal/lancar']),
+    ]);
+
+    return;
+}
+
+$categoria = $resultado['categoria'];
+$resumo = $resultado['resumo'];
+$retiradas = count($pessoas) === 1 ? 'Retiradas de ' . current($pessoas) : 'Retiradas de terceiros';
+$dias = [];
+foreach ($itens as $item) {
+    $dias[$item['data']->format('Y-m-d')][] = $item;
+}
+?>
+<div class="movimentacoes" x-data="filtros">
+    <?= $this->Form->create(null, ['type' => 'get', 'url' => $lista, 'class' => 'filtros', 'x-on:change' => 'enviar']) ?>
+        <?= $this->Form->control('busca', [
+            'type' => 'search',
+            'label' => 'Buscar',
+            'placeholder' => 'Gasolina, BK, valor',
+            'value' => $filtros['busca'],
+            'maxlength' => 100,
+            'required' => false,
+        ]) ?>
+        <?= $this->Form->control('periodo', [
+            'type' => 'select',
+            'label' => 'Período',
+            'options' => $periodos,
+            'value' => $filtros['periodo'],
+            'required' => false,
+        ]) ?>
+        <?= $this->Form->control('categoria', [
+            'type' => 'select',
+            'label' => 'Categoria',
+            'options' => $categorias,
+            'empty' => 'Todas',
+            'value' => $filtros['categoria'],
+            'required' => false,
+        ]) ?>
+        <?= $this->Form->control('conta', [
+            'type' => 'select',
+            'label' => 'Conta',
+            'options' => $contas,
+            'empty' => 'Todas',
+            'value' => $filtros['conta'],
+            'required' => false,
+        ]) ?>
+        <button type="submit" class="botao botao--secundario filtros__enviar">Filtrar</button>
+    <?= $this->Form->end() ?>
+
+    <?php if ($categoria !== null) : ?>
+        <section class="movimentacoes__painel movimentacoes__categoria" aria-label="Resumo da categoria">
+            <div class="movimentacoes__cabeca">
+                <h2 class="movimentacoes__titulo"><?= h($categoria['nome']) ?> em <?= h(mb_strtolower($resultado['periodo']['rotulo'])) ?></h2>
+                <a class="botao botao--discreto" href="<?= h($this->Url->build($lista)) ?>">Limpar filtro</a>
+            </div>
+            <?php
+            $partes = [['rotulo' => 'Gasto no período', 'valor' => $moeda($categoria['total']), 'cor' => 'principal']];
+            if (count($categoria['meses']) > 1) {
+                $partes[] = ['rotulo' => 'Média por mês', 'valor' => $moeda($categoria['media'])];
+            }
+            echo $this->element('resumo', ['itens' => $partes]);
+            ?>
+            <?php if (count($categoria['meses']) > 1) : ?>
+                <ul class="movimentacoes__meses" aria-label="Mês a mês">
+                    <?php foreach ($categoria['meses'] as $mes => $valor) : ?>
+                        <li class="movimentacoes__mes">
+                            <span><?= h(explode(' de ', Formatador::formatarMes($resultado['periodo']['ano'], $mes))[0]) ?></span>
+                            <span><?= h($moeda($valor)) ?></span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        </section>
+    <?php else : ?>
+        <section class="movimentacoes__painel" aria-label="Resumo do período">
+            <?= $this->element('resumo', ['itens' => [
+                ['rotulo' => 'Receitas', 'valor' => $moeda($resumo['receitas'])],
+                ['rotulo' => 'Suas despesas', 'valor' => $moeda($resumo['despesas'])],
+                ['rotulo' => $retiradas, 'valor' => $moeda($resumo['retiradas']), 'cor' => 'mae'],
+                ['rotulo' => 'Sobra', 'valor' => $moeda($resumo['sobra']), 'cor' => 'principal'],
+            ]]) ?>
+        </section>
+    <?php endif; ?>
+
+    <section class="movimentacoes__painel movimentacoes__lista" aria-label="Movimentações">
+        <?php if ($itens === []) : ?>
+            <?php if ($filtrando) : ?>
+                <?= $this->element('estado_vazio', [
+                    'titulo' => 'Nada encontrado com esses filtros.',
+                    'texto' => 'Tente outra palavra, outro período ou todas as categorias.',
+                    'acao' => $botao(['texto' => 'Limpar filtros', 'variacao' => 'secundario', 'url' => $lista]),
+                ]) ?>
+            <?php else : ?>
+                <?= $this->element('estado_vazio', [
+                    'titulo' => 'Nenhuma movimentação em ' . mb_strtolower($resultado['periodo']['rotulo']) . '.',
+                    'texto' => 'O que você lançar neste período aparece aqui.',
+                    'acao' => $botao(['texto' => 'Lançar gasto', 'icone' => 'plus', 'url' => '/pessoal/lancar']),
+                ]) ?>
+            <?php endif; ?>
+        <?php endif; ?>
+        <?php foreach ($dias as $dia => $doDia) : ?>
+            <div class="movimentacoes__dia">
+                <h2><?= h(Formatador::formatarDia($doDia[0]['data'])) ?></h2>
+                <ul class="movimentacoes__itens">
+                    <?php foreach ($doDia as $item) : ?>
+                        <?= $this->element('Financeiro.movimentacao', ['item' => $item]) ?>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        <?php endforeach; ?>
+        <?php if ($proxima !== null) : ?>
+            <a class="botao botao--secundario movimentacoes__mais" href="<?= h($this->Url->build($lista . '?' . http_build_query($proxima['?']))) ?>">Carregar mais</a>
+        <?php endif; ?>
+    </section>
+</div>

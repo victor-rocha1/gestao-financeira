@@ -18,7 +18,7 @@ if (!empty($descricao)) {
 ?>
 <section class="secao" aria-labelledby="<?= h($id) ?>-titulo">
     <?php if (!empty($complemento) || !empty($descricao)) : ?>
-    <div class="secao__cabecalho"><?= $cabecalho ?><?= $complemento ?></div>
+    <div class="secao__cabecalho"><?= $cabecalho ?><?= $complemento ?? '' ?></div>
     <?php else : ?>
     <?= $cabecalho ?>
     <?php endif; ?>

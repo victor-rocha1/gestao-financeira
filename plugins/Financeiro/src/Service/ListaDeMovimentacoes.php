@@ -1,0 +1,374 @@
+<?php
+declare(strict_types=1);
+
+namespace Financeiro\Service;
+
+use App\Apoio\Dinheiro;
+use App\Apoio\Formatador;
+use Cake\I18n\Date;
+use Cake\ORM\Locator\LocatorAwareTrait;
+use Financeiro\Action\GravarLancamento;
+use Financeiro\Enum\CorCategoria;
+use Financeiro\Enum\TipoConta;
+use Financeiro\Enum\TipoLancamento;
+use Financeiro\Model\Entity\Lancamento;
+
+/**
+ * Movimentações do perfil aberto (HU-11): gastos, entradas, transferências, retiradas e ajustes
+ * na mesma lista, do mais novo para o mais antigo, com os filtros de período (um mês ou o ano),
+ * categoria (a principal leva as subcategorias), conta e busca, e o resumo do topo.
+ *
+ * Lê o período inteiro de uma vez (um ano de uso pessoal cabe com folga); a tela mostra por
+ * partes. Lançamentos excluídos ficam de fora da lista e dos totais.
+ */
+final class ListaDeMovimentacoes
+{
+    use LocatorAwareTrait;
+
+    /**
+     * @var array<int, \Financeiro\Model\Entity\Conta>
+     */
+    private array $contas = [];
+
+    /**
+     * @var array<int, \Financeiro\Model\Entity\Categoria>
+     */
+    private array $categorias = [];
+
+    public function __construct(private readonly Date $hoje)
+    {
+    }
+
+    /**
+     * Os períodos para escolher: o ano e os meses até hoje, do mais novo para o mais antigo.
+     *
+     * @return array<string, string> Valor ("2027" ou "2027-05") => rótulo.
+     */
+    public static function periodos(Date $hoje): array
+    {
+        $primeiro = (int)substr(GravarLancamento::INICIO, 0, 4);
+        $periodos = [];
+        for ($ano = max($primeiro, $hoje->year); $ano >= $primeiro; $ano--) {
+            $periodos[(string)$ano] = 'Ano de ' . $ano;
+            $ultimo = $ano === $hoje->year ? $hoje->month : ($ano < $hoje->year ? 12 : 0);
+            for ($mes = $ultimo; $mes >= 1; $mes--) {
+                $periodos[sprintf('%d-%02d', $ano, $mes)] = Formatador::formatarMes($ano, $mes);
+            }
+        }
+
+        return $periodos;
+    }
+
+    /**
+     * @param array{periodo?: string|null, categoria?: int|null, conta?: int|null, busca?: string|null} $filtros
+     * @return array{
+     *     periodo: array{valor: string, rotulo: string, ano: int, mes: int|null},
+     *     itens: list<array<string, mixed>>,
+     *     resumo: array{receitas: int, despesas: int, retiradas: int, sobra: int},
+     *     categoria: array{nome: string, total: int, media: int, meses: array<int, int>}|null,
+     *     temAlguma: bool
+     * }
+     */
+    public function listar(array $filtros): array
+    {
+        $periodo = $this->periodo((string)($filtros['periodo'] ?? ''));
+        $this->contas = $this->fetchTable('Financeiro.Contas')->find()->all()->indexBy('id')->toArray();
+        $this->categorias = $this->fetchTable('Financeiro.Categorias')->find()->all()->indexBy('id')->toArray();
+
+        $daCategoria = $this->comSubcategorias($filtros['categoria'] ?? null);
+        $conta = $filtros['conta'] ?? null;
+        $busca = mb_strtolower(trim((string)($filtros['busca'] ?? '')));
+
+        $itens = [];
+        $resumo = ['receitas' => 0, 'despesas' => 0, 'retiradas' => 0, 'sobra' => 0];
+        $porMes = [];
+        foreach ($this->lancamentos($periodo['inicio'], $periodo['fim']) as $lancamento) {
+            $linhas = $lancamento->linhas;
+            if ($conta !== null && !in_array($conta, array_column($this->linhasComoArray($linhas), 'conta_id'), true)) {
+                continue;
+            }
+            if ($daCategoria !== [] && array_intersect($daCategoria, array_column($this->linhasComoArray($linhas), 'categoria_id')) === []) {
+                continue;
+            }
+            $item = $this->item($lancamento);
+            if ($busca !== '' && !$this->encontra($busca, $lancamento, $item)) {
+                continue;
+            }
+
+            $total = $lancamento->valor_total_centavos;
+            match ($item['grupo']) {
+                'receita' => $resumo['receitas'] += $total,
+                'gasto' => $resumo['despesas'] += $total,
+                'retirada' => $resumo['retiradas'] += $total,
+                default => null,
+            };
+            foreach ($linhas as $linha) {
+                if ($linha->categoria_id !== null && in_array($linha->categoria_id, $daCategoria, true)) {
+                    $sinal = $this->categorias[$linha->categoria_id]->grupo === 'gasto' ? 1 : -1;
+                    $porMes[$lancamento->data->month] = ($porMes[$lancamento->data->month] ?? 0) + $sinal * $linha->valor_centavos;
+                }
+            }
+            unset($item['grupo']);
+            $itens[] = $item;
+        }
+        $resumo['sobra'] = $resumo['receitas'] - $resumo['despesas'];
+
+        return [
+            'periodo' => ['valor' => $periodo['valor'], 'rotulo' => $periodo['rotulo'], 'ano' => $periodo['ano'], 'mes' => $periodo['mes']],
+            'itens' => $itens,
+            'resumo' => $resumo,
+            'categoria' => $daCategoria === [] ? null : $this->resumoDaCategoria((int)$filtros['categoria'], $periodo, $porMes),
+            'temAlguma' => $this->fetchTable('Financeiro.Lancamentos')->exists(['Lancamentos.deleted_at IS' => null]),
+        ];
+    }
+
+    /**
+     * "2027" (o ano) ou "2027-05" (o mês). Fora disso, ou antes do sistema, o mês de hoje.
+     *
+     * @return array{valor: string, rotulo: string, ano: int, mes: int|null, inicio: \Cake\I18n\Date, fim: \Cake\I18n\Date}
+     */
+    private function periodo(string $valor): array
+    {
+        $ano = $this->hoje->year;
+        $mes = $this->hoje->month;
+        $menor = (int)substr(GravarLancamento::INICIO, 0, 4) - 1;
+        if (preg_match('/^(\d{4})(?:-(\d{2}))?$/', $valor, $partes) && (int)$partes[1] >= $menor && (int)$partes[1] <= max($ano, $menor + 1)) {
+            $escolhido = isset($partes[2]) ? (int)$partes[2] : null;
+            if ($escolhido === null || ($escolhido >= 1 && $escolhido <= 12)) {
+                $ano = (int)$partes[1];
+                $mes = $escolhido;
+            }
+        }
+        if ($mes === null) {
+            return [
+                'valor' => (string)$ano,
+                'rotulo' => 'Ano de ' . $ano,
+                'ano' => $ano,
+                'mes' => null,
+                'inicio' => new Date("$ano-01-01"),
+                'fim' => new Date("$ano-12-31"),
+            ];
+        }
+        $inicio = new Date(sprintf('%d-%02d-01', $ano, $mes));
+
+        return [
+            'valor' => $inicio->format('Y-m'),
+            'rotulo' => Formatador::formatarMes($ano, $mes),
+            'ano' => $ano,
+            'mes' => $mes,
+            'inicio' => $inicio,
+            'fim' => $inicio->lastOfMonth(),
+        ];
+    }
+
+    /**
+     * @return list<\Financeiro\Model\Entity\Lancamento>
+     */
+    private function lancamentos(Date $inicio, Date $fim): array
+    {
+        /** @var list<\Financeiro\Model\Entity\Lancamento> */
+        return $this->fetchTable('Financeiro.Lancamentos')->find()
+            ->contain(['Linhas'])
+            ->where([
+                'Lancamentos.deleted_at IS' => null,
+                'Lancamentos.data >=' => $inicio,
+                'Lancamentos.data <=' => $fim,
+            ])
+            ->orderBy(['Lancamentos.data' => 'DESC', 'Lancamentos.id' => 'DESC'])
+            ->all()
+            ->toList();
+    }
+
+    /**
+     * A categoria escolhida e, se for principal, as subcategorias dela.
+     *
+     * @return list<int>
+     */
+    private function comSubcategorias(mixed $id): array
+    {
+        if (!is_int($id) || !isset($this->categorias[$id])) {
+            return [];
+        }
+        $ids = [$id];
+        foreach ($this->categorias as $categoria) {
+            if ($categoria->categoria_pai_id === $id) {
+                $ids[] = $categoria->id;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @param iterable<\Financeiro\Model\Entity\LinhaLancamento> $linhas
+     * @return list<array{conta_id: int|null, categoria_id: int|null}>
+     */
+    private function linhasComoArray(iterable $linhas): array
+    {
+        $lista = [];
+        foreach ($linhas as $linha) {
+            $lista[] = ['conta_id' => $linha->conta_id, 'categoria_id' => $linha->categoria_id];
+        }
+
+        return $lista;
+    }
+
+    /**
+     * @param array<string, mixed> $item
+     */
+    private function encontra(string $busca, Lancamento $lancamento, array $item): bool
+    {
+        $valor = Dinheiro::deTexto($busca);
+        if ($valor !== null && $valor === $lancamento->valor_total_centavos) {
+            return true;
+        }
+        foreach ([$lancamento->descricao, $item['titulo'], $item['detalhe']] as $texto) {
+            if ($texto !== null && str_contains(mb_strtolower($texto), $busca)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Como o lançamento aparece na lista. `grupo` diz em que total do resumo ele entra.
+     *
+     * @return array<string, mixed>
+     */
+    private function item(Lancamento $lancamento): array
+    {
+        $descricao = $lancamento->descricao;
+        $total = $lancamento->valor_total_centavos;
+        $categoria = null;
+        $contas = [];
+        $pessoa = null;
+        foreach ($lancamento->linhas as $linha) {
+            if ($linha->categoria_id !== null) {
+                $categoria = $this->categorias[$linha->categoria_id] ?? null;
+            } elseif (($this->contas[$linha->conta_id]->tipo ?? null) === TipoConta::Pessoa->value) {
+                $pessoa = $this->contas[$linha->conta_id];
+            } else {
+                $contas[] = $linha;
+            }
+        }
+        $nomeDa = fn($linha): string => $this->contas[$linha->conta_id]->nome ?? '';
+        $saiu = array_values(array_filter($contas, fn($linha): bool => $linha->valor_centavos < 0));
+        $entrou = array_values(array_filter($contas, fn($linha): bool => $linha->valor_centavos > 0));
+        $deUmaParaOutra = $saiu !== [] && $entrou !== [] ? $nomeDa($saiu[0]) . ' para ' . $nomeDa($entrou[0]) : null;
+        $comDescricao = fn(string $tipo): string => $descricao === null ? $tipo : "$tipo. $descricao";
+
+        $item = [
+            'id' => $lancamento->id,
+            'data' => $lancamento->data,
+            'titulo' => $descricao ?? 'Movimentação',
+            'detalhe' => '',
+            'conta' => $contas === [] ? '' : $nomeDa($contas[0]),
+            'valor' => $total,
+            'neutro' => false,
+            'marca' => $pessoa?->nome,
+            'icone' => 'arrows-left-right',
+            'cor' => 'azul',
+            'grupo' => null,
+        ];
+
+        switch ($lancamento->tipo) {
+            case TipoLancamento::Gasto->value:
+                $principal = $categoria?->categoria_pai_id === null ? null : ($this->categorias[$categoria->categoria_pai_id] ?? null);
+                $aparencia = $principal ?? $categoria;
+
+                return [
+                    'titulo' => $categoria->nome ?? 'Gasto',
+                    'detalhe' => $comDescricao($principal->nome ?? 'Gasto'),
+                    'valor' => -$total,
+                    'icone' => $aparencia?->icone ?? 'tag',
+                    'cor' => (CorCategoria::tryFrom((string)$aparencia?->cor) ?? CorCategoria::Cinza)->value,
+                    'grupo' => 'gasto',
+                ] + $item;
+            case TipoLancamento::Receita->value:
+                return [
+                    'titulo' => $categoria->nome ?? 'Entrada',
+                    'detalhe' => $comDescricao('Entrada'),
+                    'icone' => 'arrow-down-left',
+                    'cor' => 'petroleo',
+                    'grupo' => 'receita',
+                ] + $item;
+            case TipoLancamento::MovimentoTerceiro->value:
+                $nome = $pessoa->nome ?? 'pessoa';
+                if ($deUmaParaOutra !== null) {
+                    return ['titulo' => $descricao ?? 'Saque', 'detalhe' => 'Transferência', 'conta' => $deUmaParaOutra, 'neutro' => true] + $item;
+                }
+                if ($entrou !== []) {
+                    return [
+                        'titulo' => $descricao ?? "Depósito de $nome",
+                        'detalhe' => 'Entrada',
+                        'icone' => 'arrow-down-left',
+                        'cor' => 'petroleo',
+                    ] + $item;
+                }
+
+                return [
+                    'titulo' => "Retirada de $nome",
+                    'detalhe' => $comDescricao('Retirada'),
+                    'valor' => -$total,
+                    'icone' => 'arrow-up-right',
+                    'cor' => 'rosa',
+                    'grupo' => 'retirada',
+                ] + $item;
+            case TipoLancamento::Transferencia->value:
+                return [
+                    'titulo' => $descricao ?? 'Entre suas contas',
+                    'detalhe' => 'Transferência',
+                    'conta' => $deUmaParaOutra ?? $item['conta'],
+                    'neutro' => true,
+                ] + $item;
+            case TipoLancamento::Ajuste->value:
+                return [
+                    'titulo' => 'Ajuste de saldo',
+                    'detalhe' => $descricao ?? 'Ajuste',
+                    'valor' => $contas === [] ? $total : $contas[0]->valor_centavos,
+                    'icone' => 'scales',
+                    'cor' => 'cinza',
+                ] + $item;
+            case TipoLancamento::Abertura->value:
+                return [
+                    'titulo' => 'Saldo de abertura',
+                    'detalhe' => $comDescricao('Abertura'),
+                    'valor' => $contas === [] ? $total : $contas[0]->valor_centavos,
+                    'icone' => 'flag',
+                    'cor' => 'cinza',
+                ] + $item;
+        }
+
+        return ['detalhe' => $lancamento->tipo, 'neutro' => true] + $item;
+    }
+
+    /**
+     * Total da categoria no período, a média por mês e o valor de cada mês (do mais novo).
+     *
+     * @param array{ano: int, mes: int|null} $periodo
+     * @param array<int, int> $porMes
+     * @return array{nome: string, total: int, media: int, meses: array<int, int>}
+     */
+    private function resumoDaCategoria(int $id, array $periodo, array $porMes): array
+    {
+        if ($periodo['mes'] !== null) {
+            $meses = [$periodo['mes']];
+        } else {
+            $ultimo = $periodo['ano'] === $this->hoje->year ? $this->hoje->month : 12;
+            $meses = range($ultimo, 1);
+        }
+        $valores = [];
+        foreach ($meses as $mes) {
+            $valores[$mes] = $porMes[$mes] ?? 0;
+        }
+        $total = array_sum($valores);
+
+        return [
+            'nome' => $this->categorias[$id]->nome,
+            'total' => $total,
+            'media' => intdiv($total, count($valores)),
+            'meses' => $valores,
+        ];
+    }
+}

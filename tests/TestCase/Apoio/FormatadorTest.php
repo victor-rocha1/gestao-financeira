@@ -49,4 +49,17 @@ class FormatadorTest extends TestCase
         $this->assertSame('31 de dezembro', Formatador::formatarData(new Date('2026-12-31')));
         $this->assertSame('5 de março', Formatador::formatarData(new Date('2027-03-05')));
     }
+
+    public function testDiaComASemana(): void
+    {
+        $this->assertSame('12 de maio, quarta', Formatador::formatarDia(new Date('2027-05-12')));
+        $this->assertSame('9 de maio, domingo', Formatador::formatarDia(new Date('2027-05-09')));
+        $this->assertSame('8 de maio, sábado', Formatador::formatarDia(new Date('2027-05-08')));
+    }
+
+    public function testMesEAno(): void
+    {
+        $this->assertSame('Maio de 2027', Formatador::formatarMes(2027, 5));
+        $this->assertSame('Março de 2028', Formatador::formatarMes(2028, 3));
+    }
 }

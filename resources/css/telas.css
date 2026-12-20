@@ -340,3 +340,152 @@
         border-radius: 0;
     }
 }
+
+/* Movimentações (HU-11; Figma: Co-movimentac-o-es e Ce-movimentac-o-es). */
+.movimentacoes {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.filtros {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto;
+    gap: 12px;
+    align-items: end;
+}
+
+.movimentacoes__painel {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 22px;
+    border-radius: 16px;
+    background: var(--cor-painel);
+}
+
+.movimentacoes__cabeca {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.movimentacoes__titulo {
+    margin: 0;
+    font: 600 18px/26px var(--font-sans);
+}
+
+.movimentacoes__meses {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.movimentacoes__mes {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    box-shadow: inset 0 1px var(--cor-borda);
+    font: 400 14px/20px var(--font-sans);
+}
+
+.movimentacoes__dia {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.movimentacoes__dia > h2 {
+    margin: 0;
+    color: var(--cor-texto-secundario);
+    font: 600 14px/20px var(--font-sans);
+}
+
+.movimentacoes__itens {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.movimentacao {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    box-shadow: inset 0 1px var(--cor-borda);
+}
+
+.movimentacao__texto {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.movimentacao__titulo {
+    font: 600 16px/24px var(--font-sans);
+}
+
+.movimentacao__detalhe,
+.movimentacao__conta,
+.movimentacao__marca {
+    color: var(--cor-texto-secundario);
+    font: 400 14px/20px var(--font-sans);
+}
+
+.movimentacao__conta {
+    width: 200px;
+    flex-shrink: 0;
+}
+
+.movimentacao__fim {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    width: 130px;
+    flex-shrink: 0;
+}
+
+.movimentacao__valor {
+    font: 600 16px/24px var(--font-sans);
+    white-space: nowrap;
+}
+
+.movimentacao__valor--entrada {
+    color: var(--cor-categoria-petroleo);
+}
+
+.movimentacoes__mais {
+    align-self: center;
+}
+
+@media (max-width: 767.98px) {
+    .filtros {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .filtros .campo:first-child {
+        grid-column: 1 / -1;
+    }
+
+    .filtros .campo:nth-child(4),
+    .filtros__enviar {
+        display: none;
+    }
+
+    .movimentacoes__painel {
+        padding: 16px;
+    }
+
+    .movimentacao__conta {
+        display: none;
+    }
+
+    .movimentacao__fim {
+        width: auto;
+    }
+}

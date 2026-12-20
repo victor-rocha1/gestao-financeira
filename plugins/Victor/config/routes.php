@@ -50,6 +50,9 @@ return function (RouteBuilder $routes): void {
                 ->setPass(['id']);
         }
 
+        // Movimentações (HU-11): a lista com os filtros por GET.
+        $rotas->get('/movimentacoes', ['controller' => 'Movimentacoes', 'action' => 'index', 'perfil' => 'pessoal']);
+
         // Lançar gasto (HU-09) e o Desfazer do aviso, só por POST.
         $lancamentos = ['controller' => 'Lancamentos', 'perfil' => 'pessoal'];
         $rotas->connect('/lancar', $lancamentos + ['action' => 'novo'], ['_method' => ['GET', 'POST']]);

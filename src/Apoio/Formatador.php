@@ -17,6 +17,11 @@ final class Formatador
     ];
 
     /**
+     * Dias da semana como o Figma escreve (0 = domingo).
+     */
+    private const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+
+    /**
      * Centavos em reais: 916100 vira "R$ 9.161,00"; negativo, "-R$ 1,00".
      *
      * @param mixed $centavos Inteiro. Float é recusado (Arquitetura, regra 2).
@@ -43,5 +48,21 @@ final class Formatador
     public static function formatarData(Date $data): string
     {
         return $data->day . ' de ' . self::MESES[$data->month];
+    }
+
+    /**
+     * O dia com a semana, como nos grupos de Movimentações: "12 de maio, quarta".
+     */
+    public static function formatarDia(Date $data): string
+    {
+        return self::formatarData($data) . ', ' . self::SEMANA[$data->dayOfWeek % 7];
+    }
+
+    /**
+     * O mês com o ano: "Maio de 2027".
+     */
+    public static function formatarMes(int $ano, int $mes): string
+    {
+        return mb_convert_case(self::MESES[$mes], MB_CASE_TITLE) . ' de ' . $ano;
     }
 }

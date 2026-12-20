@@ -78,7 +78,6 @@ class MenuControllerTest extends TestCase
     public static function secoes(): array
     {
         return [
-            'movimentações' => ['/pessoal/movimentacoes', 'Movimentações', 'Movimentos'],
             'cartões' => ['/pessoal/cartoes', 'Cartões', 'Cartões'],
             'contas a pagar' => ['/pessoal/contas-a-pagar', 'Contas a pagar', 'Menu'],
             'investimentos' => ['/pessoal/investimentos', 'Investimentos', 'Menu'],
