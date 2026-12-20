@@ -81,7 +81,6 @@ class MenuControllerTest extends TestCase
             'movimentações' => ['/pessoal/movimentacoes', 'Movimentações', 'Movimentos'],
             'cartões' => ['/pessoal/cartoes', 'Cartões', 'Cartões'],
             'contas a pagar' => ['/pessoal/contas-a-pagar', 'Contas a pagar', 'Menu'],
-            'contas bancárias' => ['/pessoal/contas-bancarias', 'Contas bancárias', 'Menu'],
             'investimentos' => ['/pessoal/investimentos', 'Investimentos', 'Menu'],
             'orçamento' => ['/pessoal/orcamento', 'Orçamento', 'Menu'],
             'relatórios' => ['/pessoal/relatorios', 'Relatórios', 'Menu'],

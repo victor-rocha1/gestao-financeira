@@ -500,6 +500,11 @@ body {
     color: var(--cor-texto-secundario);
 }
 
+.estado-vazio__acao {
+    display: flex;
+    margin-top: 16px;
+}
+
 /* Entrada (Figma Co-entrar e Ce-entrar): marca em vidro azul-marinho e o cartão com o botão do Google. */
 .entrada {
     box-sizing: border-box;
@@ -632,6 +637,18 @@ body {
     color: var(--cor-texto);
 }
 
+/* Título com um complemento à direita (Figma: "Ver entradas e retiradas"). */
+.secao__cabecalho {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.secao__cabecalho .secao__titulo {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
 /* As linhas do corpo ficam coladas, separadas só pelo fio. */
 .secao__corpo {
     display: flex;
@@ -700,6 +717,11 @@ button.linha {
     color: var(--cor-sucesso);
 }
 
+.linha__icone--roxo {
+    background: var(--cor-categoria-roxo-suave);
+    color: var(--cor-categoria-roxo);
+}
+
 .linha__texto {
     display: flex;
     flex: 1 1 0;
@@ -716,3 +738,133 @@ button.linha {
     color: var(--cor-texto-secundario);
 }
 
+/* Valor à direita, no lugar da seta (Figma: Reservas em Contas bancárias). */
+.linha__valor {
+    flex-shrink: 0;
+    font: 600 16px/24px var(--font-sans);
+    white-space: nowrap;
+}
+
+/* Barra dividida (Figma: "Barra do corte" em Contas bancárias). A cor de cada parte vem da classe. */
+.barra-dividida {
+    display: block;
+    width: 100%;
+    height: 28px;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.barra-dividida svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.barra-dividida__parte--inter {
+    fill: var(--cor-cartao-inter);
+}
+
+.barra-dividida__parte--bradesco {
+    fill: var(--cor-cartao-bradesco);
+}
+
+.barra-dividida__parte--principal {
+    fill: var(--cor-principal);
+}
+
+.barra-dividida__parte--reservas {
+    fill: var(--cor-corte-reservas);
+}
+
+.barra-dividida__parte--mae {
+    fill: var(--cor-corte-mae);
+}
+
+.barra-dividida__parte--vazia {
+    fill: var(--cor-borda);
+}
+
+/* Resumo de valores (Figma: "Resumo" em Contas bancárias). No celular, duas colunas de 176. */
+.resumo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 56px;
+    margin: 0;
+}
+
+.resumo__item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.resumo__rotulo {
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.resumo__valor {
+    margin: 0;
+    font: 700 24px/30px var(--font-sans);
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+}
+
+.resumo__valor--texto {
+    color: var(--cor-texto);
+}
+
+.resumo__valor--mae {
+    color: var(--cor-corte-mae);
+}
+
+.resumo__valor--principal {
+    color: var(--cor-principal);
+}
+
+@media (max-width: 767.98px) {
+    .resumo {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 6px;
+    }
+
+    .resumo__valor {
+        font: 600 16px/24px var(--font-sans);
+        letter-spacing: 0;
+    }
+}
+
+/* Formulário dentro de um bloco: campos um embaixo do outro e os botões no fim. */
+.formulario {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.formulario__grupo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.formulario__ajuda {
+    margin: 0;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+/* Embaixo de um campo, a ajuda fica perto dele. */
+.campo + .formulario__ajuda {
+    margin-top: -10px;
+}
+
+.formulario__acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.formulario__acoes form {
+    display: contents;
+}

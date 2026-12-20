@@ -40,9 +40,14 @@ class EstruturaTest extends TestCase
         $esperado = ['Users', 'Perfis', 'Contas', 'Reservas', 'Cartoes', 'Faturas', 'Categorias', 'Investimentos',
             'Lancamentos', 'LinhasLancamento', 'Recorrencias', 'ContasAPagar', 'Orcamentos', 'HistoricoAlteracoes'];
 
-        $this->assertSame(array_map(fn($nome) => 'Criar' . $nome, $esperado), array_column($migrations, 'migration_name'));
+        // Depois das 14 que criam as tabelas, cada mudança é uma migration nova (nunca editar as antigas).
+        $novas = ['GuardadoNaContaDaPessoa'];
+        $this->assertSame(
+            [...array_map(fn($nome) => 'Criar' . $nome, $esperado), ...$novas],
+            array_column($migrations, 'migration_name'),
+        );
         $this->assertNull($migrations[0]['plugin']);
-        $this->assertSame(array_fill(0, 13, 'Financeiro'), array_column(array_slice($migrations, 1), 'plugin'));
+        $this->assertSame(array_fill(0, 13 + count($novas), 'Financeiro'), array_column(array_slice($migrations, 1), 'plugin'));
     }
 
     public function testSoExistemAsTabelasDoSistema(): void
@@ -84,7 +89,8 @@ class EstruturaTest extends TestCase
             $chaves[$linha['chave']]['colunas'][] = $linha['coluna'];
         }
 
-        $this->assertCount(33, $chaves, 'O SQL de referência tem 33 chaves estrangeiras.');
+        // 33 do SQL de referência e a de onde fica o dinheiro da pessoa (HU-07).
+        $this->assertCount(34, $chaves, 'São 34 chaves estrangeiras.');
         foreach ($chaves as $nome => $chave) {
             if (in_array($chave['destino'], ['perfis', 'users'], true)) {
                 $this->assertCount(1, $chave['colunas'], $nome);

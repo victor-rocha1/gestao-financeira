@@ -13,6 +13,22 @@ return function (RouteBuilder $routes): void {
         $rotas->get('/', ['controller' => 'Inicio', 'action' => 'index', 'perfil' => 'pessoal']);
         $rotas->get('/menu', ['controller' => 'Secoes', 'action' => 'menu', 'perfil' => 'pessoal']);
         $rotas->get('/configuracoes', ['controller' => 'Configuracoes', 'action' => 'index', 'perfil' => 'pessoal']);
+
+        // Contas bancárias (HU-07). Arquivar, reativar e apagar só por POST.
+        $contas = ['controller' => 'Contas', 'perfil' => 'pessoal'];
+        $rotas->get('/contas-bancarias', $contas + ['action' => 'index']);
+        $rotas->connect('/contas-bancarias/nova', $contas + ['action' => 'nova'], ['_method' => ['GET', 'POST']]);
+        $rotas->connect('/contas-bancarias/{id}/editar', $contas + ['action' => 'editar'], [
+            '_method' => ['GET', 'POST'],
+            'id' => '[0-9]+',
+            'pass' => ['id'],
+        ]);
+        foreach (['arquivar', 'reativar', 'apagar'] as $acao) {
+            $rotas->post('/contas-bancarias/{id}/' . $acao, $contas + ['action' => $acao])
+                ->setPatterns(['id' => '[0-9]+'])
+                ->setPass(['id']);
+        }
+
         // Seções que ainda mostram "Em breve": cada história troca a sua pela tela de verdade.
         foreach (array_keys(SecoesController::SECOES) as $secao) {
             $rotas->get('/' . $secao, ['controller' => 'Secoes', 'action' => 'emBreve', 'perfil' => 'pessoal', 'secao' => $secao]);

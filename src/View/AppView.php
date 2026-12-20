@@ -94,13 +94,15 @@ class AppView extends View
     }
 
     /**
-     * Initialization hook method.
+     * Helpers das telas. O FormHelper usa os templates do Figma (config/formulario.php) e não
+     * escreve JavaScript inline nos campos obrigatórios (oninvalid, oninput), que a política de
+     * conteúdo bloqueia: a mensagem do erro vem do servidor.
      *
      * @return void
      */
     public function initialize(): void
     {
         $this->addHelper('Vite');
-        $this->addHelper('Form', ['templates' => 'formulario']);
+        $this->addHelper('Form', ['templates' => 'formulario', 'autoSetCustomValidity' => false]);
     }
 }

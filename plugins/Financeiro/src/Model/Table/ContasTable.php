@@ -3,13 +3,22 @@ declare(strict_types=1);
 
 namespace Financeiro\Model\Table;
 
+use ArrayObject;
+use Cake\Datasource\EntityInterface;
+use Cake\Event\EventInterface;
+use Cake\ORM\Query\SelectQuery;
+use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
+use Cake\Validation\Validator;
+use Financeiro\Enum\Banco;
+use Financeiro\Enum\TipoConta;
 
 /**
  * Contas de um perfil: bancos, carteira, cartões, pessoas, sócio e patrimônio inicial.
- * As regras e o cadastro chegam na HU-07.
+ * Quem grava é a Action CadastrarConta (HU-07); a validação e as regras ficam aqui.
  *
  * @method \Financeiro\Model\Entity\Conta get(mixed $primaryKey, array|string $finder = 'all', \Psr\SimpleCache\CacheInterface|string|null $cache = null, \Closure|string|null $cacheKey = null, mixed ...$args)
+ * @method \Financeiro\Model\Entity\Conta newEmptyEntity()
  */
 class ContasTable extends Table
 {
@@ -27,5 +36,90 @@ class ContasTable extends Table
             'updated_at' => 'always',
         ]]]);
         $this->belongsTo('Perfis', ['className' => 'Financeiro.Perfis', 'foreignKey' => 'perfil_id']);
+        $this->belongsTo('GuardadoEm', ['className' => 'Financeiro.Contas', 'foreignKey' => 'guardado_em_conta_id']);
+    }
+
+    /**
+     * Tira os espaços das pontas do nome e trata o campo vazio do formulário como vazio.
+     *
+     * @param \Cake\Event\EventInterface<\Cake\ORM\Table> $event
+     * @param \ArrayObject<string, mixed> $data
+     */
+    public function beforeMarshal(EventInterface $event, ArrayObject $data, ArrayObject $options): void
+    {
+        if (isset($data['nome']) && is_string($data['nome'])) {
+            $data['nome'] = trim($data['nome']);
+        }
+        foreach (['banco', 'guardado_em_conta_id'] as $campo) {
+            if (array_key_exists($campo, (array)$data) && $data[$campo] === '') {
+                $data[$campo] = null;
+            }
+        }
+    }
+
+    /**
+     * @param \Cake\Validation\Validator $validator
+     * @return \Cake\Validation\Validator
+     */
+    public function validationDefault(Validator $validator): Validator
+    {
+        $cadastraveis = array_map(fn(TipoConta $tipo): string => $tipo->value, TipoConta::cadastraveis());
+
+        return $validator
+            ->requirePresence('nome', 'create', 'Dê um nome para a conta.')
+            ->notEmptyString('nome', 'Dê um nome para a conta.')
+            ->maxLength('nome', 80, 'O nome tem até 80 caracteres.')
+            ->requirePresence('tipo', 'create', 'Escolha banco, carteira ou pessoa.')
+            ->inList('tipo', $cadastraveis, 'Escolha banco, carteira ou pessoa.')
+            ->allowEmptyString('banco')
+            ->inList('banco', array_column(Banco::cases(), 'value'), 'Banco desconhecido.')
+            ->allowEmptyString('guardado_em_conta_id')
+            ->naturalNumber('guardado_em_conta_id', 'Escolha onde o dinheiro está guardado.');
+    }
+
+    /**
+     * Nome único no perfil (a consulta passa pelo filtro do perfil aberto) e, na pessoa, onde o
+     * dinheiro dela está: um banco ou a carteira ativos do mesmo perfil.
+     *
+     * @param \Cake\ORM\RulesChecker $rules
+     * @return \Cake\ORM\RulesChecker
+     */
+    public function buildRules(RulesChecker $rules): RulesChecker
+    {
+        $rules->add($rules->isUnique(['nome'], 'Já existe uma conta com esse nome.'));
+        $rules->add(
+            fn(EntityInterface $conta): bool => $conta->get('tipo') !== TipoConta::Pessoa->value
+                || $this->guardaDinheiro($conta->get('guardado_em_conta_id')),
+            'guardadoEmContaDoPerfil',
+            ['errorField' => 'guardado_em_conta_id', 'message' => 'Escolha em qual banco ou carteira o dinheiro está guardado.'],
+        );
+
+        return $rules;
+    }
+
+    /**
+     * Se a conta existe no perfil aberto, é banco ou carteira e não está arquivada.
+     */
+    public function guardaDinheiro(mixed $id): bool
+    {
+        if (!is_numeric($id)) {
+            return false;
+        }
+
+        return $this->find('comSaldo')->where([$this->aliasField('id') => (int)$id])->count() === 1;
+    }
+
+    /**
+     * Bancos e carteira ativos: as contas que aparecem na lista e guardam o dinheiro da pessoa.
+     *
+     * @param \Cake\ORM\Query\SelectQuery $query
+     * @return \Cake\ORM\Query\SelectQuery
+     */
+    public function findComSaldo(SelectQuery $query): SelectQuery
+    {
+        return $query->where([
+            $this->aliasField('tipo') . ' IN' => array_map(fn(TipoConta $tipo): string => $tipo->value, TipoConta::comSaldo()),
+            $this->aliasField('arquivada_em') . ' IS' => null,
+        ]);
     }
 }

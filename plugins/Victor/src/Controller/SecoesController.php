@@ -18,7 +18,6 @@ class SecoesController extends AppController
         'movimentacoes' => 'Movimentações',
         'cartoes' => 'Cartões',
         'contas-a-pagar' => 'Contas a pagar',
-        'contas-bancarias' => 'Contas bancárias',
         'investimentos' => 'Investimentos',
         'orcamento' => 'Orçamento',
         'relatorios' => 'Relatórios',

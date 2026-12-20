@@ -98,12 +98,29 @@
     gap: 12px;
 }
 
-.topo__titulo {
+/* Nome da tela: o título e, quando a tela tem, o subtítulo embaixo (Figma: "Nome da tela"). */
+.topo__nome {
+    display: flex;
     flex: 1 1 0;
+    flex-direction: column;
     min-width: 0;
+}
+
+.topo__titulo {
     margin: 0;
     font: 700 28px/34px var(--font-sans);
     letter-spacing: -0.01em;
+}
+
+.topo__subtitulo {
+    margin: 0;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.topo__acoes {
+    display: flex;
+    gap: 12px;
 }
 
 .topo__perfil {
@@ -231,6 +248,21 @@
 
     .topo__perfil {
         display: inline-flex;
+    }
+
+    /* Os botões da tela descem para baixo do título, de ponta a ponta (Figma: "Respiro"). */
+    .topo {
+        flex-wrap: wrap;
+        row-gap: 12px;
+    }
+
+    .topo__acoes {
+        order: 1;
+        flex-basis: 100%;
+    }
+
+    .topo__acoes .botao {
+        flex: 1 1 auto;
     }
 
     .barra-inferior {

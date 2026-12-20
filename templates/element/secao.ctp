@@ -7,9 +7,16 @@
  * @var string $id Base dos ids (o título fica em "{id}-titulo")
  * @var string $titulo
  * @var string $conteudo HTML já montado por quem chama (que é responsável pelo h()).
+ * @var string|null $complemento HTML à direita do título, como um botão (Figma: "Ver entradas e
+ *   retiradas"). Quem chama é responsável pelo h().
  */
+$cabecalho = '<h2 class="secao__titulo" id="' . h($id) . '-titulo">' . h($titulo) . '</h2>';
 ?>
 <section class="secao" aria-labelledby="<?= h($id) ?>-titulo">
-    <h2 class="secao__titulo" id="<?= h($id) ?>-titulo"><?= h($titulo) ?></h2>
+    <?php if (!empty($complemento)) : ?>
+    <div class="secao__cabecalho"><?= $cabecalho ?><?= $complemento ?></div>
+    <?php else : ?>
+    <?= $cabecalho ?>
+    <?php endif; ?>
     <div class="secao__corpo"><?= $conteudo ?></div>
 </section>

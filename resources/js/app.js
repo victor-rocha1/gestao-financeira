@@ -2,10 +2,12 @@
 import Alpine from '@alpinejs/csp';
 import aviso from './componentes/aviso.js';
 import barra from './componentes/barra.js';
+import formularioConta from './componentes/formulario-conta.js';
 import modal from './componentes/modal.js';
 
 Alpine.data('aviso', aviso);
 Alpine.data('barra', barra);
+Alpine.data('formularioConta', formularioConta);
 Alpine.data('modal', modal);
 
 window.Alpine = Alpine;

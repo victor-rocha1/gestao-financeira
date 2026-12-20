@@ -3,7 +3,9 @@
  * Telas dos perfis (HU-04): o menu do plugin aberto e a página com o título no topo.
  * Estende o layout base (cabeça, CSS, JavaScript e tema do perfil).
  *
- * O controller passa `titulo` (nome da tela) e `secao` (item aceso no menu).
+ * O controller passa `titulo` (nome da tela) e `secao` (item aceso no menu). A tela pode
+ * passar `subtitulo` (texto embaixo do título) e o bloco `acoes` (botões da tela, à direita
+ * no computador e embaixo do título, de ponta a ponta, no celular).
  * O menu de cada plugin está no element `menu` dele, achado pelo nome do plugin.
  *
  * Troca de perfil (HU-03): os perfis vêm de `identidade.perfis`, pelo código do endereço.
@@ -40,7 +42,15 @@ foreach ((array)Configure::read('identidade.perfis') as $codigo => $perfil) {
 <?= $this->element('Financeiro.escolher_perfil', ['id' => 'escolher-perfil', 'perfis' => $perfis]) ?>
 <main class="pagina">
     <header class="topo">
-        <h1 class="topo__titulo"><?= h($this->get('titulo')) ?></h1>
+        <div class="topo__nome">
+            <h1 class="topo__titulo"><?= h($this->get('titulo')) ?></h1>
+            <?php if ($this->get('subtitulo')) : ?>
+            <p class="topo__subtitulo"><?= h($this->get('subtitulo')) ?></p>
+            <?php endif; ?>
+        </div>
+        <?php if ($this->fetch('acoes') !== '') : ?>
+        <div class="topo__acoes"><?= $this->fetch('acoes') ?></div>
+        <?php endif; ?>
         <?= $this->fetch('topo') ?>
     </header>
     <?= $this->fetch('content') ?>

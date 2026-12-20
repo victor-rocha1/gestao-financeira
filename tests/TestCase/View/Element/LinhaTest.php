@@ -111,6 +111,24 @@ class LinhaTest extends TestCase
         $this->assertStringContainsString('&lt;i&gt;já&lt;/i&gt;', $html);
     }
 
+    /**
+     * Reservas e "Com a sua mãe" (Figma: Contas bancárias): o valor fica à direita, no lugar da seta.
+     */
+    public function testValorADireitaNoLugarDaSeta(): void
+    {
+        $html = $this->linha(['titulo' => 'Seguro do carro', 'icone' => 'car', 'cor' => 'roxo', 'valor' => 'R$ 900,00']);
+
+        $this->assertSame(['R$ 900,00'], $this->textos($html, "//div[contains(@class,'linha')]/span[contains(@class,'linha__valor')]"));
+        $this->assertCount(1, $this->nos($html, "//span[contains(@class,'linha__icone--roxo')]"));
+        $this->assertCount(0, $this->nos($html, "//i[contains(@class,'ph-caret-right')]"));
+        $this->assertCount(1, $this->nos($this->linha(['url' => '/x', 'valor' => 'R$ 1,00']), "//a/span[contains(@class,'linha__valor')]"));
+        $this->assertCount(0, $this->nos($this->linha(['url' => '/x', 'valor' => 'R$ 1,00']), "//i[contains(@class,'ph-caret-right')]"));
+        $this->assertStringContainsString('&lt;b&gt;', $this->linha(['valor' => '<b>1</b>']));
+        $this->assertSame('600 16px/24px var(--font-sans)', $this->regra('.linha__valor')['font']);
+        $roxo = $this->regra('.linha__icone--roxo');
+        $this->assertSame(['var(--cor-categoria-roxo-suave)', 'var(--cor-categoria-roxo)'], [$roxo['background'], $roxo['color']]);
+    }
+
     public function testMedidasDoFigma(): void
     {
         $linha = $this->regra('.linha');

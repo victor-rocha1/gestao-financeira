@@ -55,9 +55,13 @@ class RotasTest extends TestCase
             'orcamento', 'relatorios', 'configuracoes', 'categorias', 'lancar'];
         $vr = ['menu', 'movimentacoes', 'pagamentos', 'faturas', 'relatorios', 'configuracoes', 'categorias', 'lancar'];
 
+        // Contas bancárias (HU-07): lista, cadastro e as ações de cada conta.
+        $contas = ['contas-bancarias/nova', 'contas-bancarias/{id}/editar', 'contas-bancarias/{id}/arquivar',
+            'contas-bancarias/{id}/reativar', 'contas-bancarias/{id}/apagar'];
+
         return array_merge(
             ['/pessoal', '/vr'],
-            array_map(fn(string $secao): string => '/pessoal/' . $secao, $pessoal),
+            array_map(fn(string $secao): string => '/pessoal/' . $secao, [...$pessoal, ...$contas]),
             array_map(fn(string $secao): string => '/vr/' . $secao, $vr),
         );
     }

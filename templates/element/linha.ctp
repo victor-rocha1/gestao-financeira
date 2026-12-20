@@ -4,19 +4,21 @@
  * colorida, o título, a descrição e a seta.
  *
  * Com `url`, é um link; com `tipo`, um botão (dentro de um formulário ou abrindo um modal);
- * sem nenhum dos dois, só texto, sem seta.
+ * sem nenhum dos dois, só texto, sem seta. Com `valor`, o valor fica à direita, no lugar da seta
+ * (Figma: Reservas em Contas bancárias).
  *
  * @var \App\View\AppView $this
  * @var string $titulo
  * @var string|null $descricao
  * @var string $icone Nome do ícone Phosphor
- * @var string $cor principal (padrão), petroleo ou sucesso, como no Figma
+ * @var string $cor principal (padrão), petroleo, sucesso ou roxo, como no Figma
+ * @var string|null $valor Texto à direita (já formatado, como "R$ 900,00")
  * @var array|string|null $url
  * @var string|null $tipo submit ou button
  * @var array<string, string> $atributos Extras, como os do Alpine. Não trocam classe, tipo nem endereço.
  */
 $cor ??= 'principal';
-if (!in_array($cor, ['principal', 'petroleo', 'sucesso'], true)) {
+if (!in_array($cor, ['principal', 'petroleo', 'sucesso', 'roxo'], true)) {
     throw new InvalidArgumentException("Cor de linha desconhecida: $cor");
 }
 $tipo ??= null;
@@ -37,11 +39,15 @@ ob_start();
 <?php
 $conteudo = (string)ob_get_clean();
 $seta = $this->element('icone', ['nome' => 'caret-right']);
+$temValor = isset($valor) && $valor !== '';
+if ($temValor) {
+    $seta = '<span class="linha__valor">' . h($valor) . '</span>';
+}
 ?>
 <?php if (!empty($url)) : ?>
 <a class="linha" href="<?= h($this->Url->build($url)) ?>"<?= $extras ?>><?= $conteudo ?><?= $seta ?></a>
 <?php elseif ($tipo !== null) : ?>
 <button type="<?= $tipo ?>" class="linha"<?= $extras ?>><?= $conteudo ?><?= $seta ?></button>
 <?php else : ?>
-<div class="linha"<?= $extras ?>><?= $conteudo ?></div>
+<div class="linha"<?= $extras ?>><?= $conteudo ?><?= $temValor ? $seta : '' ?></div>
 <?php endif; ?>

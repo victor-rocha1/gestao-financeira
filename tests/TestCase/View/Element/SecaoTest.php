@@ -50,6 +50,19 @@ class SecaoTest extends TestCase
         $this->assertStringContainsString('&lt;b&gt;Dados&lt;/b&gt;', $html);
     }
 
+    /**
+     * Complemento à direita do título (Figma: "Ver entradas e retiradas" na Conta Bradesco).
+     */
+    public function testComplementoAoLadoDoTitulo(): void
+    {
+        $html = $this->secao(['complemento' => '<a href="/x">Editar</a>']);
+
+        $this->assertCount(1, $this->nos($html, "//section/div[contains(@class,'secao__cabecalho')]/h2[@id='seguranca-titulo']"));
+        $this->assertSame(['Editar'], $this->textos($html, "//div[contains(@class,'secao__cabecalho')]/a[@href='/x']"));
+        // Sem complemento, o título continua direto no bloco.
+        $this->assertCount(1, $this->nos($this->secao(), "//section/h2"));
+    }
+
     public function testMedidasDoFigma(): void
     {
         $css = (string)file_get_contents(ROOT . DS . 'resources' . DS . 'css' . DS . 'componentes.css');

@@ -1,0 +1,47 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Apoio;
+
+use Cake\I18n\Date;
+use InvalidArgumentException;
+
+/**
+ * Formatação para as telas: dinheiro em centavos (sem float) e datas por extenso.
+ */
+final class Formatador
+{
+    private const MESES = [
+        1 => 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+        'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+    ];
+
+    /**
+     * Centavos em reais: 916100 vira "R$ 9.161,00"; negativo, "-R$ 1,00".
+     *
+     * @param mixed $centavos Inteiro. Float é recusado (Arquitetura, regra 2).
+     * @throws \InvalidArgumentException Valor que não é inteiro.
+     */
+    public static function formatarMoeda(mixed $centavos): string
+    {
+        if (!is_int($centavos)) {
+            throw new InvalidArgumentException('Dinheiro só em centavos inteiros.');
+        }
+        // Como texto, para o menor inteiro (que não tem positivo) também funcionar.
+        $digitos = ltrim((string)$centavos, '-');
+        $digitos = str_pad($digitos, 3, '0', STR_PAD_LEFT);
+        $reais = substr($digitos, 0, -2);
+        $resto = substr($digitos, -2);
+        $reais = strrev(implode('.', str_split(strrev($reais), 3)));
+
+        return ($centavos < 0 ? '-' : '') . 'R$ ' . $reais . ',' . $resto;
+    }
+
+    /**
+     * Dia e mês por extenso: "12 de maio".
+     */
+    public static function formatarData(Date $data): string
+    {
+        return $data->day . ' de ' . self::MESES[$data->month];
+    }
+}

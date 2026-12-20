@@ -35,6 +35,11 @@ class RotasSemLoginTest extends TestCase
         'POST /sair',
     ];
 
+    /**
+     * Exemplo para cada parâmetro de rota: o login precisa barrar antes de procurar o registro.
+     */
+    private const EXEMPLOS = ['{id}' => '1'];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -59,9 +64,10 @@ class RotasSemLoginTest extends TestCase
 
         $rotas = [];
         foreach ($colecao->routes() as $rota) {
-            $this->assertDoesNotMatchRegularExpression('/[{:*]/', $rota->template, 'Rota com parâmetro: dê um exemplo de endereço neste teste.');
+            $endereco = strtr($rota->template, self::EXEMPLOS);
+            $this->assertDoesNotMatchRegularExpression('/[{:*]/', $endereco, 'Rota com parâmetro: dê um exemplo de endereço neste teste.');
             foreach ((array)($rota->defaults['_method'] ?? 'GET') as $metodo) {
-                $rotas[] = strtoupper($metodo) . ' ' . $rota->template;
+                $rotas[] = strtoupper($metodo) . ' ' . $endereco;
             }
         }
 
