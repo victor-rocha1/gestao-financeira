@@ -4,12 +4,14 @@ import aviso from './componentes/aviso.js';
 import barra from './componentes/barra.js';
 import formularioConta from './componentes/formulario-conta.js';
 import formularioGasto from './componentes/formulario-gasto.js';
+import movimentarConta from './componentes/movimentar-conta.js';
 import modal from './componentes/modal.js';
 
 Alpine.data('aviso', aviso);
 Alpine.data('barra', barra);
 Alpine.data('formularioConta', formularioConta);
 Alpine.data('formularioGasto', formularioGasto);
+Alpine.data('movimentarConta', movimentarConta);
 Alpine.data('modal', modal);
 
 window.Alpine = Alpine;

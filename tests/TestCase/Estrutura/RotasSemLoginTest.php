@@ -38,7 +38,7 @@ class RotasSemLoginTest extends TestCase
     /**
      * Exemplo para cada parâmetro de rota: o login precisa barrar antes de procurar o registro.
      */
-    private const EXEMPLOS = ['{id}' => '1'];
+    private const EXEMPLOS = ['{id}' => '1', '{aba}' => 'entrada'];
 
     protected function setUp(): void
     {

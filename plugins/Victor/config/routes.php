@@ -23,6 +23,13 @@ return function (RouteBuilder $routes): void {
             'id' => '[0-9]+',
             'pass' => ['id'],
         ]);
+        // Movimentar conta (HU-10): uma aba por endereço; sem aba, Transferir.
+        $rotas->connect('/contas-bancarias/movimentar', $contas + ['action' => 'movimentar'], ['_method' => ['GET', 'POST']]);
+        $rotas->connect('/contas-bancarias/movimentar/{aba}', $contas + ['action' => 'movimentar'], [
+            '_method' => ['GET', 'POST'],
+            'aba' => '[a-z]+',
+            'pass' => ['aba'],
+        ]);
         foreach (['arquivar', 'reativar', 'apagar'] as $acao) {
             $rotas->post('/contas-bancarias/{id}/' . $acao, $contas + ['action' => $acao])
                 ->setPatterns(['id' => '[0-9]+'])

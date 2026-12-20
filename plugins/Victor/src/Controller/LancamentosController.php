@@ -122,16 +122,4 @@ class LancamentosController extends AppController
 
         return $caminho;
     }
-
-    private function chave(mixed $valor): ?string
-    {
-        return is_string($valor) && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $valor) ? $valor : null;
-    }
-
-    private function usuarioId(): ?int
-    {
-        $id = $this->Authentication->getIdentity()?->getIdentifier();
-
-        return $id === null ? null : (int)$id;
-    }
 }

@@ -3,17 +3,28 @@ declare(strict_types=1);
 
 namespace Victor\Controller;
 
+use App\Apoio\Formatador;
+use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
+use Cake\I18n\Date;
+use Cake\Utility\Text;
 use Financeiro\Action\CadastrarConta;
 use Financeiro\Action\Exception\ContaComMovimentacaoException;
+use Financeiro\Action\Exception\EnvioRepetidoException;
+use Financeiro\Action\Exception\LancamentoRecusadoException;
+use Financeiro\Action\GravarLancamento;
+use Financeiro\Action\MovimentarConta;
 use Financeiro\Enum\Banco;
 use Financeiro\Enum\TipoConta;
+use Financeiro\Form\MovimentoForm;
 use Financeiro\Model\Entity\Conta;
+use Financeiro\Service\ListaDeCategorias;
 use Financeiro\Service\SaldosDasContas;
 
 /**
  * Contas bancárias do perfil Pessoal (HU-07): saldos, o que é da mãe, reservas e o cadastro de
- * banco, carteira e pessoa. Recebe e responde; quem grava é a Action CadastrarConta.
+ * banco, carteira e pessoa. Movimentar conta (HU-10): transferir, entrada, retirada e ajustar
+ * saldo. Recebe e responde; quem grava são as Actions CadastrarConta e MovimentarConta.
  */
 class ContasController extends AppController
 {
@@ -114,6 +125,90 @@ class ContasController extends AppController
         $this->Flash->sucesso('Conta apagada.');
 
         return $this->redirect(self::LISTA);
+    }
+
+    /**
+     * Movimentar conta (HU-10), uma aba por vez. GET mostra a aba; POST valida, grava e volta
+     * para a lista com o aviso e o Desfazer.
+     */
+    public function movimentar(string $aba = 'transferir'): ?Response
+    {
+        if (!in_array($aba, MovimentoForm::ABAS, true)) {
+            throw new NotFoundException();
+        }
+        $hoje = Date::today();
+        $form = new MovimentoForm($hoje, $aba);
+        $chave = Text::uuid();
+
+        if ($this->request->is('post')) {
+            $dados = (array)$this->request->getData();
+            $chave = $this->chave($dados['chave_envio'] ?? null) ?? $chave;
+            $form->setData($dados);
+            if ($form->validate($dados)) {
+                $limpo = ['chave_envio' => $chave] + MovimentoForm::limpar($dados);
+                if ($aba === 'ajustar') {
+                    $limpo['data'] = $hoje;
+                }
+                try {
+                    $movimentar = new MovimentarConta(new GravarLancamento($hoje, $this->usuarioId()));
+                    $lancamento = match ($aba) {
+                        'transferir' => $movimentar->transferir($limpo),
+                        'entrada' => $movimentar->entrada($limpo),
+                        'retirada' => $movimentar->retirada($limpo),
+                        'ajustar' => $movimentar->ajustar($limpo),
+                    };
+                    $this->Flash->sucesso(
+                        $this->salvo($aba, $limpo),
+                        ['params' => ['desfazer' => '/pessoal/lancamentos/' . $lancamento->id . '/desfazer']],
+                    );
+
+                    return $this->redirect(self::LISTA);
+                } catch (EnvioRepetidoException $repetido) {
+                    $this->Flash->info($repetido->getMessage());
+
+                    return $this->redirect(self::LISTA);
+                } catch (LancamentoRecusadoException $recusado) {
+                    $this->Flash->erro($recusado->getMessage());
+                }
+            } else {
+                $erros = count($form->getErrors());
+                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+            }
+        } else {
+            $form->setData(['data' => $hoje->format('Y-m-d'), 'de_quem' => MovimentoForm::MEU]);
+        }
+
+        $this->set([
+            'titulo' => 'Movimentar conta',
+            'secao' => 'contas-bancarias',
+            'form' => $form,
+            'aba' => $aba,
+            'hoje' => $hoje,
+            'chave' => $chave,
+            'resumo' => (new SaldosDasContas())->resumo(),
+            'entradas' => (new ListaDeCategorias())->resumo()['entradas'],
+        ]);
+
+        return null;
+    }
+
+    /**
+     * O aviso de salvo de cada aba (Figma: Co-conta-*-salva).
+     *
+     * @param array<string, mixed> $limpo
+     */
+    private function salvo(string $aba, array $limpo): string
+    {
+        if ($aba === 'ajustar') {
+            return $this->fetchTable('Financeiro.Contas')->get($limpo['conta_id'])->nome . ': saldo ajustado';
+        }
+        $valor = Formatador::formatarMoeda($limpo['valor_centavos']);
+
+        return match ($aba) {
+            'transferir' => "Transferência de $valor salva",
+            'entrada' => "Entrada de $valor salva",
+            default => "Retirada de $valor salva",
+        };
     }
 
     /**

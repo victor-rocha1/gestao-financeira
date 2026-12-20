@@ -20,4 +20,22 @@ class AppController extends BaseController
         parent::initialize();
         $this->viewBuilder()->setLayout('perfil');
     }
+
+    /**
+     * A chave de envio que veio do formulário, se for um UUID (barra o mesmo envio duas vezes).
+     */
+    protected function chave(mixed $valor): ?string
+    {
+        return is_string($valor) && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $valor) ? $valor : null;
+    }
+
+    /**
+     * Quem está logado, para o histórico das gravações.
+     */
+    protected function usuarioId(): ?int
+    {
+        $id = $this->Authentication->getIdentity()?->getIdentifier();
+
+        return $id === null ? null : (int)$id;
+    }
 }

@@ -7,9 +7,7 @@ use App\Apoio\Dinheiro;
 use Cake\Form\Form;
 use Cake\Form\Schema;
 use Cake\I18n\Date;
-use Cake\ORM\Locator\LocatorAwareTrait;
 use Cake\Validation\Validator;
-use Financeiro\Action\GravarLancamento;
 use Financeiro\Enum\TipoConta;
 
 /**
@@ -23,7 +21,7 @@ use Financeiro\Enum\TipoConta;
  */
 class GastoForm extends Form
 {
-    use LocatorAwareTrait;
+    use RegrasDoLancamentoTrait;
 
     public const SEM_CATEGORIA = 'Escolha com o que foi para salvar.';
 
@@ -44,13 +42,7 @@ class GastoForm extends Form
 
     public function validationDefault(Validator $validator): Validator
     {
-        $validator
-            ->requirePresence('valor', true, 'Informe um valor maior que zero.')
-            ->notEmptyString('valor', 'Informe um valor maior que zero.')
-            ->add('valor', 'maiorQueZero', [
-                'rule' => fn($valor): bool => is_string($valor) && (Dinheiro::deTexto($valor) ?? 0) > 0,
-                'message' => 'Informe um valor maior que zero.',
-            ]);
+        $this->regraDoValor($validator, 'valor', 'Informe um valor maior que zero.');
 
         $validator
             ->requirePresence('categoria_id', true, self::SEM_CATEGORIA)
@@ -69,27 +61,12 @@ class GastoForm extends Form
             ->requirePresence('conta_id', true, 'Escolha a conta.')
             ->notEmptyString('conta_id', 'Escolha a conta.')
             ->add('conta_id', 'comSaldo', [
-                'rule' => fn($id): bool => $this->contaValida($id),
+                'rule' => fn($id): bool => $this->contaAtiva($id, TipoConta::comSaldo()),
                 'message' => 'Escolha a conta.',
             ]);
 
-        $validator
-            ->requirePresence('data', true, 'Informe a data.')
-            ->notEmptyDate('data', 'Informe a data.')
-            ->date('data', ['ymd'], 'Informe a data.')
-            ->add('data', 'naoFutura', [
-                'rule' => fn($data): bool => !(new Date($data))->greaterThan($this->hoje),
-                'message' => 'A data não pode ser no futuro.',
-                'last' => true,
-            ])
-            ->add('data', 'depoisDoInicio', [
-                'rule' => fn($data): bool => !(new Date($data))->lessThan(new Date(GravarLancamento::INICIO)),
-                'message' => 'Antes de 01/01/2027, só pela Abertura.',
-            ]);
-
-        $validator
-            ->allowEmptyString('descricao')
-            ->maxLength('descricao', 160, 'A descrição tem até 160 caracteres.');
+        $this->regraDaData($validator);
+        $this->regraDaDescricao($validator);
 
         return $validator;
     }
@@ -142,20 +119,5 @@ class GastoForm extends Form
             $tabela->aliasField('categoria_pai_id') => $id,
             $tabela->aliasField('arquivada_em') . ' IS' => null,
         ])->count() > 0;
-    }
-
-    private function contaValida(mixed $id): bool
-    {
-        if (!is_numeric($id)) {
-            return false;
-        }
-        $tabela = $this->fetchTable('Financeiro.Contas');
-        $tipos = array_map(fn(TipoConta $tipo): string => $tipo->value, TipoConta::comSaldo());
-
-        return $tabela->find()->where([
-            $tabela->aliasField('id') => (int)$id,
-            $tabela->aliasField('tipo') . ' IN' => $tipos,
-            $tabela->aliasField('arquivada_em') . ' IS' => null,
-        ])->count() === 1;
     }
 }

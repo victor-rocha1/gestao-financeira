@@ -76,18 +76,13 @@ foreach ($contas as $item) {
         <p class="aviso__mensagem">Sem internet. O que você digitou continua aqui: salve quando a conexão voltar.</p>
     </div>
 
-    <div class="campo valor-grande<?= $erroValor ? ' campo--erro' : '' ?>">
-        <label class="campo__rotulo" for="valor">Valor</label>
-        <span class="valor-grande__linha">
-            <span class="valor-grande__moeda" aria-hidden="true">R$</span>
-            <input type="text" id="valor" name="valor" class="valor-grande__campo" inputmode="decimal" autocomplete="off"
-                placeholder="0,00" autofocus="autofocus" value="<?= h((string)$form->getData('valor')) ?>"
-                x-on:input="mascararValor"<?= $erroValor ? ' aria-invalid="true" aria-describedby="valor-erro"' : '' ?>>
-        </span>
-        <?php if ($erroValor) : ?>
-            <p class="campo__erro" id="valor-erro"><?= h($erroValor) ?></p>
-        <?php endif; ?>
-    </div>
+    <?= $this->element('valor_grande', [
+        'nome' => 'valor',
+        'rotulo' => 'Valor',
+        'valor' => (string)$form->getData('valor'),
+        'erro' => $erroValor,
+        'autofocus' => true,
+    ]) ?>
 
     <fieldset class="lancar__categoria<?= $erroCategoria ? ' lancar__categoria--erro' : '' ?>" x-on:change="trocarCategoria">
         <legend class="campo__rotulo">Com o que foi?</legend>

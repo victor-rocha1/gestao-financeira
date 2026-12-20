@@ -217,6 +217,51 @@ class GravarLancamentoTest extends TestCase
         $this->assertRecusa('não bate', ['valor_total_centavos' => 100] + $this->despesa());
     }
 
+    /**
+     * As linhas da pessoa com "guardado em" só dizem de quem é o dinheiro: o total é o que
+     * entrou ou saiu nas outras linhas (HU-10). Dinheiro da mãe que vai do banco para a carteira.
+     */
+    public function testLinhasDeQuemEOdinheiroNaoEntramNoTotal(): void
+    {
+        $mae = $this->ids['conta_mae'];
+        $dados = [
+            'chave_envio' => self::chave(9),
+            'tipo' => 'movimento_terceiro',
+            'data' => '2027-01-10',
+            'valor_total_centavos' => 3000,
+            'linhas' => [
+                ['conta_id' => $this->ids['conta_bradesco'], 'valor_centavos' => -3000],
+                ['conta_id' => $this->ids['conta_carteira'], 'valor_centavos' => 3000],
+                ['conta_id' => $mae, 'valor_centavos' => 3000, 'guardado_em_conta_id' => $this->ids['conta_bradesco']],
+                ['conta_id' => $mae, 'valor_centavos' => -3000, 'guardado_em_conta_id' => $this->ids['conta_carteira']],
+            ],
+        ];
+        $this->assertRecusa('não bate', ['valor_total_centavos' => 6000] + $dados);
+
+        $this->gravar->criar($dados);
+        $this->assertSame(3000, $this->saldo('carteira'));
+        $this->assertSame(0, $this->saldo('mae'));
+    }
+
+    /**
+     * Dinheiro dela entregue a ela: só a conta tem linha fora das da pessoa, e ela saiu.
+     */
+    public function testEntregueAPessoaTotalEOQueSaiu(): void
+    {
+        $this->gravar->criar([
+            'chave_envio' => self::chave(9),
+            'tipo' => 'movimento_terceiro',
+            'data' => '2027-01-10',
+            'valor_total_centavos' => 1000,
+            'linhas' => [
+                ['conta_id' => $this->ids['conta_bradesco'], 'valor_centavos' => -1000],
+                ['conta_id' => $this->ids['conta_mae'], 'valor_centavos' => 1000, 'guardado_em_conta_id' => $this->ids['conta_bradesco']],
+            ],
+        ]);
+
+        $this->assertSame(-1000, $this->saldo('bradesco'));
+    }
+
     public function testValorAcimaDoTetoERecusado(): void
     {
         $teto = Dinheiro::MAXIMO_CENTAVOS;

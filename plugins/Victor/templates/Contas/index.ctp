@@ -75,6 +75,9 @@ if ($resumo['arquivadas'] !== []) {
 
 $this->start('acoes');
 echo $botao(['texto' => 'Nova conta', 'variacao' => 'secundario', 'icone' => 'plus', 'url' => "$lista/nova"]);
+if ($resumo['contas'] !== []) {
+    echo $botao(['texto' => 'Movimentar conta', 'icone' => 'arrows-left-right', 'url' => "$lista/movimentar"]);
+}
 $this->end();
 ?>
 <?php if ($resumo['contas'] === []) : ?>

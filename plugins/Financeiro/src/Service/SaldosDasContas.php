@@ -108,6 +108,32 @@ final class SaldosDasContas
     }
 
     /**
+     * Saldo de uma conta do perfil aberto, em centavos.
+     */
+    public function saldoDe(int $contaId): int
+    {
+        return $this->saldos()[$contaId] ?? 0;
+    }
+
+    /**
+     * Quanto dá para retirar de uma conta (HU-10): o dinheiro da pessoa guardado nela ou, sem
+     * pessoa, o saldo menos a parte das pessoas (as reservas ainda são suas).
+     */
+    public function disponivel(int $contaId, ?int $pessoaId): int
+    {
+        $guardado = $this->guardado();
+        if ($pessoaId !== null) {
+            return $guardado[$pessoaId][$contaId] ?? 0;
+        }
+        $dasPessoas = 0;
+        foreach ($guardado as $porConta) {
+            $dasPessoas += $porConta[$contaId] ?? 0;
+        }
+
+        return $this->saldoDe($contaId) - $dasPessoas;
+    }
+
+    /**
      * Bancos antes da carteira, cada grupo na ordem de cadastro. Arquivadas ficam de fora.
      *
      * @param array<int, \Financeiro\Model\Entity\Conta> $todas

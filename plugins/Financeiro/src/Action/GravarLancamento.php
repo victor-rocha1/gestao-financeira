@@ -338,10 +338,17 @@ final class GravarLancamento
         $lancamento['parcelas'] = $parcelas;
 
         $linhas = $this->conferirLinhas($dados['linhas'] ?? null);
-        // À vista, o total digitado é o que entrou numa ponta e saiu da outra. No parcelado,
-        // a conta entra com as parcelas (HU-15).
-        $positivas = array_filter(array_column($linhas, 'valor_centavos'), fn(int $valor): bool => $valor > 0);
-        if ($parcelas === 1 && Dinheiro::somar(...$positivas) !== $total) {
+        // À vista, o total digitado é o que entrou numa ponta e saiu da outra. As linhas da
+        // pessoa com "guardado em" só dizem de quem é o dinheiro e ficam fora (HU-10): o total é
+        // o maior entre o que entrou e o que saiu nas outras. No parcelado, a conta entra com
+        // as parcelas (HU-15).
+        $valores = array_column(
+            array_filter($linhas, fn(array $linha): bool => $linha['guardado_em_conta_id'] === null),
+            'valor_centavos',
+        );
+        $entrou = Dinheiro::somar(...array_filter($valores, fn(int $valor): bool => $valor > 0));
+        $saiu = -Dinheiro::somar(...array_filter($valores, fn(int $valor): bool => $valor < 0));
+        if ($parcelas === 1 && max($entrou, $saiu) !== $total) {
             $this->recusar('O valor total não bate com as linhas.');
         }
         $this->conferirReferencias($linhas);
