@@ -68,9 +68,13 @@ final class ListaDeMovimentacoes
      *     periodo: array{valor: string, rotulo: string, ano: int, mes: int|null},
      *     itens: list<array<string, mixed>>,
      *     resumo: array{receitas: int, despesas: int, retiradas: int, sobra: int},
+     *     retiradasDe: list<string>,
      *     categoria: array{nome: string, total: int, media: int, meses: array<int, int>}|null,
      *     temAlguma: bool
      * }
+     *
+     * `retiradasDe`: as pessoas cujo dinheiro fica guardado na conta filtrada (HU-26). As
+     * retiradas delas só aparecem no resumo dessa conta; sem conta escolhida, a lista é vazia.
      */
     public function listar(array $filtros): array
     {
@@ -131,6 +135,10 @@ final class ListaDeMovimentacoes
             'periodo' => ['valor' => $periodo['valor'], 'rotulo' => $periodo['rotulo'], 'ano' => $periodo['ano'], 'mes' => $periodo['mes']],
             'itens' => $itens,
             'resumo' => $resumo,
+            'retiradasDe' => $conta === null ? [] : array_values(array_map(
+                fn($pessoa): string => (string)$pessoa->nome,
+                array_filter($this->contas, fn($outra): bool => $outra->tipo === TipoConta::Pessoa->value && $outra->guardado_em_conta_id === $conta),
+            )),
             'categoria' => $daCategoria === [] ? null : $this->resumoDaCategoria((int)$filtros['categoria'], $periodo, $porMes),
             'temAlguma' => $this->fetchTable('Financeiro.Lancamentos')->exists(['Lancamentos.deleted_at IS' => null]),
         ];

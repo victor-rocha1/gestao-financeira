@@ -15,7 +15,6 @@
  * @var array<string, string> $periodos
  * @var array<string, array<int, string>> $categorias
  * @var array<int, string> $contas
- * @var array<int, string> $pessoas
  * @var array<string, mixed>|null $detalhe ListaDeMovimentacoes::detalhe(), na gaveta (HU-12).
  * @var bool $editavel
  * @var array<string, mixed>|null $edicao O formulário do gasto, na gaveta (HU-12).
@@ -47,7 +46,9 @@ if (!$resultado['temAlguma']) {
 
 $categoria = $resultado['categoria'];
 $resumo = $resultado['resumo'];
-$retiradas = count($pessoas) === 1 ? 'Retiradas de ' . current($pessoas) : 'Retiradas de terceiros';
+// As retiradas de quem guarda dinheiro com você só aparecem na conta onde ele fica (HU-26).
+$retiradasDe = $resultado['retiradasDe'];
+$retiradas = count($retiradasDe) === 1 ? 'Retiradas de ' . $retiradasDe[0] : 'Retiradas de terceiros';
 $dias = [];
 foreach ($itens as $item) {
     $dias[$item['data']->format('Y-m-d')][] = $item;
@@ -115,12 +116,12 @@ foreach ($itens as $item) {
         </section>
     <?php else : ?>
         <section class="movimentacoes__painel" aria-label="Resumo do período">
-            <?= $this->element('resumo', ['itens' => [
+            <?= $this->element('resumo', ['itens' => array_values(array_filter([
                 ['rotulo' => 'Receitas', 'valor' => $moeda($resumo['receitas'])],
                 ['rotulo' => 'Suas despesas', 'valor' => $moeda($resumo['despesas'])],
-                ['rotulo' => $retiradas, 'valor' => $moeda($resumo['retiradas']), 'cor' => 'mae'],
+                $retiradasDe === [] ? null : ['rotulo' => $retiradas, 'valor' => $moeda($resumo['retiradas']), 'cor' => 'mae'],
                 ['rotulo' => 'Sobra', 'valor' => $moeda($resumo['sobra']), 'cor' => 'principal'],
-            ]]) ?>
+            ]))]) ?>
         </section>
     <?php endif; ?>
 

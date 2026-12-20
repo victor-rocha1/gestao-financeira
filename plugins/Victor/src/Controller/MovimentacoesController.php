@@ -208,9 +208,6 @@ class MovimentacoesController extends AppController
                 ->where(['Contas.tipo IN' => array_map(fn(TipoConta $tipo): string => $tipo->value, TipoConta::comSaldo())])
                 ->orderBy(['Contas.id' => 'ASC'])
                 ->toArray(),
-            'pessoas' => $this->fetchTable('Financeiro.Contas')->find('list', valueField: 'nome')
-                ->where(['Contas.tipo' => TipoConta::Pessoa->value, 'Contas.arquivada_em IS' => null])
-                ->toArray(),
             'detalhe' => null,
             'edicao' => null,
         ];

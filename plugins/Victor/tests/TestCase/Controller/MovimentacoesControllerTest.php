@@ -114,8 +114,22 @@ class MovimentacoesControllerTest extends TestCase
 
         $this->get(self::ENDERECO);
 
+        // Sem conta escolhida, as retiradas da Mãe não aparecem no resumo (HU-26).
+        $this->assertSame(['Receitas', 'Suas despesas', 'Sobra'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__rotulo')]"));
+        $this->assertSame(['R$ 5.000,00', 'R$ 82,00', 'R$ 4.918,00'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__valor')]"));
+    }
+
+    public function testRetiradasDaPessoaSoNaContaQueGuardaODinheiro(): void
+    {
+        $this->conexao->update('contas', ['guardado_em_conta_id' => $this->ids['conta_bradesco']], ['id' => $this->ids['conta_mae']]);
+        $this->movimentos();
+
+        $this->get(self::ENDERECO . '?conta=' . $this->ids['conta_bradesco']);
         $this->assertSame(['Receitas', 'Suas despesas', 'Retiradas de Mãe', 'Sobra'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__rotulo')]"));
-        $this->assertSame(['R$ 5.000,00', 'R$ 82,00', 'R$ 100,00', 'R$ 4.918,00'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__valor')]"));
+        $this->assertSame(['R$ 0,00', 'R$ 0,00', 'R$ 100,00', 'R$ 0,00'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__valor')]"));
+
+        $this->get(self::ENDERECO . '?conta=' . $this->ids['conta_inter']);
+        $this->assertSame(['Receitas', 'Suas despesas', 'Sobra'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__rotulo')]"));
     }
 
     public function testFiltrosDePeriodoCategoriaEBusca(): void
@@ -146,7 +160,7 @@ class MovimentacoesControllerTest extends TestCase
         $this->get(self::ENDERECO);
 
         $this->assertStringNotContainsString('Jantar', $this->pagina());
-        $this->assertSame(['R$ 0,00', 'R$ 10,00', 'R$ 0,00', '-R$ 10,00'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__valor')]"));
+        $this->assertSame(['R$ 0,00', 'R$ 10,00', '-R$ 10,00'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__valor')]"));
     }
 
     public function testSemNenhumaConvidaParaLancar(): void
