@@ -6,9 +6,14 @@ namespace Victor\Controller;
 use App\Apoio\Formatador;
 use Cake\Http\Response;
 use Cake\I18n\Date;
+use Cake\Utility\Text;
 use Financeiro\Action\CadastrarCartao;
 use Financeiro\Action\ConferirFatura;
+use Financeiro\Action\Exception\EnvioRepetidoException;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
+use Financeiro\Action\GravarLancamento;
+use Financeiro\Action\PagarFatura;
+use Financeiro\Form\PagarFaturaForm;
 use Financeiro\Enum\Banco;
 use Financeiro\Model\Entity\Cartao;
 use Financeiro\Service\FaturasDoCartao;
@@ -16,8 +21,9 @@ use Financeiro\Service\ListaDeCartoes;
 
 /**
  * Cartões de crédito do perfil Pessoal: a lista, o cadastro, a edição e o arquivamento (HU-15);
- * o cartão, as faturas e a conferência com o banco (HU-17). Recebe e responde; quem grava são
- * as Actions CadastrarCartao e ConferirFatura, e quem calcula é o FaturasDoCartao.
+ * o cartão, as faturas e a conferência com o banco (HU-17); o pagamento da fatura (HU-18).
+ * Recebe e responde; quem grava são as Actions CadastrarCartao, ConferirFatura e PagarFatura,
+ * e quem calcula é o FaturasDoCartao.
  */
 class CartoesController extends AppController
 {
@@ -188,6 +194,119 @@ class CartoesController extends AppController
         $this->Flash->sucesso('Cartão reativado.');
 
         return $this->redirect(self::LISTA);
+    }
+
+    /**
+     * Pagar a fatura: o valor (o que falta, de início), a conta que paga, a data e, no parcial,
+     * os juros. Fatura sem nada a pagar volta para a fatura.
+     *
+     * @param string $id
+     * @param string $mes AAAA-MM
+     * @return \Cake\Http\Response|null
+     */
+    public function pagar(string $id, string $mes): ?Response
+    {
+        $cartao = $this->cartao($id);
+        $hoje = Date::today();
+        $data = new Date($mes . '-01');
+        $fatura = (new FaturasDoCartao())->fatura($cartao, $data, $hoje);
+        $endereco = self::LISTA . "/{$cartao->id}/faturas/$mes";
+        if ($fatura['situacao'] === 'futura' || $fatura['falta'] === 0) {
+            $this->Flash->erro('Esta fatura não tem nada a pagar.');
+
+            return $this->redirect($endereco);
+        }
+        $nomeDoMes = Formatador::nomeDoMes($data);
+        $form = new PagarFaturaForm($hoje, $fatura['falta']);
+        $chave = Text::uuid();
+
+        if ($this->request->is('post')) {
+            $dados = (array)$this->request->getData();
+            $chave = $this->chave($dados['chave_envio'] ?? null) ?? $chave;
+            $form->setData($dados);
+            if ($form->validate($dados)) {
+                $limpo = PagarFaturaForm::limpar($dados);
+                try {
+                    $pago = (new PagarFatura(new GravarLancamento($hoje, $this->usuarioId())))
+                        ->executar($cartao->id, $data, $limpo + ['chave_envio' => $chave]);
+                    $mensagem = "Fatura de $nomeDoMes paga com " . Formatador::formatarMoeda($limpo['valor_centavos']) . '.';
+                    if ($pago['restante'] > 0) {
+                        $mensagem .= sprintf(
+                            ' %s passaram para a fatura de %s%s.',
+                            Formatador::formatarMoeda($pago['restante']),
+                            Formatador::nomeDoMes($data->addMonths(1)),
+                            $limpo['juros_centavos'] > 0 ? ', com ' . Formatador::formatarMoeda($limpo['juros_centavos']) . ' de juros' : '',
+                        );
+                    }
+                    $this->Flash->sucesso($mensagem, ['params' => ['desfazer' => '/pessoal/lancamentos/' . $pago['pagamento']->id . '/desfazer']]);
+
+                    return $this->redirect($endereco);
+                } catch (EnvioRepetidoException $repetido) {
+                    $this->Flash->info($repetido->getMessage());
+
+                    return $this->redirect($endereco);
+                } catch (LancamentoRecusadoException $recusado) {
+                    $this->Flash->erro($recusado->getMessage());
+                }
+            } else {
+                $erros = count($form->getErrors());
+                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+            }
+        } else {
+            $juros = $this->fetchTable('Financeiro.Categorias')->find()
+                ->where(['Categorias.grupo' => 'gasto', 'Categorias.nome' => 'Juros e taxas', 'Categorias.arquivada_em IS' => null])
+                ->first();
+            $form->setData([
+                'valor' => Formatador::formatarCampo($fatura['falta']),
+                'conta_id' => $cartao->conta_pagamento_id,
+                'data' => $hoje->format('Y-m-d'),
+                'juros_categoria_id' => $juros?->id,
+            ]);
+        }
+
+        $this->set([
+            'titulo' => "Pagar fatura de $nomeDoMes",
+            'subtitulo' => 'Cartão ' . $cartao->conta?->nome,
+            'secao' => 'cartoes',
+            'voltar' => $endereco,
+            'form' => $form,
+            'fatura' => $fatura,
+            'endereco' => $endereco,
+            'chave' => $chave,
+            'hoje' => $hoje,
+            'contas' => $this->fetchTable('Financeiro.Contas')->find('comSaldo')
+                ->find('list', valueField: 'nome')
+                ->orderBy(['Contas.id' => 'ASC'])
+                ->toArray(),
+            'categorias' => $this->categoriasDeGasto(),
+        ]);
+
+        return null;
+    }
+
+    /**
+     * As categorias de gasto ativas para o select, agrupadas pela principal.
+     *
+     * @return array<string, array<int, string>>
+     */
+    private function categoriasDeGasto(): array
+    {
+        $todas = $this->fetchTable('Financeiro.Categorias')->find()
+            ->where(['Categorias.grupo' => 'gasto', 'Categorias.arquivada_em IS' => null])
+            ->orderBy(['Categorias.ordem' => 'ASC', 'Categorias.id' => 'ASC'])
+            ->all()
+            ->toList();
+        $principais = array_filter($todas, fn($categoria): bool => $categoria->categoria_pai_id === null);
+        $grupos = [];
+        foreach ($principais as $principal) {
+            $filhas = array_filter($todas, fn($categoria): bool => $categoria->categoria_pai_id === $principal->id);
+            $grupos[$principal->nome] = [$principal->id => $principal->nome];
+            foreach ($filhas as $filha) {
+                $grupos[$principal->nome][$filha->id] = $filha->nome;
+            }
+        }
+
+        return $grupos;
     }
 
     /**

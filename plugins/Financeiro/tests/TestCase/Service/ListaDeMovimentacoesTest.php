@@ -8,6 +8,7 @@ use Cake\I18n\Date;
 use Cake\TestSuite\TestCase;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\LancarCompraNoCartao;
+use Financeiro\Action\PagarFatura;
 use Financeiro\Action\LancarGasto;
 use Financeiro\Action\MovimentarConta;
 use Financeiro\Service\ListaDeMovimentacoes;
@@ -173,6 +174,30 @@ class ListaDeMovimentacoesTest extends TestCase
             [$item['titulo'], $item['detalhe'], $item['conta'], $item['valor'], $item['icone']],
         );
         $this->assertNotContains($id, array_column($this->listar()['itens'], 'id'));
+    }
+
+    public function testPagamentoDaFaturaAparecePeloQueEhENaoContaComoGasto(): void
+    {
+        $this->compraParcelada();
+        $cartao = (int)$this->conexao->execute("SELECT id FROM cartoes ORDER BY id DESC LIMIT 1")->fetchColumn(0);
+        $antes = $this->listar()['resumo']['despesas'];
+
+        $pagamento = (new PagarFatura($this->gravar))->executar($cartao, new Date('2027-05-01'), [
+            'valor_centavos' => 4000,
+            'conta_id' => $this->ids['conta_inter'],
+            'data' => new Date('2027-05-14'),
+            'juros_centavos' => 0,
+            'juros_categoria_id' => null,
+            'chave_envio' => self::chave($this->envio++),
+        ]);
+
+        $itens = array_column($this->listar()['itens'], null, 'id');
+        $item = $itens[$pagamento['pagamento']->id];
+        $this->assertSame(
+            ['Pagamento da fatura', 'Fatura de maio', 'Conta inter para Cartão de exemplo', 4000, true],
+            [$item['titulo'], $item['detalhe'], $item['conta'], $item['valor'], $item['neutro']],
+        );
+        $this->assertSame($antes, $this->listar()['resumo']['despesas']);
     }
 
     public function testCadaParcelaContaNoGastoDoMesDela(): void

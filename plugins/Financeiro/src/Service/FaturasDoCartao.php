@@ -17,10 +17,13 @@ use Financeiro\Model\Entity\Cartao;
  *
  * - Total da fatura: o que as linhas do cartão com a fatura puseram nela, de lançamentos não
  *   excluídos, fora o que entrou por pagamento.
- * - Pago: o que entrou na fatura por pagamento (linha positiva de pagamento_fatura).
+ * - Pago: o que entrou na fatura por pagamento (pagamento_fatura): até o que saiu da conta.
+ * - Rolado: o restante de um pagamento parcial (HU-18), o que entrou nesta fatura além do que
+ *   saiu da conta. Na seguinte, ele e os juros contam como compra.
+ * - Falta: total − pago − rolado.
  * - Situação (Arquitetura, Cartões), pelas datas e pelos pagamentos: futura, aberta (a que
- *   recebe as compras de hoje), fechada (até o vencimento), atrasada, parcial ou paga. Fatura
- *   passada sem nada: vazia.
+ *   recebe as compras de hoje), fechada (até o vencimento), atrasada, parcial (paga em parte
+ *   ou com o restante levado adiante) ou paga. Fatura passada sem nada: vazia.
  */
 final class FaturasDoCartao
 {
@@ -71,7 +74,7 @@ final class FaturasDoCartao
      * As faturas em volta de um mês, da mais antiga à mais nova. Mês sem fatura gravada aparece
      * com as datas do ciclo e total zero.
      *
-     * @return list<array{id: int|null, mes: \Cake\I18n\Date, fecha_em: \Cake\I18n\Date, vence_em: \Cake\I18n\Date, total: int, pago: int, informado: int|null, situacao: string}>
+     * @return list<array{id: int|null, mes: \Cake\I18n\Date, fecha_em: \Cake\I18n\Date, vence_em: \Cake\I18n\Date, total: int, pago: int, rolado: int, falta: int, informado: int|null, situacao: string}>
      *   Informado: o total do aplicativo do banco, guardado em Conferir com o banco.
      */
     public function linhaDoTempo(Cartao $cartao, Date $centro, Date $hoje, int $antes = 2, int $depois = 2): array
@@ -88,9 +91,13 @@ final class FaturasDoCartao
                 'vence_em' => $ciclo->vencimento($mes),
                 'total' => 0,
                 'pago' => 0,
+                'rolado' => 0,
                 'informado' => null,
             ];
-            $linha[] = ['mes' => $mes] + $fatura + ['situacao' => self::situacao($mes, $fatura, $aberta, $hoje)];
+            $linha[] = ['mes' => $mes] + $fatura + [
+                'falta' => self::falta($fatura),
+                'situacao' => self::situacao($mes, $fatura, $aberta, $hoje),
+            ];
         }
 
         return $linha;
@@ -151,7 +158,70 @@ final class FaturasDoCartao
             ];
         }
 
+        // O restante de um pagamento parcial da fatura anterior e os juros (HU-18), no fim.
+        $anterior = Formatador::nomeDoMes($mes->firstOfMonth()->subMonths(1));
+        $pagamentos = $this->fetchTable('Financeiro.Lancamentos')->find()
+            ->contain(['Linhas'])
+            ->where([
+                'Lancamentos.deleted_at IS' => null,
+                'Lancamentos.tipo' => TipoLancamento::PagamentoFatura->value,
+                'Lancamentos.id IN' => $this->fetchTable('Financeiro.LinhasLancamento')->find()
+                    ->select(['LinhasLancamento.lancamento_id'])
+                    ->innerJoinWith('Faturas', fn(SelectQuery $faturas) => $faturas->where([
+                        'Faturas.cartao_id' => $cartao->id,
+                        'Faturas.mes' => $mes->firstOfMonth(),
+                    ]))
+                    ->where(['LinhasLancamento.conta_id' => $cartao->conta_id, 'LinhasLancamento.valor_centavos <' => 0]),
+            ])
+            ->orderBy(['Lancamentos.data' => 'ASC', 'Lancamentos.id' => 'ASC'])
+            ->all();
+        foreach ($pagamentos as $pagamento) {
+            $entrou = 0;
+            $juros = [];
+            foreach ($pagamento->linhas as $linha) {
+                if ($linha->conta_id === $cartao->conta_id && $linha->valor_centavos < 0) {
+                    $entrou -= $linha->valor_centavos;
+                } elseif ($linha->categoria_id !== null) {
+                    $juros[] = $linha;
+                }
+            }
+            $quando = Formatador::formatarData($pagamento->data);
+            $restante = $entrou - array_sum(array_map(fn($linha): int => $linha->valor_centavos, $juros));
+            if ($restante > 0) {
+                $compras[] = [
+                    'id' => $pagamento->id,
+                    'titulo' => "Restante da fatura de $anterior",
+                    'detalhe' => "Pagamento parcial em $quando",
+                    'valor' => $restante,
+                    'icone' => 'arrow-bend-down-right',
+                    'cor' => 'cinza',
+                ];
+            }
+            foreach ($juros as $linha) {
+                $categoria = $categorias[$linha->categoria_id] ?? null;
+                $aparencia = $categoria === null ? ['icone' => null, 'cor' => 'cinza'] : $lista->aparencia($categoria);
+                $compras[] = [
+                    'id' => $pagamento->id,
+                    'titulo' => $categoria->nome ?? 'Juros',
+                    'detalhe' => "$quando. Juros da fatura de $anterior",
+                    'valor' => $linha->valor_centavos,
+                    'icone' => $aparencia['icone'],
+                    'cor' => $aparencia['cor'],
+                ];
+            }
+        }
+
         return $compras;
+    }
+
+    /**
+     * A fatura que recebe um mês: as datas, o total, o pago, o rolado e o que falta.
+     *
+     * @return array{id: int|null, mes: \Cake\I18n\Date, fecha_em: \Cake\I18n\Date, vence_em: \Cake\I18n\Date, total: int, pago: int, rolado: int, falta: int, informado: int|null, situacao: string}
+     */
+    public function fatura(Cartao $cartao, Date $mes, Date $hoje): array
+    {
+        return $this->linhaDoTempo($cartao, $mes, $hoje, 0, 0)[0];
     }
 
     /**
@@ -206,7 +276,7 @@ final class FaturasDoCartao
         $proximas = 0;
         $devendo = 0;
         foreach ($this->movimentos($cartao) as $mes => $fatura) {
-            $falta = max(0, $fatura['total'] - $fatura['pago']);
+            $falta = self::falta($fatura);
             $devendo += $falta;
             $data = new Date($mes);
             if ($data->equals($mesDeHoje)) {
@@ -249,7 +319,15 @@ final class FaturasDoCartao
     }
 
     /**
-     * @param array{vence_em: \Cake\I18n\Date, total: int, pago: int} $fatura
+     * @param array{total: int, pago: int, rolado: int} $fatura
+     */
+    private static function falta(array $fatura): int
+    {
+        return max(0, $fatura['total'] - $fatura['pago'] - $fatura['rolado']);
+    }
+
+    /**
+     * @param array{vence_em: \Cake\I18n\Date, total: int, pago: int, rolado: int} $fatura
      */
     private static function situacao(Date $mes, array $fatura, Date $aberta, Date $hoje): string
     {
@@ -257,7 +335,7 @@ final class FaturasDoCartao
             $mes->greaterThan($aberta) => 'futura',
             $mes->equals($aberta) => 'aberta',
             $fatura['total'] <= 0 => $fatura['pago'] > 0 ? 'paga' : 'vazia',
-            $fatura['pago'] >= $fatura['total'] => 'paga',
+            self::falta($fatura) === 0 => $fatura['rolado'] > 0 ? 'parcial' : 'paga',
             $fatura['pago'] > 0 => 'parcial',
             !$fatura['vence_em']->lessThan($hoje) => 'fechada',
             default => 'atrasada',
@@ -272,7 +350,7 @@ final class FaturasDoCartao
     /**
      * As faturas gravadas do cartão, com o total e o pago de cada uma.
      *
-     * @return array<string, array{id: int, fecha_em: \Cake\I18n\Date, vence_em: \Cake\I18n\Date, total: int, pago: int, informado: int|null}> "AAAA-MM-01" => fatura.
+     * @return array<string, array{id: int, fecha_em: \Cake\I18n\Date, vence_em: \Cake\I18n\Date, total: int, pago: int, rolado: int, informado: int|null}> "AAAA-MM-01" => fatura.
      */
     private function movimentos(Cartao $cartao): array
     {
@@ -290,6 +368,7 @@ final class FaturasDoCartao
                 'vence_em' => $fatura->get('vence_em'),
                 'total' => 0,
                 'pago' => 0,
+                'rolado' => 0,
                 'informado' => $fatura->get('total_informado_centavos') === null ? null : (int)$fatura->get('total_informado_centavos'),
             ];
             $porId[(int)$fatura->get('id')] = $mes;
@@ -298,7 +377,7 @@ final class FaturasDoCartao
             return [];
         }
         $linhas = $this->fetchTable('Financeiro.LinhasLancamento')->find()
-            ->select(['LinhasLancamento.fatura_id', 'LinhasLancamento.valor_centavos', 'Lancamentos.tipo'])
+            ->select(['LinhasLancamento.lancamento_id', 'LinhasLancamento.fatura_id', 'LinhasLancamento.valor_centavos', 'Lancamentos.tipo'])
             ->innerJoinWith('Lancamentos', fn(SelectQuery $lancamentos) => $lancamentos->where(['Lancamentos.deleted_at IS' => null]))
             ->where([
                 'LinhasLancamento.conta_id' => $cartao->conta_id,
@@ -306,11 +385,37 @@ final class FaturasDoCartao
             ])
             ->disableHydration()
             ->all();
+        // Pagamento: o que saiu da conta é pago; o que entrou além disso é o restante levado
+        // para a fatura seguinte.
+        $daConta = [];
+        $doPagamento = array_values(array_unique(array_map(
+            fn(array $linha): int => (int)$linha['lancamento_id'],
+            array_filter($linhas->toList(), fn(array $linha): bool => $linha['_matchingData']['Lancamentos']['tipo'] === TipoLancamento::PagamentoFatura->value),
+        )));
+        if ($doPagamento !== []) {
+            $saidas = $this->fetchTable('Financeiro.LinhasLancamento')->find()
+                ->select(['LinhasLancamento.lancamento_id', 'LinhasLancamento.valor_centavos'])
+                ->where([
+                    'LinhasLancamento.lancamento_id IN' => $doPagamento,
+                    'LinhasLancamento.conta_id !=' => $cartao->conta_id,
+                    'LinhasLancamento.valor_centavos <' => 0,
+                ])
+                ->disableHydration()
+                ->all();
+            foreach ($saidas as $saida) {
+                $id = (int)$saida['lancamento_id'];
+                $daConta[$id] = ($daConta[$id] ?? 0) - (int)$saida['valor_centavos'];
+            }
+        }
         foreach ($linhas as $linha) {
             $mes = $porId[(int)$linha['fatura_id']];
             $valor = (int)$linha['valor_centavos'];
             if ($linha['_matchingData']['Lancamentos']['tipo'] === TipoLancamento::PagamentoFatura->value && $valor > 0) {
-                $faturas[$mes]['pago'] += $valor;
+                $id = (int)$linha['lancamento_id'];
+                $pago = min($valor, $daConta[$id] ?? 0);
+                $daConta[$id] = ($daConta[$id] ?? 0) - $pago;
+                $faturas[$mes]['pago'] += $pago;
+                $faturas[$mes]['rolado'] += $valor - $pago;
             } else {
                 $faturas[$mes]['total'] -= $valor;
             }

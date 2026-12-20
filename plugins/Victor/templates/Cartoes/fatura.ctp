@@ -27,12 +27,30 @@ $linhaDeResumo = fn(string $titulo, string $valor): string => $this->element('li
     'valor' => $valor,
     'atributos' => [],
 ]);
+if ($fatura['falta'] > 0 && $fatura['situacao'] !== 'futura') {
+    $this->start('acoes');
+    echo $this->element('botao', [
+        'texto' => 'Pagar fatura',
+        'variacao' => 'secundario',
+        'icone' => 'check-circle',
+        'imagem' => null,
+        'tipo' => 'button',
+        'url' => $endereco . $mes . '/pagar',
+        'desativado' => false,
+        'carregando' => false,
+        'atributos' => [],
+    ]);
+    $this->end();
+}
 $fechou = in_array($fatura['situacao'], ['aberta', 'futura'], true) ? 'Fecha em' : 'Fechou em';
 $resumo = '<p class="fatura__total">' . h($moeda($fatura['total'])) . '</p>'
     . '<div class="fatura__datas">'
     . $linhaDeResumo($fechou, Formatador::formatarData($fatura['fecha_em']))
     . $linhaDeResumo('Vence em', Formatador::formatarData($fatura['vence_em']))
     . $linhaDeResumo('Débito na', (string)($cartao->conta_pagamento?->nome ?? 'Conta não escolhida'))
+    . ($fatura['pago'] > 0 ? $linhaDeResumo('Pago', $moeda($fatura['pago'])) : '')
+    . ($fatura['rolado'] > 0 ? $linhaDeResumo('Passou para a seguinte', $moeda($fatura['rolado'])) : '')
+    . ($fatura['falta'] > 0 && $fatura['falta'] !== $fatura['total'] ? $linhaDeResumo('Falta pagar', $moeda($fatura['falta'])) : '')
     . '</div>';
 
 $informado = $fatura['informado'];

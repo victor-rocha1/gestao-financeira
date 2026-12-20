@@ -1342,3 +1342,20 @@ a.passos__titulo:hover {
         margin-inline: -16px;
     }
 }
+
+/* Pagar a fatura (HU-18): no padrão de Movimentar conta. */
+.pagar__falta {
+    margin: 0;
+    font: 400 16px/22px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.pagar__parcial {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}

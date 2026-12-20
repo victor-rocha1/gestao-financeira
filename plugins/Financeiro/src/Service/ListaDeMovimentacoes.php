@@ -626,6 +626,22 @@ final class ListaDeMovimentacoes
                     'conta' => $deUmaParaOutra ?? $item['conta'],
                     'neutro' => true,
                 ] + $item;
+            case TipoLancamento::PagamentoFatura->value:
+                // Pagamento (HU-18): da conta para o cartão, não é gasto. O valor é o que saiu
+                // da conta; restante e juros só mexem nas faturas (os juros contam como gasto
+                // pela linha da categoria).
+                $daConta = array_filter($saiu, fn($linha): bool => ($this->contas[$linha->conta_id]->tipo ?? null) !== TipoConta::Cartao->value);
+                $pago = -Dinheiro::somar(0, ...array_map(fn($linha): int => $linha->valor_centavos, $daConta));
+                $juros = $categoria === null ? '' : ', com juros';
+
+                return [
+                    'titulo' => 'Pagamento da fatura',
+                    'detalhe' => ($descricao ?? 'Fatura do cartão') . $juros,
+                    'conta' => $deUmaParaOutra ?? $item['conta'],
+                    'valor' => $pago,
+                    'neutro' => true,
+                    'icone' => 'credit-card',
+                ] + $item;
             case TipoLancamento::Ajuste->value:
                 return [
                     'titulo' => 'Ajuste de saldo',

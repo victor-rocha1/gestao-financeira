@@ -75,6 +75,8 @@ class RotasTest extends TestCase
             // Cartões (HU-15): cadastro, edição, arquivar e reativar.
             'cartoes/novo', 'cartoes/{id}/editar', 'cartoes/{id}/arquivar', 'cartoes/{id}/reativar',
             'cartoes/{id}', 'cartoes/{id}/faturas/{mes}', 'cartoes/{id}/faturas/{mes}/conferir',
+            // Pagar uma fatura (HU-18).
+            'cartoes/{id}/faturas/{mes}/pagar',
             // Compra no cartão (HU-16): a prévia das faturas no Lançar.
             'lancar/faturas'];
 

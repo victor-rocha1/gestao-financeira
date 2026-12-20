@@ -72,6 +72,13 @@ return function (RouteBuilder $routes): void {
         $rotas->post('/cartoes/{id}/faturas/{mes}/conferir', $cartoes + ['action' => 'conferir'])
             ->setPatterns(['id' => '[0-9]+', 'mes' => $mes])
             ->setPass(['id', 'mes']);
+        // Pagar uma fatura (HU-18).
+        $rotas->connect('/cartoes/{id}/faturas/{mes}/pagar', $cartoes + ['action' => 'pagar'], [
+            '_method' => ['GET', 'POST'],
+            'id' => '[0-9]+',
+            'mes' => $mes,
+            'pass' => ['id', 'mes'],
+        ]);
 
         // Categorias (HU-08). Uma página por categoria; as ações, só por POST.
         $categorias = ['controller' => 'Categorias', 'perfil' => 'pessoal'];

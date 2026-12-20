@@ -279,11 +279,101 @@ class CartoesControllerTest extends TestCase
         $this->assertFlashMessage('Informe o total como está no aplicativo do banco, por exemplo 1.321,00.');
     }
 
+    public function testFaturaComOQueFaltaTemOBotaoDePagar(): void
+    {
+        $id = $this->criarCartao();
+        $this->cenario($id);
+
+        $this->get(self::ENDERECO . "/$id/faturas/2027-05");
+        $this->assertSame(['Pagar fatura'], $this->textos($this->pagina(), "//a[@href='/pessoal/cartoes/$id/faturas/2027-05/pagar']"));
+
+        $this->get(self::ENDERECO . "/$id/faturas/2027-07");
+        $this->assertSame([], $this->nos($this->pagina(), "//a[contains(@href,'/pagar')]"));
+    }
+
+    public function testPagarAFaturaToda(): void
+    {
+        $id = $this->criarCartao();
+        $this->cenario($id);
+        $juros = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'grupo' => 'gasto', 'nome' => 'Juros e taxas']);
+        $pagar = self::ENDERECO . "/$id/faturas/2027-05/pagar";
+
+        $this->get($pagar);
+        $this->assertResponseOk();
+        $pagina = $this->pagina();
+        $this->assertSame(['Pagar fatura de maio'], $this->textos($pagina, '//h1'));
+        $this->assertCount(1, $this->nos($pagina, "//a[contains(@class,'topo__voltar')][@href='/pessoal/cartoes/$id/faturas/2027-05']"));
+        $this->assertSame(['Falta pagar R$ 599,10, vence em 16 de maio.'], $this->textos($pagina, "//*[contains(@class,'pagar__falta')]"));
+        $this->assertSame(['599,10'], array_map(fn($no): string => $no->getAttribute('value'), $this->nos($pagina, "//input[@name='valor']")));
+        $this->assertSame([(string)$this->ids['conta_inter']], array_map(fn($no): string => $no->getAttribute('value'), $this->nos($pagina, "//select[@name='conta_id']/option[@selected]")));
+        $this->assertSame(['2027-05-14'], array_map(fn($no): string => $no->getAttribute('value'), $this->nos($pagina, "//input[@name='data']")));
+        $this->assertSame([(string)$juros], array_map(fn($no): string => $no->getAttribute('value'), $this->nos($pagina, "//select[@name='juros_categoria_id']//option[@selected]")));
+        $chave = $this->nos($pagina, "//input[@name='chave_envio']")[0]->getAttribute('value');
+
+        $this->post($pagar, ['valor' => '599,10', 'conta_id' => (string)$this->ids['conta_inter'], 'data' => '2027-05-14', 'juros' => '', 'juros_categoria_id' => (string)$juros, 'chave_envio' => $chave]);
+
+        $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-05");
+        $this->assertFlashMessage('Fatura de maio paga com R$ 599,10.');
+        $this->assertSame(-59910, $this->saldo('inter'));
+        $this->get(self::ENDERECO . "/$id/faturas/2027-05");
+        $this->assertSame(['Maio R$ 599,10 Paga'], $this->textos($this->pagina(), "//*[contains(@class,'faixa-faturas')]//a[@aria-current='page']"));
+        $this->assertContains('Pago R$ 599,10', $this->textos($this->pagina(), "//section[@aria-labelledby='resumo-titulo']//*[contains(concat(' ',@class,' '),' linha ')]"));
+        $this->assertSame([], $this->nos($this->pagina(), "//a[contains(@href,'/pagar')]"));
+    }
+
+    public function testPagarParteComJuros(): void
+    {
+        $id = $this->criarCartao();
+        $this->cenario($id);
+        $juros = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'grupo' => 'gasto', 'nome' => 'Juros e taxas']);
+
+        $this->post(self::ENDERECO . "/$id/faturas/2027-05/pagar", [
+            'valor' => '400,00',
+            'conta_id' => (string)$this->ids['conta_inter'],
+            'data' => '2027-05-14',
+            'juros' => '12,50',
+            'juros_categoria_id' => (string)$juros,
+            'chave_envio' => self::chave(700),
+        ]);
+
+        $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-05");
+        $this->assertFlashMessage('Fatura de maio paga com R$ 400,00. R$ 199,10 passaram para a fatura de junho, com R$ 12,50 de juros.');
+        $this->get(self::ENDERECO . "/$id/faturas/2027-06");
+        $this->assertSame(['Junho R$ 293,60 Aberta'], $this->textos($this->pagina(), "//*[contains(@class,'faixa-faturas')]//a[@aria-current='page']"));
+        $this->assertSame(['Maio R$ 599,10 Parcial'], $this->textos($this->pagina(), "//*[contains(@class,'faixa-faturas')]//a[@href='/pessoal/cartoes/$id/faturas/2027-05']"));
+    }
+
+    public function testPagamentoComErroFicaNaTela(): void
+    {
+        $id = $this->criarCartao();
+        $this->cenario($id);
+        $pagar = self::ENDERECO . "/$id/faturas/2027-05/pagar";
+
+        $this->post($pagar, ['valor' => '700,00', 'conta_id' => '', 'data' => '2027-05-14', 'juros' => '', 'juros_categoria_id' => '', 'chave_envio' => self::chave(701)]);
+
+        $this->assertResponseOk();
+        $this->assertSame(
+            ['Maior que o que falta pagar: R$ 599,10.', 'Escolha a conta que paga a fatura.'],
+            $this->textos($this->pagina(), "//*[contains(@class,'campo__erro')]"),
+        );
+        $this->assertSame(0, $this->saldo('inter'));
+    }
+
+    public function testFaturaSemNadaAPagarVoltaParaAFatura(): void
+    {
+        $id = $this->criarCartao();
+
+        $this->get(self::ENDERECO . "/$id/faturas/2027-07/pagar");
+
+        $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-07");
+        $this->assertFlashMessage('Esta fatura não tem nada a pagar.');
+    }
+
     public function testCartaoEFaturaDeOutroPerfilNaoAbrem(): void
     {
         $id = $this->criarCartao('Cartão da empresa', 'perfil_vr');
 
-        foreach (["/$id", "/$id/faturas/2027-05"] as $caminho) {
+        foreach (["/$id", "/$id/faturas/2027-05", "/$id/faturas/2027-05/pagar"] as $caminho) {
             $this->get(self::ENDERECO . $caminho);
             $this->assertResponseCode(404, $caminho);
         }
