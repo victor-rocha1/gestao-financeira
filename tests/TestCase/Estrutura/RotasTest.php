@@ -71,7 +71,9 @@ class RotasTest extends TestCase
             'movimentacoes/{id}', 'movimentacoes/{id}/editar', 'movimentacoes/{id}/excluir',
             'lancamentos/{id}/restaurar', 'lancamentos/{id}/desfazer-edicao',
             // Abertura (HU-14).
-            'abertura', 'abertura/{passo}'];
+            'abertura', 'abertura/{passo}',
+            // Cartões (HU-15): cadastro, edição, arquivar e reativar.
+            'cartoes/novo', 'cartoes/{id}/editar', 'cartoes/{id}/arquivar', 'cartoes/{id}/reativar'];
 
         return array_merge(
             ['/pessoal', '/vr'],

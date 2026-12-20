@@ -995,6 +995,14 @@ button.linha {
     gap: 6px;
 }
 
+/* Dois campos lado a lado (Figma: Cartão e Parcelas no Lançar), também no celular. */
+.formulario__dupla {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+}
+
 .formulario__ajuda {
     margin: 0;
     font: 400 14px/20px var(--font-sans);

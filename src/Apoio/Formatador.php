@@ -43,6 +43,14 @@ final class Formatador
     }
 
     /**
+     * Centavos no formato de um campo de valor, sem o "R$": 150000 vira "1.500,00".
+     */
+    public static function formatarCampo(int $centavos): string
+    {
+        return str_replace(['R$', "\u{a0}", ' '], '', self::formatarMoeda($centavos));
+    }
+
+    /**
      * Dia e mês por extenso: "12 de maio".
      */
     public static function formatarData(Date $data): string

@@ -78,6 +78,23 @@ class ContasTable extends Table
     }
 
     /**
+     * A conta do cartão de crédito (HU-15): as mesmas regras, mas o tipo é sempre cartão.
+     *
+     * @param \Cake\Validation\Validator $validator
+     * @return \Cake\Validation\Validator
+     */
+    public function validationCartao(Validator $validator): Validator
+    {
+        $validator = $this->validationDefault($validator);
+        $validator->remove('tipo');
+
+        return $validator
+            ->requirePresence('tipo', 'create')
+            ->equals('tipo', TipoConta::Cartao->value, 'A conta do cartão é do tipo cartão.')
+            ->notEmptyString('nome', 'Dê um nome para o cartão.');
+    }
+
+    /**
      * Nome único no perfil (a consulta passa pelo filtro do perfil aberto) e, na pessoa, onde o
      * dinheiro dela está: um banco ou a carteira ativos do mesmo perfil.
      *

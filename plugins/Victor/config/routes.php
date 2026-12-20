@@ -47,6 +47,21 @@ return function (RouteBuilder $routes): void {
                 ->setPass(['id']);
         }
 
+        // Cartões (HU-15): a lista, o cadastro e a edição. Arquivar e reativar só por POST.
+        $cartoes = ['controller' => 'Cartoes', 'perfil' => 'pessoal'];
+        $rotas->get('/cartoes', $cartoes + ['action' => 'index']);
+        $rotas->connect('/cartoes/novo', $cartoes + ['action' => 'novo'], ['_method' => ['GET', 'POST']]);
+        $rotas->connect('/cartoes/{id}/editar', $cartoes + ['action' => 'editar'], [
+            '_method' => ['GET', 'POST'],
+            'id' => '[0-9]+',
+            'pass' => ['id'],
+        ]);
+        foreach (['arquivar', 'reativar'] as $acao) {
+            $rotas->post('/cartoes/{id}/' . $acao, $cartoes + ['action' => $acao])
+                ->setPatterns(['id' => '[0-9]+'])
+                ->setPass(['id']);
+        }
+
         // Categorias (HU-08). Uma página por categoria; as ações, só por POST.
         $categorias = ['controller' => 'Categorias', 'perfil' => 'pessoal'];
         $rotas->get('/categorias', $categorias + ['action' => 'index']);
