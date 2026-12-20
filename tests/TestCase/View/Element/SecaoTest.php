@@ -63,6 +63,18 @@ class SecaoTest extends TestCase
         $this->assertCount(1, $this->nos($this->secao(), "//section/h2"));
     }
 
+    /**
+     * Texto embaixo do título (Figma: "Usadas em Movimentar conta, Entrada." em Categorias).
+     */
+    public function testDescricaoEmbaixoDoTitulo(): void
+    {
+        $html = $this->secao(['descricao' => 'Usadas em <b>Entrada</b>.']);
+
+        $this->assertSame(['Usadas em <b>Entrada</b>.'], $this->textos($html, "//section/div[contains(@class,'secao__cabecalho')]/div/p[contains(@class,'secao__descricao')]"));
+        $this->assertCount(1, $this->nos($html, "//div[contains(@class,'secao__cabecalho')]/div/h2[@id='seguranca-titulo']"));
+        $this->assertCount(0, $this->nos($this->secao(), "//p[contains(@class,'secao__descricao')]"));
+    }
+
     public function testMedidasDoFigma(): void
     {
         $css = (string)file_get_contents(ROOT . DS . 'resources' . DS . 'css' . DS . 'componentes.css');

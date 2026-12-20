@@ -75,7 +75,8 @@ class ConfiguracoesTest extends TestCase
     public function testVariaveisDaTelaNaoMudamAsLinhas(): void
     {
         $view = new AppView();
-        $view->set(['tipo' => 'despesa', 'url' => '/outro', 'descricao' => 'Outra', 'cor' => 'rosa', 'atributos' => ['data-x' => '1']]);
+        $view->set(['tipo' => 'despesa', 'url' => '/outro', 'descricao' => 'Outra', 'cor' => 'rosa', 'atributos' => ['data-x' => '1'],
+            'valor' => 'R$ 1,00', 'complemento' => '<a>x</a>', 'icone' => 'car']);
 
         $this->assertSame($this->tela(), $this->tela($view));
     }

@@ -13,6 +13,8 @@ $bloco = fn(string $id, string $titulo, string $conteudo): string => $this->elem
     'id' => $id,
     'titulo' => $titulo,
     'conteudo' => $conteudo,
+    'complemento' => null,
+    'descricao' => null,
 ]);
 // O element() junta as variáveis da tela com as passadas: cada linha e cada botão levam todas
 // as chaves, para que uma variável da tela (url, tipo, descricao...) não os mude.
@@ -21,6 +23,7 @@ $linha = fn(array $dados): string => $this->element('linha', $dados + [
     'cor' => 'principal',
     'url' => null,
     'tipo' => null,
+    'valor' => null,
     'atributos' => [],
 ]);
 $botao = fn(array $dados): string => $this->element('botao', $dados + [

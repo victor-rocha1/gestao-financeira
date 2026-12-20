@@ -129,6 +129,29 @@ class LinhaTest extends TestCase
         $this->assertSame(['var(--cor-categoria-roxo-suave)', 'var(--cor-categoria-roxo)'], [$roxo['background'], $roxo['color']]);
     }
 
+    /**
+     * Entradas em Categorias (Figma): só o texto, sem ícone.
+     */
+    public function testLinhaSemIcone(): void
+    {
+        $html = $this->linha(['titulo' => 'Salário', 'icone' => null, 'url' => '/x']);
+
+        $this->assertCount(0, $this->nos($html, "//span[contains(@class,'linha__icone')]"));
+        $this->assertSame(['Salário'], $this->textos($html, "//*[contains(@class,'linha__titulo')]"));
+    }
+
+    /**
+     * As 7 cores de categoria (HU-08): a mesma bolinha em toda tela.
+     */
+    public function testCoresDeCategoria(): void
+    {
+        foreach (['azul', 'verde', 'roxo', 'rosa', 'laranja', 'petroleo', 'cinza'] as $cor) {
+            $this->assertCount(1, $this->nos($this->linha(['cor' => $cor]), "//span[contains(@class,'linha__icone--$cor')]"), $cor);
+            $regra = $this->regra(".linha__icone--$cor");
+            $this->assertSame(["var(--cor-categoria-$cor-suave)", "var(--cor-categoria-$cor)"], [$regra['background'], $regra['color']], $cor);
+        }
+    }
+
     public function testMedidasDoFigma(): void
     {
         $linha = $this->regra('.linha');

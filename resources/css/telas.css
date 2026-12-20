@@ -49,18 +49,21 @@
 }
 
 /*
- * Contas bancárias (HU-07; Figma: Co-contas-banca-rias e Ce-contas-banca-rias).
+ * Contas bancárias (HU-07) e Categorias (HU-08), com a mesma arrumação (Figma:
+ * Co-contas-banca-rias, Ce-contas-banca-rias, Co-categorias e Ce-categorias).
  * Computador: o painel do resumo e duas colunas (700 e 406). Celular: uma coluna, os blocos
  * de ponta a ponta com 12 de espaço.
  */
 .contas,
-.contas__coluna {
+.contas__coluna,
+.categorias__coluna {
     display: flex;
     flex-direction: column;
     gap: 18px;
 }
 
-.contas__colunas {
+.contas__colunas,
+.categorias {
     display: grid;
     gap: 18px;
 }
@@ -105,7 +108,8 @@
 }
 
 @media (min-width: 1024px) {
-    .contas__colunas {
+    .contas__colunas,
+    .categorias {
         grid-template-columns: minmax(0, 700fr) minmax(0, 406fr);
         align-items: start;
     }
@@ -115,12 +119,15 @@
     .contas,
     .contas__coluna,
     .contas__colunas,
-    .contas-formulario {
+    .contas-formulario,
+    .categorias,
+    .categorias__coluna {
         gap: 12px;
     }
 
     .contas,
-    .contas-formulario {
+    .contas-formulario,
+    .categorias {
         margin-inline: -16px;
     }
 
@@ -128,4 +135,10 @@
         border-radius: 0;
         padding: 16px 16px 18px;
     }
+}
+
+/* Nova subcategoria (HU-08): o campo embaixo da lista, depois do fio. */
+.categorias__nova {
+    padding-top: 16px;
+    box-shadow: inset 0 1px var(--cor-borda);
 }

@@ -69,7 +69,7 @@ $campos = $this->Form->create($conta, [
     . $this->Form->end();
 ?>
 <div class="contas-formulario">
-    <?= $this->element('secao', ['id' => 'dados-da-conta', 'titulo' => 'Dados da conta', 'conteudo' => $campos, 'complemento' => null]) ?>
+    <?= $this->element('secao', ['id' => 'dados-da-conta', 'titulo' => 'Dados da conta', 'conteudo' => $campos, 'complemento' => null, 'descricao' => null]) ?>
 
     <?php if (!$nova) : ?>
         <?php
@@ -107,7 +107,7 @@ $campos = $this->Form->create($conta, [
             . $botao(['texto' => 'Apagar', 'variacao' => 'perigo', 'tipo' => 'submit'])
             . $this->Form->end();
         ?>
-        <?= $this->element('secao', ['id' => 'arquivar-ou-apagar', 'titulo' => 'Arquivar ou apagar', 'conteudo' => $guardar, 'complemento' => null]) ?>
+        <?= $this->element('secao', ['id' => 'arquivar-ou-apagar', 'titulo' => 'Arquivar ou apagar', 'conteudo' => $guardar, 'complemento' => null, 'descricao' => null]) ?>
         <?= $this->element('modal', ['id' => 'confirmar-apagar-conta', 'titulo' => 'Apagar a conta?', 'conteudo' => $confirmar, 'vidro' => false]) ?>
     <?php endif; ?>
 </div>

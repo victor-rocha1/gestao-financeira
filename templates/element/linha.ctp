@@ -10,15 +10,17 @@
  * @var \App\View\AppView $this
  * @var string $titulo
  * @var string|null $descricao
- * @var string $icone Nome do ícone Phosphor
- * @var string $cor principal (padrão), petroleo, sucesso ou roxo, como no Figma
+ * @var string|null $icone Nome do ícone Phosphor. Vazio: só o texto (Figma: Entradas em Categorias)
+ * @var string $cor principal (padrão), sucesso ou uma das 7 cores de categoria (azul, verde, roxo,
+ *   rosa, laranja, petroleo, cinza)
  * @var string|null $valor Texto à direita (já formatado, como "R$ 900,00")
  * @var array|string|null $url
  * @var string|null $tipo submit ou button
  * @var array<string, string> $atributos Extras, como os do Alpine. Não trocam classe, tipo nem endereço.
  */
 $cor ??= 'principal';
-if (!in_array($cor, ['principal', 'petroleo', 'sucesso', 'roxo'], true)) {
+$cores = ['principal', 'sucesso', 'azul', 'verde', 'roxo', 'rosa', 'laranja', 'petroleo', 'cinza'];
+if (!in_array($cor, $cores, true)) {
     throw new InvalidArgumentException("Cor de linha desconhecida: $cor");
 }
 $tipo ??= null;
@@ -29,7 +31,9 @@ $extras = $this->Html->templater()->formatAttributes($atributos ?? [], ['class',
 
 ob_start();
 ?>
+    <?php if (!empty($icone)) : ?>
     <span class="linha__icone linha__icone--<?= $cor ?>"><?= $this->element('icone', ['nome' => $icone, 'preenchido' => true]) ?></span>
+    <?php endif; ?>
     <span class="linha__texto">
         <span class="linha__titulo"><?= h($titulo) ?></span>
         <?php if (!empty($descricao)) : ?>

@@ -29,6 +29,20 @@ return function (RouteBuilder $routes): void {
                 ->setPass(['id']);
         }
 
+        // Categorias (HU-08). Uma página por categoria; as ações, só por POST.
+        $categorias = ['controller' => 'Categorias', 'perfil' => 'pessoal'];
+        $rotas->get('/categorias', $categorias + ['action' => 'index']);
+        $rotas->connect('/categorias/{id}', $categorias + ['action' => 'editar'], [
+            '_method' => ['GET', 'POST'],
+            'id' => '[0-9]+',
+            'pass' => ['id'],
+        ]);
+        foreach (['subcategorias' => 'criarSubcategoria', 'arquivar' => 'arquivar', 'reativar' => 'reativar', 'apagar' => 'apagar'] as $caminho => $acao) {
+            $rotas->post('/categorias/{id}/' . $caminho, $categorias + ['action' => $acao])
+                ->setPatterns(['id' => '[0-9]+'])
+                ->setPass(['id']);
+        }
+
         // Seções que ainda mostram "Em breve": cada história troca a sua pela tela de verdade.
         foreach (array_keys(SecoesController::SECOES) as $secao) {
             $rotas->get('/' . $secao, ['controller' => 'Secoes', 'action' => 'emBreve', 'perfil' => 'pessoal', 'secao' => $secao]);

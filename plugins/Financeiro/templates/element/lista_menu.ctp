@@ -18,6 +18,7 @@
             // Todas as chaves: as variáveis da tela não podem mudar a linha.
             'descricao' => null,
             'tipo' => null,
+            'valor' => null,
             'atributos' => [],
         ]) ?>
     <?php endforeach; ?>

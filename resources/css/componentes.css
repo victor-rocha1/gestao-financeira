@@ -644,9 +644,20 @@ body {
     gap: 8px;
 }
 
-.secao__cabecalho .secao__titulo {
+.secao__cabecalho .secao__titulo,
+.secao__nome {
     flex: 1 1 0;
     min-width: 0;
+}
+
+.secao__nome .secao__titulo {
+    min-height: 24px;
+}
+
+.secao__descricao {
+    margin: 0;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
 }
 
 /* As linhas do corpo ficam coladas, separadas só pelo fio. */
@@ -710,6 +721,31 @@ button.linha {
 .linha__icone--petroleo {
     background: var(--cor-categoria-petroleo-suave);
     color: var(--cor-categoria-petroleo);
+}
+
+.linha__icone--azul {
+    background: var(--cor-categoria-azul-suave);
+    color: var(--cor-categoria-azul);
+}
+
+.linha__icone--verde {
+    background: var(--cor-categoria-verde-suave);
+    color: var(--cor-categoria-verde);
+}
+
+.linha__icone--rosa {
+    background: var(--cor-categoria-rosa-suave);
+    color: var(--cor-categoria-rosa);
+}
+
+.linha__icone--laranja {
+    background: var(--cor-categoria-laranja-suave);
+    color: var(--cor-categoria-laranja);
+}
+
+.linha__icone--cinza {
+    background: var(--cor-categoria-cinza-suave);
+    color: var(--cor-categoria-cinza);
 }
 
 .linha__icone--sucesso {

@@ -57,7 +57,10 @@ class RotasTest extends TestCase
 
         // Contas bancárias (HU-07): lista, cadastro e as ações de cada conta.
         $contas = ['contas-bancarias/nova', 'contas-bancarias/{id}/editar', 'contas-bancarias/{id}/arquivar',
-            'contas-bancarias/{id}/reativar', 'contas-bancarias/{id}/apagar'];
+            'contas-bancarias/{id}/reativar', 'contas-bancarias/{id}/apagar',
+            // Categorias (HU-08): a página de cada uma e as ações.
+            'categorias/{id}', 'categorias/{id}/subcategorias', 'categorias/{id}/arquivar',
+            'categorias/{id}/reativar', 'categorias/{id}/apagar'];
 
         return array_merge(
             ['/pessoal', '/vr'],

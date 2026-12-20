@@ -41,6 +41,7 @@ $bloco = fn(string $id, string $titulo, string $conteudo, ?string $complemento =
     'titulo' => $titulo,
     'conteudo' => $conteudo,
     'complemento' => $complemento,
+    'descricao' => null,
 ]);
 $editarBotao = fn(int $id, string $nome): string => $botao([
     'texto' => 'Editar',
