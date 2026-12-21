@@ -112,14 +112,19 @@ class SemSegredosNoRepositorioTest extends TestCase
     }
 
     /**
-     * @return array<string>
+     * O histórico inteiro do git, com as mudanças de cada commit. Lido uma vez só por rodada:
+     * são muitos megabytes, e os testes usam o mesmo texto.
+     *
+     * @param bool $semPacotes Sem o composer.lock e as licenças, que trazem e-mails de autores.
      */
-    private static function historico(): array
+    private static function historico(bool $semPacotes = false): string
     {
-        return [
-            self::git(['log', '--all', '-p', '-m', '--text', '--no-color', '--format=%B']),
-            self::git(['log', '--all', '-p', '-m', '--text', '--no-color', '--format=%B', '--', '.', ':(exclude)composer.lock', ':(exclude,icase)*license*']),
-        ];
+        static $lidos = [];
+
+        return $lidos[(int)$semPacotes] ??= self::git([
+            'log', '--all', '-p', '-m', '--text', '--no-color', '--format=%B',
+            ...($semPacotes ? ['--', '.', ':(exclude)composer.lock', ':(exclude,icase)*license*'] : []),
+        ]);
     }
 
     /**
@@ -131,7 +136,7 @@ class SemSegredosNoRepositorioTest extends TestCase
         if ($valores === []) {
             $this->markTestSkipped('Sem .env preenchido nesta máquina.');
         }
-        $textos = ['histórico do git' => self::historico()[0]];
+        $textos = ['histórico do git' => self::historico()];
         foreach (array_filter(explode("\n", self::git(['ls-files']))) as $arquivo) {
             $caminho = ROOT . DS . str_replace('/', DS, $arquivo);
             if (is_file($caminho)) {
@@ -177,10 +182,10 @@ class SemSegredosNoRepositorioTest extends TestCase
      */
     public function testNenhumSegredoNoHistorico(): void
     {
-        [$historico, $semPacotes] = self::historico();
+        $historico = self::historico();
         foreach (self::padroes() as $nome => $padrao) {
             $this->assertSame(0, preg_match($padrao, $historico), "$nome no histórico do git");
         }
-        $this->assertSame(0, preg_match(self::EMAIL, $semPacotes), 'e-mail pessoal no histórico do git');
+        $this->assertSame(0, preg_match(self::EMAIL, self::historico(true)), 'e-mail pessoal no histórico do git');
     }
 }
