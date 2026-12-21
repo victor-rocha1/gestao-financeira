@@ -874,6 +874,17 @@ button.linha {
     color: var(--cor-categoria-roxo);
 }
 
+/* A cor do banco (Figma: Investimentos). */
+.linha__icone--inter {
+    background: var(--cor-categoria-laranja-suave);
+    color: var(--cor-cartao-inter);
+}
+
+.linha__icone--bradesco {
+    background: var(--cor-cartao-bradesco-suave);
+    color: var(--cor-cartao-bradesco);
+}
+
 .linha__texto {
     display: flex;
     flex: 1 1 0;
@@ -894,6 +905,21 @@ button.linha {
 .linha__valor {
     flex-shrink: 0;
     font: 600 16px/24px var(--font-sans);
+    white-space: nowrap;
+}
+
+/* Valor com uma linha menor embaixo (Figma: o saldo e o que rendeu, em Investimentos). */
+.linha__valores {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+}
+
+.linha__complemento {
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
     white-space: nowrap;
 }
 
@@ -972,6 +998,10 @@ button.linha {
 
 .resumo__valor--principal {
     color: var(--cor-principal);
+}
+
+.resumo__valor--sucesso {
+    color: var(--cor-sucesso);
 }
 
 @media (max-width: 767.98px) {

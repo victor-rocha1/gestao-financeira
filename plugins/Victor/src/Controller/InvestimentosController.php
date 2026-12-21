@@ -19,8 +19,9 @@ use Financeiro\Model\Entity\Investimento;
 use Financeiro\Service\ListaDeInvestimentos;
 
 /**
- * Investimentos do perfil Pessoal: a lista, o cadastro, a edição, o arquivamento e a exclusão
- * com Desfazer (HU-21). Recebe e responde; quem grava é a Action CadastrarInvestimento.
+ * Investimentos do perfil Pessoal: o cadastro, a edição, o arquivamento e a exclusão com
+ * Desfazer (HU-21); a lista por banco e os detalhes (HU-22). Recebe e responde; quem grava é a
+ * Action CadastrarInvestimento e quem calcula é a ListaDeInvestimentos.
  */
 class InvestimentosController extends AppController
 {
@@ -35,8 +36,30 @@ class InvestimentosController extends AppController
         $this->set([
             'titulo' => 'Investimentos',
             'secao' => 'investimentos',
-            'investimentos' => $lista->ativos(),
+            'resumo' => $lista->resumo(Date::today()),
             'arquivados' => $lista->arquivados(),
+        ]);
+    }
+
+    /**
+     * Os detalhes de uma aplicação (HU-22). Excluída ou de outro perfil: 404.
+     *
+     * @param string $id
+     * @return void
+     */
+    public function ver(string $id): void
+    {
+        $detalhe = (new ListaDeInvestimentos())->detalhe((int)$id, Date::today());
+        /** @var \Financeiro\Model\Entity\Investimento $investimento */
+        $investimento = $detalhe['investimento'];
+        $banco = Banco::tryFrom((string)$investimento->conta?->banco);
+        $tipo = TipoInvestimento::tryFrom($investimento->tipo) ?? TipoInvestimento::Outro;
+        $this->set([
+            'titulo' => (string)$investimento->conta?->nome,
+            'subtitulo' => ($banco === null ? '' : 'Banco ' . $banco->rotulo() . ', ') . $tipo->rotulo(),
+            'secao' => 'investimentos',
+            'voltar' => self::LISTA,
+            'detalhe' => $detalhe,
         ]);
     }
 

@@ -5,14 +5,14 @@
  *
  * @var \App\View\AppView $this
  * @var list<array{rotulo: string, valor: string, cor?: string}> $itens Valor já formatado. Cor:
- *   texto (padrão), mae ou principal.
+ *   texto (padrão), mae, principal ou sucesso (o que rendeu, HU-22).
  */
 ?>
 <dl class="resumo">
     <?php foreach ($itens as $item) : ?>
         <?php
         $cor = $item['cor'] ?? 'texto';
-        if (!in_array($cor, ['texto', 'mae', 'principal'], true)) {
+        if (!in_array($cor, ['texto', 'mae', 'principal', 'sucesso'], true)) {
             throw new InvalidArgumentException("Cor de resumo desconhecida: $cor");
         }
         ?>

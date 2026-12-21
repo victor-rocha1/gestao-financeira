@@ -4,8 +4,11 @@ declare(strict_types=1);
 namespace Victor\Test\TestCase\Controller;
 
 use Cake\Chronos\Chronos;
+use Cake\I18n\Date;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
+use Financeiro\Action\GravarLancamento;
+use Financeiro\Model\PerfilAberto;
 use Financeiro\Test\TestCase\Action\DadosDoPerfilTrait;
 use Financeiro\Test\TestCase\View\LerHtmlTrait;
 use Financeiro\Test\TestCase\View\Element\MenuTest;
@@ -125,10 +128,10 @@ class InvestimentosControllerTest extends TestCase
         $this->assertSame(-50000, $this->saldo('inter'));
         $this->get(self::ENDERECO);
         $this->assertSame(
-            ['Aplicação de exemplo Objetivo de exemplo, CDB R$ 500,00'],
-            $this->textos("//section[@aria-labelledby='aplicacoes-titulo']//a[contains(@class,'linha')]"),
+            ['Aplicação de exemplo Objetivo de exemplo, sai no mesmo dia R$ 500,00 + R$ 0,00'],
+            $this->textos("//section[@aria-labelledby='banco-inter-titulo']//a[contains(@class,'linha')]"),
         );
-        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/investimentos/$id/editar']"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/investimentos/$id']"));
     }
 
     public function testEnvioRepetidoNaoDuplica(): void
@@ -166,7 +169,7 @@ class InvestimentosControllerTest extends TestCase
         $this->assertRedirect(self::ENDERECO);
         $this->assertFlashMessage('Investimento salvo.');
         $this->get(self::ENDERECO);
-        $this->assertSame(['Aplicação renomeada Ação R$ 500,00'], $this->textos("//section[@aria-labelledby='aplicacoes-titulo']//a[contains(@class,'linha')]"));
+        $this->assertSame(['Aplicação renomeada Ação R$ 500,00 + R$ 0,00'], $this->textos("//section[@aria-labelledby='banco-outros-titulo']//a[contains(@class,'linha')]"));
     }
 
     public function testObjetivoArquivadoNaoSePerdeAoSalvar(): void
@@ -191,7 +194,86 @@ class InvestimentosControllerTest extends TestCase
         $this->get(self::ENDERECO);
 
         $this->assertResponseOk();
-        $this->assertSame(['Aplicação de exemplo Objetivo de exemplo, Outro R$ 0,00'], $this->textos("//section[@aria-labelledby='aplicacoes-titulo']//a[contains(@class,'linha')]"));
+        $this->assertSame(['Aplicação de exemplo Objetivo de exemplo, sai no mesmo dia R$ 0,00 + R$ 0,00'], $this->textos("//section[@aria-labelledby='banco-inter-titulo']//a[contains(@class,'linha')]"));
+        $id = (int)$this->conexao->execute('SELECT MAX(id) FROM investimentos')->fetchColumn(0);
+        $this->get(self::ENDERECO . "/$id");
+        $this->assertResponseOk();
+        $this->assertSame(['Outro'], $this->textos("//dl[contains(@class,'detalhe__dados')]/div[dt='Tipo']/dd"));
+    }
+
+    private function rendimento(int $investimento, int $centavos, string $data): void
+    {
+        // A requisição anterior fecha o perfil: a gravação direta precisa dele aberto.
+        PerfilAberto::definir($this->ids['perfil_pessoal']);
+        $conta = (int)$this->conexao->execute('SELECT conta_id FROM investimentos WHERE id = ?', [$investimento])->fetchColumn(0);
+        $categoria = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'grupo' => 'rendimento', 'nome' => 'Rendimentos ' . $data]);
+        (new GravarLancamento(new Date('2027-05-14')))->criar([
+            'chave_envio' => self::chave(60 + (int)substr($data, -2)),
+            'tipo' => 'rendimento',
+            'data' => $data,
+            'valor_total_centavos' => abs($centavos),
+            'linhas' => [
+                ['conta_id' => $conta, 'valor_centavos' => $centavos],
+                ['categoria_id' => $categoria, 'valor_centavos' => -$centavos, 'competencia' => substr($data, 0, 8) . '01'],
+            ],
+        ]);
+    }
+
+    public function testTopoBancosEEvolucao(): void
+    {
+        $inter = $this->cadastrar(['data' => '2027-03-10']);
+        $this->rendimento($inter, 1250, '2027-05-12');
+        $this->cadastrar(['chave_envio' => self::chave(6), 'nome' => 'Aplicação no Bradesco', 'banco' => 'bradesco', 'tipo' => 'fundo_imobiliario', 'objetivo_id' => '', 'resgate' => 'outro', 'valor' => '300,00', 'conta_origem_id' => (string)$this->ids['conta_bradesco'], 'data' => '2027-04-01']);
+
+        $this->get(self::ENDERECO);
+
+        $this->assertResponseOk();
+        $this->assertSame(['Saldos informados por você em 12 de maio'], $this->textos("//p[contains(@class,'topo__subtitulo')]"));
+        $this->assertSame(['Seu saldo', 'Você aplicou', 'Rendeu até agora'], $this->textos("//*[contains(@class,'investimentos__painel')]//dt"));
+        $this->assertSame(['R$ 812,50', 'R$ 800,00', '+ R$ 12,50'], $this->textos("//*[contains(@class,'investimentos__painel')]//dd"));
+        $this->assertSame(['No Inter, R$ 512,50', 'No Bradesco, R$ 300,00', 'Evolução do seu saldo'], $this->textos("//h2[contains(@class,'secao__titulo')]"));
+        $this->assertSame(['Aplicação de exemplo Objetivo de exemplo, sai no mesmo dia R$ 512,50 + R$ 12,50'], $this->textos("//section[@aria-labelledby='banco-inter-titulo']//a[contains(@class,'linha')]"));
+        $this->assertSame(['Aplicação no Bradesco Fundo imobiliário R$ 300,00 + R$ 0,00'], $this->textos("//section[@aria-labelledby='banco-bradesco-titulo']//a[contains(@class,'linha')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//section[@aria-labelledby='banco-bradesco-titulo']//span[contains(@class,'linha__icone--bradesco')]/i[contains(@class,'ph-trend-up')]"));
+        $this->assertSame(['jan', 'fev', 'mar', 'abr', 'mai'], $this->textos("//*[contains(@class,'grafico-linha__meses')]/li"));
+        $this->assertSame(
+            'Seu saldo no fim de cada mês: jan R$ 0,00, fev R$ 0,00, mar R$ 500,00, abr R$ 800,00, mai R$ 812,50.',
+            $this->nos($this->pagina(), "//svg[contains(@class,'grafico-linha__plano')]")[0]->getAttribute('aria-label'),
+        );
+    }
+
+    public function testDetalheComRegistrosESobre(): void
+    {
+        $id = $this->cadastrar(['vence_em' => '2029-01-02', 'resgate' => 'no_vencimento']);
+        $this->rendimento($id, 2300, '2027-05-12');
+
+        $this->get(self::ENDERECO . "/$id");
+
+        $this->assertResponseOk();
+        $this->assertSame(['Aplicação de exemplo'], $this->textos('//h1'));
+        $this->assertSame(['Banco Inter, CDB'], $this->textos("//p[contains(@class,'topo__subtitulo')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[contains(@class,'topo__voltar')][@href='/pessoal/investimentos']"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/investimentos/$id/editar']"));
+        $this->assertSame(['R$ 523,00', 'R$ 500,00', '+ R$ 23,00 (4,6%)'], $this->textos("//*[contains(@class,'investimentos__painel')]//dd"));
+        $this->assertSame(
+            ['Saldo atualizado 12 de maio R$ 523,00 + R$ 23,00', 'Aporte 10 de maio, da Conta inter R$ 500,00'],
+            $this->textos("//section[@aria-labelledby='registros-titulo']//*[contains(@class,'linha')][not(ancestor::*[contains(@class,'linha')])]"),
+        );
+        $this->assertSame(
+            ['Objetivo Objetivo de exemplo', 'Tipo CDB', 'Resgate No vencimento', 'Vence em 2 de janeiro de 2029', 'Rendimento Bruto, informado por você'],
+            $this->textos("//dl[contains(@class,'detalhe__dados')]/div"),
+        );
+        $this->assertSame(['Investimentos'], $this->textos(MenuTest::LATERAL . "[@aria-current='page']"));
+    }
+
+    public function testDetalheSemRegistro(): void
+    {
+        $id = $this->cadastrar(['valor' => '']);
+
+        $this->get(self::ENDERECO . "/$id");
+
+        $this->assertResponseOk();
+        $this->assertSame(['Nenhum registro ainda.'], $this->textos("//*[contains(@class,'investimentos__nada')]"));
     }
 
     public function testComSaldoNaoArquiva(): void
@@ -211,7 +293,7 @@ class InvestimentosControllerTest extends TestCase
         $this->post(self::ENDERECO . "/$id/arquivar");
         $this->assertRedirect(self::ENDERECO);
         $this->get(self::ENDERECO);
-        $this->assertSame(['Aplicação de exemplo Objetivo de exemplo, CDB, arquivado'], $this->textos("//section[@aria-labelledby='arquivados-titulo']//a[contains(@class,'linha')]"));
+        $this->assertSame(['Aplicação de exemplo Objetivo de exemplo, sai no mesmo dia, arquivado'], $this->textos("//section[@aria-labelledby='arquivados-titulo']//a[contains(@class,'linha')]"));
         $this->assertSame(['Nenhum investimento ainda'], $this->textos("//*[contains(@class,'estado-vazio__titulo')]"));
 
         $this->post(self::ENDERECO . "/$id/reativar");
@@ -255,7 +337,7 @@ class InvestimentosControllerTest extends TestCase
         $this->assertFlashMessage('Exclusão desfeita.');
         $this->assertSame(-50000, $this->saldo('inter'));
         $this->get(self::ENDERECO);
-        $this->assertSame(['Aplicação de exemplo Objetivo de exemplo, CDB R$ 500,00'], $this->textos("//section[@aria-labelledby='aplicacoes-titulo']//a[contains(@class,'linha')]"));
+        $this->assertSame(['Aplicação de exemplo Objetivo de exemplo, sai no mesmo dia R$ 500,00 + R$ 0,00'], $this->textos("//section[@aria-labelledby='banco-inter-titulo']//a[contains(@class,'linha')]"));
     }
 
     public function testAcoesSoPorPost(): void
@@ -274,6 +356,8 @@ class InvestimentosControllerTest extends TestCase
         $id = $this->inserir('investimentos', ['perfil_id' => $this->ids['perfil_vr'], 'conta_id' => $conta, 'tipo' => 'cdb', 'resgate' => 'no_dia']);
 
         $this->get(self::ENDERECO . "/$id/editar");
+        $this->assertResponseCode(404);
+        $this->get(self::ENDERECO . "/$id");
         $this->assertResponseCode(404);
         $this->post(self::ENDERECO . "/$id/excluir");
         $this->assertResponseCode(404);

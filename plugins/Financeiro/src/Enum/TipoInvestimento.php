@@ -40,6 +40,18 @@ enum TipoInvestimento: string
     }
 
     /**
+     * Ícone na lista (Figma: Investimentos): o porquinho na renda fixa e a seta de alta na
+     * renda variável.
+     */
+    public function icone(): string
+    {
+        return match ($this) {
+            self::Acao, self::Cripto, self::FundoImobiliario => 'trend-up',
+            default => 'piggy-bank',
+        };
+    }
+
+    /**
      * @return array<string, string> Valor => rótulo, para o select.
      */
     public static function opcoes(): array

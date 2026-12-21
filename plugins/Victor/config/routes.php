@@ -103,6 +103,10 @@ return function (RouteBuilder $routes): void {
         $investimentos = ['controller' => 'Investimentos', 'perfil' => 'pessoal'];
         $rotas->get('/investimentos', $investimentos + ['action' => 'index']);
         $rotas->connect('/investimentos/novo', $investimentos + ['action' => 'novo'], ['_method' => ['GET', 'POST']]);
+        // Os detalhes de uma aplicação (HU-22).
+        $rotas->get('/investimentos/{id}', $investimentos + ['action' => 'ver'])
+            ->setPatterns(['id' => '[0-9]+'])
+            ->setPass(['id']);
         $rotas->connect('/investimentos/{id}/editar', $investimentos + ['action' => 'editar'], [
             '_method' => ['GET', 'POST'],
             'id' => '[0-9]+',

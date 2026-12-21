@@ -1213,6 +1213,142 @@ a.passos__titulo:hover {
     color: var(--cor-texto-secundario);
 }
 
+/*
+ * Investimentos (HU-22; Figma: Co-investimentos, Ce-investimentos e os detalhes): o painel do
+ * resumo e duas colunas (660 e 446). Celular: uma coluna, de ponta a ponta, 12 de espaço.
+ */
+.investimentos,
+.investimentos__coluna {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.investimentos__colunas {
+    display: grid;
+    gap: 18px;
+}
+
+.investimentos__painel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 22px;
+    border-radius: 16px;
+    background: var(--cor-painel);
+}
+
+.investimentos__nota,
+.investimentos__nada {
+    margin: 0;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+/* A nota embaixo do gráfico (Figma: "Inclui os aportes que você fez."). */
+.grafico-linha + .investimentos__nota {
+    margin-top: 14px;
+}
+
+.investimentos__nada {
+    padding: 10px 0;
+    box-shadow: inset 0 1px var(--cor-borda);
+}
+
+@media (min-width: 1024px) {
+    .investimentos__colunas {
+        grid-template-columns: minmax(0, 660fr) minmax(0, 446fr);
+        align-items: start;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .investimentos,
+    .investimentos__coluna,
+    .investimentos__colunas {
+        gap: 12px;
+    }
+
+    .investimentos {
+        margin-inline: -16px;
+    }
+
+    .investimentos__painel {
+        border-radius: 0;
+        padding: 16px;
+    }
+}
+
+/*
+ * Gráfico de linha por mês (HU-22; Figma: "Evolução do seu saldo"): a escala de 48 à esquerda,
+ * a grade de 164 de altura, a linha de 2 na cor principal e o ponto de 12 no último mês.
+ */
+.grafico-linha {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+}
+
+.grafico-linha__area {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    padding: 10px 0;
+}
+
+.grafico-linha__escala {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    /* A grade (164) mais meia linha de texto em cima e embaixo: cada rótulo no meio da sua linha. */
+    height: 184px;
+    margin: -10px 0;
+    padding: 0;
+    list-style: none;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+    white-space: nowrap;
+}
+
+.grafico-linha__plano {
+    display: block;
+    width: 100%;
+    height: 164px;
+    overflow: visible;
+}
+
+.grafico-linha__grade {
+    stroke: var(--cor-borda);
+    stroke-width: 1;
+}
+
+.grafico-linha__linha {
+    fill: none;
+    stroke: var(--cor-principal);
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.grafico-linha__ponto {
+    stroke: var(--cor-principal);
+    stroke-width: 12;
+    stroke-linecap: round;
+}
+
+.grafico-linha__meses {
+    display: flex;
+    margin: 0;
+    padding: 0 0 0 48px;
+    list-style: none;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.grafico-linha__meses li {
+    flex: 1 1 0;
+    text-align: center;
+}
+
 /* A fatura: os meses em volta, as compras e, ao lado, o resumo e a conferência. */
 .faixa-faturas__lista {
     display: grid;

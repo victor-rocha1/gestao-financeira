@@ -86,7 +86,9 @@ class RotasTest extends TestCase
             'lancar/faturas',
             // Investimentos (HU-21): cadastro, edição, arquivar, reativar, excluir e desfazer.
             'investimentos/novo', 'investimentos/{id}/editar', 'investimentos/{id}/arquivar',
-            'investimentos/{id}/reativar', 'investimentos/{id}/excluir', 'investimentos/{id}/restaurar'];
+            'investimentos/{id}/reativar', 'investimentos/{id}/excluir', 'investimentos/{id}/restaurar',
+            // Os detalhes de uma aplicação (HU-22).
+            'investimentos/{id}'];
 
         return array_merge(
             ['/pessoal', '/vr'],

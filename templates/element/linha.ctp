@@ -11,15 +11,16 @@
  * @var string $titulo
  * @var string|null $descricao
  * @var string|null $icone Nome do ícone Phosphor. Vazio: só o texto (Figma: Entradas em Categorias)
- * @var string $cor principal (padrão), sucesso ou uma das 7 cores de categoria (azul, verde, roxo,
- *   rosa, laranja, petroleo, cinza)
+ * @var string $cor principal (padrão), sucesso, uma das 7 cores de categoria (azul, verde, roxo,
+ *   rosa, laranja, petroleo, cinza) ou a de um banco (inter, bradesco)
  * @var string|null $valor Texto à direita (já formatado, como "R$ 900,00")
+ * @var string|null $complemento Linha menor embaixo do valor (Figma: "+ R$ 694,00" em Investimentos)
  * @var array|string|null $url
  * @var string|null $tipo submit ou button
  * @var array<string, string> $atributos Extras, como os do Alpine. Não trocam classe, tipo nem endereço.
  */
 $cor ??= 'principal';
-$cores = ['principal', 'sucesso', 'azul', 'verde', 'roxo', 'rosa', 'laranja', 'petroleo', 'cinza'];
+$cores = ['principal', 'sucesso', 'azul', 'verde', 'roxo', 'rosa', 'laranja', 'petroleo', 'cinza', 'inter', 'bradesco'];
 if (!in_array($cor, $cores, true)) {
     throw new InvalidArgumentException("Cor de linha desconhecida: $cor");
 }
@@ -46,6 +47,9 @@ $seta = $this->element('icone', ['nome' => 'caret-right']);
 $temValor = isset($valor) && $valor !== '';
 if ($temValor) {
     $seta = '<span class="linha__valor">' . h($valor) . '</span>';
+    if (!empty($complemento)) {
+        $seta = '<span class="linha__valores">' . $seta . ' <span class="linha__complemento">' . h($complemento) . '</span></span>';
+    }
 }
 ?>
 <?php if (!empty($url)) : ?>
