@@ -42,7 +42,7 @@ $dados = array_filter([
     'Data' => $data,
     'Conta' => $item['conta'],
     'Categoria' => $detalhe['categoria'],
-    'De quem é' => $item['marca'] ?? 'Meu',
+    'De quem é' => $item['marca'] ?? ($item['parte'] === null ? 'Meu' : "Meu, com {$item['parte']}"),
 ], fn($valor): bool => $valor !== null && $valor !== '');
 $valor = Formatador::formatarMoeda(abs($item['valor']));
 

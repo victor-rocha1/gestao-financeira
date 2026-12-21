@@ -136,6 +136,28 @@ final class SaldosDasContas
     }
 
     /**
+     * Se tirar (ou devolver, no Desfazer) o lançamento deixa negativo o dinheiro que uma pessoa
+     * tem guardado em alguma conta: ela já usou o que ele tinha posto lá (HU-25).
+     *
+     * @param bool $devolver Devolver um lançamento excluído, em vez de tirar.
+     */
+    public function faltariaDaPessoa(int $lancamentoId, bool $devolver): bool
+    {
+        $linhas = $this->fetchTable('Financeiro.LinhasLancamento')->find()
+            ->where(['LinhasLancamento.lancamento_id' => $lancamentoId, 'LinhasLancamento.guardado_em_conta_id IS NOT' => null])
+            ->all();
+        $guardado = $this->guardado();
+        foreach ($linhas as $linha) {
+            $mudanca = ($devolver ? -1 : 1) * $linha->get('valor_centavos');
+            if ($mudanca < 0 && ($guardado[$linha->get('conta_id')][$linha->get('guardado_em_conta_id')] ?? 0) + $mudanca < 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Bancos antes da carteira, cada grupo na ordem de cadastro. Arquivadas ficam de fora.
      *
      * @param array<int, \Financeiro\Model\Entity\Conta> $todas
@@ -183,7 +205,7 @@ final class SaldosDasContas
      *
      * @return array<int, array<int, int>> Conta da pessoa => [conta onde está => centavos].
      */
-    private function guardado(): array
+    public function guardado(): array
     {
         $query = $this->linhas()
             ->innerJoinWith('Contas', fn(SelectQuery $contas) => $contas->where(['Contas.tipo' => TipoConta::Pessoa->value]))

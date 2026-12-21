@@ -3,11 +3,13 @@
  * Investimentos (HU-21 e HU-22; Figma: Co-investimentos e Ce-investimentos): no topo, o seu
  * saldo, quanto aplicou e quanto rendeu; embaixo, as aplicações por banco, com o objetivo, o
  * saldo e o que rendeu, e ao lado a evolução do saldo no ano. Tocar numa aplicação abre os
- * detalhes. As arquivadas ficam no fim. A parte da sua mãe (barra dividida) chega na HU-25.
+ * detalhes. As arquivadas ficam no fim. Aplicação com parte de outra pessoa
+ * (HU-25) vira duas linhas, a sua e a dela, com a barra dividida no banco.
  *
  * @var \App\View\AppView $this
  * @var array<string, mixed> $resumo ListaDeInvestimentos::resumo()
  * @var list<array{investimento: \Financeiro\Model\Entity\Investimento, saldo: int, aplicado: int, rendeu: int}> $arquivados
+ * @var bool $umaPessoa Só uma pessoa cadastrada: é a mãe.
  * @var array<string, array{nome: string, saldo: int, desde: string, nomes: list<string>}> $categorias As do Atualizar saldo (HU-23).
  * @var \Financeiro\Form\SaldoDoInvestimentoForm $formDoSaldo
  * @var bool $abrirSaldo O modal abre sozinho (voltou com erro).
@@ -39,7 +41,7 @@ $bloco = fn(string $id, string $titulo, string $conteudo): string => $this->elem
     'complemento' => null,
     'descricao' => null,
 ]);
-$linhas = function (array $itens, bool $arquivados) use ($lista, $moeda, $sinal): string {
+$linhas = function (array $itens, bool $arquivados) use ($lista, $moeda, $sinal, $umaPessoa): string {
     $html = '';
     foreach ($itens as $item) {
         /** @var \Financeiro\Model\Entity\Investimento $investimento */
@@ -63,9 +65,11 @@ $linhas = function (array $itens, bool $arquivados) use ($lista, $moeda, $sinal)
         if ($arquivados) {
             $partes[] = 'arquivado';
         }
+        $nome = (string)$investimento->conta?->nome;
+        $dela = $arquivados ? null : $item['parte'];
         $html .= $this->element('linha', [
-            'titulo' => (string)$investimento->conta?->nome,
-            'descricao' => implode(', ', $partes),
+            'titulo' => $dela === null ? $nome : "$nome, sua parte",
+            'descricao' => $dela === null ? implode(', ', $partes) : (100 - $dela['porcentagem']) . '% da aplicação',
             'icone' => $arquivados ? 'archive' : $tipo->icone(),
             'cor' => $arquivados ? 'principal' : match (Banco::tryFrom((string)$investimento->conta?->banco)) {
                 Banco::Inter => 'inter',
@@ -74,10 +78,23 @@ $linhas = function (array $itens, bool $arquivados) use ($lista, $moeda, $sinal)
             },
             'url' => $arquivados ? "$lista/{$investimento->id}/editar" : "$lista/{$investimento->id}",
             'tipo' => null,
-            'valor' => $arquivados ? null : $moeda($item['saldo']),
-            'complemento' => $arquivados ? null : $sinal($item['rendeu']),
+            'valor' => $arquivados ? null : $moeda($item['saldo'] - ($dela['saldo'] ?? 0)),
+            'complemento' => $arquivados ? null : $sinal($item['rendeu'] - ($dela['rendeu'] ?? 0)),
             'atributos' => [],
         ]);
+        if ($dela !== null) {
+            $html .= $this->element('linha', [
+                'titulo' => $nome . ($umaPessoa ? ', da sua mãe' : ', de ' . $dela['nome']),
+                'descricao' => $dela['porcentagem'] . '%, fora do seu patrimônio',
+                'icone' => $tipo->icone(),
+                'cor' => 'petroleo',
+                'url' => "$lista/{$investimento->id}",
+                'tipo' => null,
+                'valor' => $moeda($dela['saldo']),
+                'complemento' => $sinal($dela['rendeu']),
+                'atributos' => [],
+            ]);
+        }
     }
 
     return $html;
@@ -120,8 +137,13 @@ $arquivadas = $arquivados === [] ? '' : $bloco('arquivados', 'Arquivados', $linh
                 <?php
                 $banco = Banco::tryFrom((string)$grupo['banco']);
                 $titulo = ($banco === null ? 'Em outros bancos' : 'No ' . $banco->rotulo()) . ', ' . $moeda($grupo['total']);
+                $delas = array_sum(array_column(array_filter(array_column($grupo['itens'], 'parte')), 'saldo'));
+                $barra = $delas === 0 ? '' : $this->element('Financeiro.barra_dividida', ['partes' => [
+                    ['valor' => $grupo['total'] - $delas, 'cor' => Banco::cor($grupo['banco'])],
+                    ['valor' => $delas, 'cor' => 'mae'],
+                ]]);
                 ?>
-                <?= $bloco('banco-' . ($grupo['banco'] ?? 'outros'), $titulo, $linhas($grupo['itens'], false)) ?>
+                <?= $bloco('banco-' . ($grupo['banco'] ?? 'outros'), $titulo, $barra . $linhas($grupo['itens'], false)) ?>
             <?php endforeach; ?>
             <?= $arquivadas ?>
         </div>

@@ -12,13 +12,15 @@ use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Enum\TipoLancamento;
 use Financeiro\Model\Entity\Lancamento;
 use Financeiro\Service\ListaDeInvestimentos;
+use Financeiro\Service\SaldosDasContas;
 
 /**
  * Atualizar o saldo de um investimento (HU-23), por categoria: o aplicativo do banco mostra o
  * saldo de cada uma (Casa ou carro, Viagens...). O saldo copiado, menos o saldo de agora da
  * categoria, entra como rendimento (positivo ou negativo) num lançamento só, com a categoria
  * principal do grupo rendimento. Não é receita. Com mais de uma aplicação na categoria, a
- * diferença se reparte pelo saldo de cada uma. Grava pela GravarLancamento (envio repetido recusado).
+ * diferença se reparte pelo saldo de cada uma; na que tem parte de outra pessoa (HU-25), a parte
+ * dela no que rendeu é dela, e só o resto entra como rendimento seu. Grava pela GravarLancamento (envio repetido recusado).
  *
  * Só o último saldo informado se exclui: tirar um do meio deixaria errados os que vieram depois.
  * Arquivada, nada muda: reative antes.
@@ -58,35 +60,46 @@ final class AtualizarSaldoDoInvestimento
                 Formatador::formatarData($grupo['desde']),
             ));
         }
-        $contas = $this->fetchTable('Financeiro.Investimentos')->find()
-            ->where(['Investimentos.id IN' => array_keys($grupo['aplicacoes'])])
-            ->all()
-            ->combine('id', 'conta_id')
-            ->toArray();
+        $aplicacoes = [];
+        foreach ((new ListaDeInvestimentos())->ativos() as $item) {
+            $aplicacoes[$item['investimento']->id] = $item;
+        }
         $linhas = [];
+        $meu = $diferenca;
         foreach (Dinheiro::repartir($diferenca, $grupo['aplicacoes']) as $id => $parte) {
-            if ($parte !== 0) {
-                $linhas[] = ['conta_id' => (int)$contas[$id], 'valor_centavos' => $parte];
+            if ($parte === 0) {
+                continue;
+            }
+            $investimento = $aplicacoes[$id]['investimento'];
+            $linhas[] = ['conta_id' => $investimento->conta_id, 'valor_centavos' => $parte];
+            $dela = $investimento->parteDaPessoa($parte, $aplicacoes[$id]['saldo'], $aplicacoes[$id]['parte']['saldo'] ?? 0);
+            if ($dela !== 0) {
+                $linhas[] = ['conta_id' => $investimento->pessoa_conta_id, 'valor_centavos' => -$dela, 'guardado_em_conta_id' => $investimento->conta_id];
+                $meu -= $dela;
             }
         }
         /** @var \Financeiro\Model\Table\CategoriasTable $categorias */
         $categorias = $this->fetchTable('Financeiro.Categorias');
 
-        return $categorias->getConnection()->transactional(fn(): Lancamento => $this->gravar->criar([
-            'chave_envio' => $chaveEnvio,
-            'tipo' => TipoLancamento::Rendimento->value,
-            'data' => $this->hoje,
-            'descricao' => $grupo['nome'],
-            'valor_total_centavos' => abs($diferenca),
-            'linhas' => [
-                ...$linhas,
-                [
+        return $categorias->getConnection()->transactional(function () use ($categorias, $chaveEnvio, $grupo, $diferenca, $linhas, $meu): Lancamento {
+            // Sem parte minha (um centavo que coube a ela), não há rendimento meu a lançar.
+            if ($meu !== 0) {
+                $linhas[] = [
                     'categoria_id' => $categorias->principalDoGrupo('rendimento', self::CATEGORIA),
-                    'valor_centavos' => -$diferenca,
+                    'valor_centavos' => -$meu,
                     'competencia' => $this->hoje->firstOfMonth(),
-                ],
-            ],
-        ]));
+                ];
+            }
+
+            return $this->gravar->criar([
+                'chave_envio' => $chaveEnvio,
+                'tipo' => TipoLancamento::Rendimento->value,
+                'data' => $this->hoje,
+                'descricao' => $grupo['nome'],
+                'valor_total_centavos' => abs($diferenca),
+                'linhas' => $linhas,
+            ]);
+        });
     }
 
     /**
@@ -107,6 +120,9 @@ final class AtualizarSaldoDoInvestimento
             ->all();
         foreach ($aplicacoes as $outra) {
             $this->conferirUltimo((int)$outra->get('id'), $lancamentoId);
+        }
+        if ((new SaldosDasContas())->faltariaDaPessoa($lancamentoId, false)) {
+            throw new InvestimentoRecusadoException(AplicarOuResgatar::DELA_JA_USADO);
         }
 
         return $this->gravar->excluir($lancamento->id, $lancamento->versao);
@@ -130,7 +146,8 @@ final class AtualizarSaldoDoInvestimento
             return;
         }
         $rendeu = $this->fetchTable('Financeiro.LinhasLancamento')->find()
-            ->where(['lancamento_id' => $lancamento->id, 'conta_id IS NOT' => null])
+            // Só as aplicações: a conta da pessoa (HU-25) tem outros lançamentos que não são destes.
+            ->where(['lancamento_id' => $lancamento->id, 'conta_id IS NOT' => null, 'guardado_em_conta_id IS' => null])
             ->all()
             ->combine('conta_id', 'valor_centavos')
             ->toArray();
@@ -151,6 +168,9 @@ final class AtualizarSaldoDoInvestimento
             if ($motivo !== null) {
                 throw new LancamentoRecusadoException("Já tem $motivo: não dá mais para desfazer.");
             }
+        }
+        if ((new SaldosDasContas())->faltariaDaPessoa($lancamento->id, $restaurar)) {
+            throw new LancamentoRecusadoException(AplicarOuResgatar::DELA_JA_USADO);
         }
     }
 

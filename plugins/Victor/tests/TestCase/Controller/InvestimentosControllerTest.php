@@ -8,6 +8,7 @@ use Cake\I18n\Date;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 use Financeiro\Action\GravarLancamento;
+use Financeiro\Action\MovimentarConta;
 use Financeiro\Model\PerfilAberto;
 use Financeiro\Test\TestCase\Action\DadosDoPerfilTrait;
 use Financeiro\Test\TestCase\View\Element\MenuTest;
@@ -132,6 +133,115 @@ class InvestimentosControllerTest extends TestCase
             $this->textos("//section[@aria-labelledby='banco-inter-titulo']//a[contains(@class,'linha')]"),
         );
         $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/investimentos/$id']"));
+    }
+
+    /**
+     * Uma aplicação de R$ 500,00 no Bradesco, 20% da Conta mae (HU-25).
+     */
+    private function cadastrarDividida(array $troca = []): int
+    {
+        PerfilAberto::definir($this->ids['perfil_pessoal']);
+        (new MovimentarConta(new GravarLancamento(new Date('2027-05-14'))))->entrada([
+            'valor_centavos' => 20000,
+            'data' => new Date('2027-05-02'),
+            'descricao' => null,
+            'chave_envio' => self::chave(90),
+            'conta_id' => $this->ids['conta_bradesco'],
+            'pessoa_id' => $this->ids['conta_mae'],
+        ]);
+
+        return $this->cadastrar($troca + [
+            'banco' => 'bradesco',
+            'objetivo_id' => '',
+            'conta_origem_id' => (string)$this->ids['conta_bradesco'],
+            'pessoa_conta_id' => (string)$this->ids['conta_mae'],
+            'parte_pessoa' => '20',
+        ]);
+    }
+
+    public function testParteDaPessoaApareceAParteEForaDoSeuPatrimonio(): void
+    {
+        $id = $this->cadastrarDividida();
+        $this->assertRedirect(self::ENDERECO);
+        $this->atualizarSaldo($id, ['saldo' => '520,00']);
+
+        $this->get(self::ENDERECO);
+
+        $this->assertSame(['R$ 416,00', 'R$ 400,00', '+ R$ 16,00'], $this->textos("//*[contains(@class,'investimentos__painel')]//dd"));
+        $banco = "//section[@aria-labelledby='banco-bradesco-titulo']";
+        $this->assertSame(['No Bradesco, R$ 520,00'], $this->textos("$banco//h2"));
+        $this->assertSame([
+            'Aplicação de exemplo, sua parte 80% da aplicação R$ 416,00 + R$ 16,00',
+            'Aplicação de exemplo, da sua mãe 20%, fora do seu patrimônio R$ 104,00 + R$ 4,00',
+        ], $this->textos("$banco//a[contains(@class,'linha')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), "$banco//*[contains(@class,'barra-dividida__parte--bradesco')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), "$banco//*[contains(@class,'barra-dividida__parte--mae')]"));
+
+        $this->get(self::ENDERECO . "/$id");
+        $this->assertSame(['Seu saldo', 'Você aplicou', 'Rendeu para você'], $this->textos("//*[contains(@class,'investimentos__painel')]//dt"));
+        $this->assertSame(['R$ 416,00', 'R$ 400,00', '+ R$ 16,00 (4,0%)'], $this->textos("//*[contains(@class,'investimentos__painel')]//dd"));
+        $this->assertSame(['A aplicação toda tem R$ 520,00: R$ 104,00 (20%) são da sua mãe.'], $this->textos("//*[contains(@class,'investimentos__painel')]//*[contains(@class,'investimentos__nota')]"));
+        $this->assertSame(['20% da aplicação, rendeu + R$ 4,00'], $this->textos("//dl[contains(@class,'detalhe__dados')]/div[dt='Da sua mãe']/dd"));
+
+        $this->get(self::ENDERECO . "/movimentar/resgatar?investimento=$id");
+        $this->assertSame(['Aplicação de exemplo, R$ 520,00 (20% da sua mãe)'], $this->textos("//select[@name='investimento_id']/option[@value='$id']"));
+
+        $this->get('/pessoal/contas-bancarias');
+        $this->assertResponseContains('Na aplicação Aplicação de exemplo');
+    }
+
+    public function testSemParteABarraNaoAparece(): void
+    {
+        $this->cadastrar();
+        $this->get(self::ENDERECO);
+        $this->assertCount(0, $this->nos($this->pagina(), "//*[contains(@class,'barra-dividida')]"));
+    }
+
+    public function testComMaisDeUmaPessoaDizONomeDela(): void
+    {
+        $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'pessoa', 'nome' => 'Outra pessoa']);
+        $this->cadastrarDividida();
+        $this->get(self::ENDERECO);
+        $this->assertSame(['Aplicação de exemplo, sua parte', 'Aplicação de exemplo, de Conta mae'], $this->textos("//section[@aria-labelledby='banco-bradesco-titulo']//*[contains(@class,'linha__titulo')]"));
+    }
+
+    public function testFormularioTemAParteEATravaComRegistros(): void
+    {
+        $this->get(self::ENDERECO . '/novo');
+        $this->assertSame(['Ninguém', 'Conta mae'], $this->textos("//select[@name='pessoa_conta_id']/option"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//input[@name='parte_pessoa']"));
+
+        $id = $this->cadastrarDividida(['valor' => '']);
+        $this->get(self::ENDERECO . "/$id/editar");
+        $this->assertSame(['Conta mae'], $this->textos("//select[@name='pessoa_conta_id']/option[@selected]"));
+
+        $outra = $this->cadastrar(['chave_envio' => self::chave(8), 'nome' => 'Com registro', 'pessoa_conta_id' => (string)$this->ids['conta_mae'], 'parte_pessoa' => '20', 'banco' => 'bradesco', 'conta_origem_id' => (string)$this->ids['conta_bradesco']]);
+        $this->get(self::ENDERECO . "/$outra/editar");
+        $this->assertCount(0, $this->nos($this->pagina(), "//form//*[@name='pessoa_conta_id' or @name='parte_pessoa']"));
+        $this->assertResponseContains('20% desta aplicação é da sua mãe.');
+    }
+
+    public function testSemPessoaCadastradaOFormularioNaoFalaDeParte(): void
+    {
+        $this->conexao->delete('contas', ['id' => $this->ids['conta_mae']]);
+        $this->get(self::ENDERECO . '/novo');
+        $this->assertCount(0, $this->nos($this->pagina(), "//form//*[@name='pessoa_conta_id' or @name='parte_pessoa']"));
+    }
+
+    public function testParteSemPorcentagemMostraOErroNoCampo(): void
+    {
+        $this->cadastrarDividida(['parte_pessoa' => '']);
+        $this->assertResponseOk();
+        $this->assertFlashMessage('Não foi salvo. Confira 1 campo.');
+        $this->assertResponseContains('Informe a parte dela, de 1 a 99.');
+    }
+
+    public function testSemDinheiroDelaNaContaDizOQueFazer(): void
+    {
+        $this->cadastrar(['pessoa_conta_id' => (string)$this->ids['conta_mae'], 'parte_pessoa' => '20']);
+        $this->assertResponseOk();
+        $this->assertResponseContains('Lance o dinheiro dela em Movimentar conta antes.');
+        $this->assertSame('0', (string)$this->conexao->execute('SELECT COUNT(*) FROM investimentos')->fetchColumn(0));
     }
 
     public function testEnvioRepetidoNaoDuplica(): void

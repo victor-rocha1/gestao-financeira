@@ -22,7 +22,10 @@ use Financeiro\Service\SaldosDasContas;
  * Cadastro das aplicações do perfil aberto (HU-21). A conta do tipo investimento (nome e banco)
  * e a linha de investimentos (tipo, objetivo, resgate e vencimento) são gravadas juntas, como
  * no cartão. O valor aplicado é opcional: com ele, sai de um banco ou da carteira num aporte,
- * gravado pela GravarLancamento na mesma transação. O saldo nunca é digitado nem editado.
+ * gravado pela AplicarOuResgatar na mesma transação. O saldo nunca é digitado nem editado.
+ *
+ * Parte da aplicação pode ser de outra pessoa (HU-25), em porcentagem. Ela só muda enquanto não
+ * há registros: depois, os que já foram divididos ficariam errados.
  *
  * Excluir é reversível: os registros do investimento saem dos cálculos (o dinheiro volta à
  * conta de onde saiu), a conta é arquivada e renomeada para liberar o nome, e o histórico
@@ -32,7 +35,7 @@ final class CadastrarInvestimento
 {
     use LocatorAwareTrait;
 
-    private const CAMPOS = ['tipo', 'objetivo_id', 'resgate', 'vence_em', 'conta'];
+    private const CAMPOS = ['tipo', 'objetivo_id', 'pessoa_conta_id', 'parte_pessoa', 'resgate', 'vence_em', 'conta'];
 
     /**
      * Campos digitados que voltam ao formulário quando há erro.
@@ -77,16 +80,13 @@ final class CadastrarInvestimento
                     return false;
                 }
                 if ($aplicacao !== null) {
-                    $this->gravar->criar([
+                    (new AplicarOuResgatar($this->gravar, $this->hoje))->aplicar([
                         'chave_envio' => $dados['chave_envio'] ?? null,
-                        'tipo' => TipoLancamento::Aporte->value,
                         'data' => $aplicacao['data'],
                         'descricao' => 'Aplicação inicial',
-                        'valor_total_centavos' => $aplicacao['valor'],
-                        'linhas' => [
-                            ['conta_id' => $aplicacao['origem'], 'valor_centavos' => -$aplicacao['valor']],
-                            ['conta_id' => $investimento->conta_id, 'valor_centavos' => $aplicacao['valor']],
-                        ],
+                        'valor_centavos' => $aplicacao['valor'],
+                        'conta_id' => $aplicacao['origem'],
+                        'investimento_id' => $investimento->id,
                     ]);
                 }
 
@@ -109,7 +109,8 @@ final class CadastrarInvestimento
     }
 
     /**
-     * Troca nome, banco, tipo, objetivo, resgate e vencimento. O saldo fica como está.
+     * Troca nome, banco, tipo, objetivo, resgate e vencimento e, sem registros, a parte de outra
+     * pessoa. O saldo fica como está.
      *
      * @param array<string, mixed> $dados
      * @throws \Cake\Datasource\Exception\RecordNotFoundException
@@ -117,6 +118,9 @@ final class CadastrarInvestimento
     public function editar(int $id, array $dados): Investimento
     {
         $investimento = $this->investimentos()->patchEntity($this->buscar($id), $this->preparar($dados, false), $this->opcoes(false));
+        if (($investimento->isDirty('pessoa_conta_id') || $investimento->isDirty('parte_pessoa')) && $this->temRegistros($investimento)) {
+            $investimento->setError('pessoa_conta_id', ['A parte não muda depois do primeiro registro. Se errou, exclua a aplicação e cadastre de novo.']);
+        }
         $this->devolverDigitados($investimento, $dados);
         if (!$investimento->hasErrors()) {
             $this->investimentos()->getConnection()->transactional(fn(): bool => (bool)$this->investimentos()->save($investimento));
@@ -124,6 +128,15 @@ final class CadastrarInvestimento
         $this->errosDaConta($investimento);
 
         return $investimento;
+    }
+
+    /**
+     * Se a aplicação já teve algum lançamento. O excluído conta: ele volta pelo Desfazer, com a
+     * divisão que tinha.
+     */
+    public function temRegistros(Investimento $investimento): bool
+    {
+        return $this->fetchTable('Financeiro.LinhasLancamento')->exists(['conta_id' => $investimento->conta_id]);
     }
 
     /**
@@ -152,6 +165,7 @@ final class CadastrarInvestimento
      * Tira o investimento e os registros dele. O Desfazer é o restaurar().
      *
      * @throws \Cake\Datasource\Exception\RecordNotFoundException
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException O dinheiro da pessoa ficaria negativo.
      */
     public function excluir(int $id): Investimento
     {
@@ -159,6 +173,7 @@ final class CadastrarInvestimento
         /** @var \Financeiro\Model\Entity\Conta $conta */
         $conta = $investimento->conta;
         $this->investimentos()->getConnection()->transactional(function () use ($investimento, $conta): void {
+            $guardado = (new SaldosDasContas())->guardado();
             $excluidos = [];
             $editados = [];
             foreach ($this->registros($conta->id) as $lancamento) {
@@ -171,6 +186,7 @@ final class CadastrarInvestimento
                 $this->gravar->excluir($lancamento->id, $lancamento->versao);
                 $excluidos[] = $lancamento->id;
             }
+            $this->conferirPessoas($guardado);
             $antes = $this->retrato($investimento);
             $conta->set('nome', sprintf('%s (excluído %d)', mb_substr($conta->nome, 0, 60), $investimento->id));
             $conta->set('arquivada_em', $conta->arquivada_em ?? $this->agora);
@@ -209,6 +225,7 @@ final class CadastrarInvestimento
         /** @var \Financeiro\Model\Entity\Conta $conta */
         $conta = $investimento->conta;
         $investimentos->getConnection()->transactional(function () use ($investimento, $conta, $antes): void {
+            $guardado = (new SaldosDasContas())->guardado();
             $retrato = $this->retrato($investimento);
             $conta->set('nome', $antes['nome']);
             $conta->set('arquivada_em', $antes['arquivada_em'] === null ? null : new DateTime($antes['arquivada_em']));
@@ -235,12 +252,31 @@ final class CadastrarInvestimento
                 }
                 $this->gravar->desfazerEdicao($lancamento->id, $lancamento->versao);
             }
+            $this->conferirPessoas($guardado);
             $investimento->set('excluida_em', null);
             $this->investimentos()->saveOrFail($investimento);
             $this->registrar('desfez', $investimento->id, $retrato, $this->retrato($investimento));
         });
 
         return $investimento;
+    }
+
+    /**
+     * Recusa (e desfaz a transação) se o dinheiro de uma pessoa ficou negativo em alguma conta:
+     * ela já usou o que saiu desta aplicação ou o que estava no banco (HU-25).
+     *
+     * @param array<int, array<int, int>> $antes SaldosDasContas::guardado() antes de mexer.
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     */
+    private function conferirPessoas(array $antes): void
+    {
+        foreach ((new SaldosDasContas())->guardado() as $pessoa => $porConta) {
+            foreach ($porConta as $conta => $valor) {
+                if ($valor < 0 && $valor < ($antes[$pessoa][$conta] ?? 0)) {
+                    throw new LancamentoRecusadoException(AplicarOuResgatar::DELA_JA_USADO);
+                }
+            }
+        }
     }
 
     /**
@@ -252,7 +288,7 @@ final class CadastrarInvestimento
     {
         /** @var \Financeiro\Model\Entity\Investimento */
         return $this->investimentos()->find('naoExcluidos')
-            ->contain(['Contas', 'Objetivos'])
+            ->contain(['Contas', 'Objetivos', 'Pessoas'])
             ->where(['Investimentos.id' => $id])
             ->firstOrFail();
     }
@@ -274,7 +310,7 @@ final class CadastrarInvestimento
             'objetivo_id' => $dados['objetivo_id'] ?? null,
             'resgate' => $dados['resgate'] ?? null,
             'vence_em' => $dados['vence_em'] ?? null,
-        ];
+        ] + array_intersect_key($dados, ['pessoa_conta_id' => 1, 'parte_pessoa' => 1]);
     }
 
     /**
@@ -364,7 +400,8 @@ final class CadastrarInvestimento
     }
 
     /**
-     * O rendimento repartido entre aplicações (HU-23) sem a parte de uma conta, para editar.
+     * O rendimento repartido entre aplicações (HU-23) sem a parte de uma conta, para editar. O que
+     * é de outra pessoa (HU-25) sai só do que está guardado nesta conta.
      * Vazio se o lançamento é de outro tipo ou só desta conta: esse sai inteiro.
      *
      * @return array<string, mixed>|null
@@ -375,17 +412,26 @@ final class CadastrarInvestimento
             return null;
         }
         $total = 0;
+        $meu = 0;
         $contas = [];
+        $daPessoa = [];
         $categoria = null;
         foreach ($lancamento->linhas as $linha) {
             if ($linha->categoria_id !== null) {
                 $categoria = $linha;
+            } elseif ($linha->guardado_em_conta_id !== null) {
+                if ($linha->guardado_em_conta_id !== $contaId) {
+                    $daPessoa[] = ['conta_id' => $linha->conta_id, 'valor_centavos' => $linha->valor_centavos, 'guardado_em_conta_id' => $linha->guardado_em_conta_id];
+                    $meu += $linha->valor_centavos;
+                }
             } elseif ($linha->conta_id !== $contaId) {
                 $contas[] = ['conta_id' => $linha->conta_id, 'valor_centavos' => $linha->valor_centavos];
                 $total += $linha->valor_centavos;
+                $meu += $linha->valor_centavos;
             }
         }
-        if ($contas === [] || $categoria === null) {
+        // Sem categoria, o rendimento coube todo à pessoa (HU-25): o que sobra também é dela.
+        if ($contas === []) {
             return null;
         }
 
@@ -396,7 +442,8 @@ final class CadastrarInvestimento
             'valor_total_centavos' => abs($total),
             'linhas' => [
                 ...$contas,
-                ['categoria_id' => $categoria->categoria_id, 'valor_centavos' => -$total, 'competencia' => $categoria->competencia],
+                ...$daPessoa,
+                ...($meu === 0 || $categoria === null ? [] : [['categoria_id' => $categoria->categoria_id, 'valor_centavos' => -$meu, 'competencia' => $categoria->competencia]]),
             ],
         ];
     }

@@ -3,7 +3,8 @@
  * Formulário de investimento (HU-21): novo e edição. O Figma não tem esta tela: segue o
  * formulário de cartão e de Contas bancárias. No novo, o valor aplicado e a conta de onde saiu
  * (opcional: o dinheiro de antes de 2027 entra pela Abertura). Na edição, o saldo não aparece
- * para editar: muda pelos registros. Embaixo: arquivar (sem saldo) ou reativar, e excluir.
+ * para editar: muda pelos registros. A parte de outra pessoa (HU-25) só se escolhe antes do
+ * primeiro registro: depois, aparece em texto. Embaixo: arquivar (sem saldo) ou reativar, e excluir.
  *
  * @var \App\View\AppView $this
  * @var \Financeiro\Model\Entity\Investimento $investimento
@@ -13,6 +14,9 @@
  * @var array<string, string> $tipos
  * @var array<string, string> $resgates
  * @var array<int, string> $objetivos Categorias do grupo objetivo.
+ * @var array<int, string> $pessoas Quem pode ter parte na aplicação.
+ * @var bool $umaPessoa Só uma pessoa cadastrada: é a mãe.
+ * @var bool $parteTravada A aplicação já tem registros: a parte não muda mais.
  * @var array<int, string> $contasOrigem Bancos e carteira ativos do perfil.
  */
 use Cake\I18n\Date;
@@ -83,6 +87,34 @@ $campos = $this->Form->create($investimento, [
         'required' => false,
     ])
     . '</div>';
+
+if ($parteTravada && $investimento->parte_pessoa !== null) {
+    $campos .= '<p class="formulario__ajuda">' . h($investimento->parte_pessoa . '% desta aplicação é '
+        . ($umaPessoa ? 'da sua mãe' : 'de ' . $investimento->pessoa?->nome)
+        . '. A parte não muda depois do primeiro registro. Se errou, exclua a aplicação e cadastre de novo.') . '</p>';
+} elseif ($parteTravada && $pessoas !== []) {
+    $campos .= '<p class="formulario__ajuda">Toda sua. A parte de outra pessoa só se marca antes do primeiro registro.</p>';
+} elseif ($pessoas !== []) {
+    $campos .= '<div class="formulario__dupla">'
+        . $this->Form->control('pessoa_conta_id', [
+            'type' => 'select',
+            'label' => 'Parte de outra pessoa',
+            'options' => $pessoas,
+            'empty' => 'Ninguém',
+            'required' => false,
+        ])
+        . $this->Form->control('parte_pessoa', [
+            'type' => 'text',
+            'label' => 'Parte dela (%)',
+            'inputmode' => 'numeric',
+            'maxlength' => 2,
+            'placeholder' => 'Exemplo: 20',
+            'autocomplete' => 'off',
+            'required' => false,
+        ])
+        . '</div>'
+        . '<p class="formulario__ajuda">A parte dela no saldo e no rendimento fica fora do seu patrimônio. Não muda depois do primeiro registro.</p>';
+}
 
 if ($novo) {
     $campos .= $this->Form->control('valor', [

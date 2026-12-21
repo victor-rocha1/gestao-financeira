@@ -116,7 +116,8 @@ final class CadastrarConta
     }
 
     /**
-     * Linhas na conta ou guardadas nela, reservas nela, ou pessoa que guarda dinheiro nela.
+     * Linhas na conta ou guardadas nela, reservas nela, pessoa que guarda dinheiro nela ou parte
+     * dela num investimento (HU-25).
      */
     private function temMovimentacao(int $id): bool
     {
@@ -129,7 +130,8 @@ final class CadastrarConta
             $linhas->aliasField('guardado_em_conta_id') => $id,
         ]])
             || $reservas->exists([$reservas->aliasField('conta_id') => $id])
-            || $contas->exists([$contas->aliasField('guardado_em_conta_id') => $id]);
+            || $contas->exists([$contas->aliasField('guardado_em_conta_id') => $id])
+            || $this->fetchTable('Financeiro.Investimentos')->exists(['pessoa_conta_id' => $id]);
     }
 
     /**

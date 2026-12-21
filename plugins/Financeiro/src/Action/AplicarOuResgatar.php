@@ -8,8 +8,10 @@ use Cake\I18n\Date;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Enum\TipoLancamento;
+use Financeiro\Model\Entity\Investimento;
 use Financeiro\Model\Entity\Lancamento;
 use Financeiro\Service\ListaDeInvestimentos;
+use Financeiro\Service\SaldosDasContas;
 
 /**
  * Aplicar e resgatar (HU-24): o dinheiro vai de um banco ou da carteira para a aplicação e
@@ -20,12 +22,20 @@ use Financeiro\Service\ListaDeInvestimentos;
  * saldo informado (HU-23), que já contou com tudo o que veio antes dele. Valem também ao
  * excluir e ao desfazer.
  *
+ * Quando parte da aplicação é de outra pessoa (HU-25), a parte dela no valor vai junto: sai do
+ * dinheiro dela guardado na conta e fica guardado na aplicação, ou o contrário.
+ *
  * Campos: `valor_centavos`, `data` (Date), `descricao`, `conta_id`, `investimento_id` e
  * `chave_envio`.
  */
 final class AplicarOuResgatar
 {
     use LocatorAwareTrait;
+
+    /**
+     * A recusa quando o dinheiro da pessoa que tem parte na aplicação ficaria negativo (HU-25).
+     */
+    public const DELA_JA_USADO = 'O dinheiro dela já foi usado depois disto: exclua antes a retirada ou o resgate dela.';
 
     public function __construct(private readonly GravarLancamento $gravar, private readonly Date $hoje)
     {
@@ -42,11 +52,21 @@ final class AplicarOuResgatar
     {
         $detalhe = $this->conferirAplicacao($dados);
         $valor = $dados['valor_centavos'];
+        $dela = $this->parteDela($detalhe, $valor);
+        if ($dela !== 0) {
+            $guardado = (new SaldosDasContas())->disponivel($dados['conta_id'], $detalhe['investimento']->pessoa_conta_id);
+            if ($dela > $guardado) {
+                throw new LancamentoRecusadoException(sprintf(
+                    'A parte dela nesta aplicação é %s (%d%%), e ela tem %s em %s. Lance o dinheiro dela em Movimentar conta antes.',
+                    Formatador::formatarMoeda($dela),
+                    $detalhe['investimento']->parte_pessoa,
+                    Formatador::formatarMoeda(max(0, $guardado)),
+                    $this->fetchTable('Financeiro.Contas')->get($dados['conta_id'])->get('nome'),
+                ));
+            }
+        }
 
-        return $this->criar(TipoLancamento::Aporte, $dados, [
-            ['conta_id' => $dados['conta_id'], 'valor_centavos' => -$valor],
-            ['conta_id' => $detalhe['investimento']->conta_id, 'valor_centavos' => $valor],
-        ]);
+        return $this->criar(TipoLancamento::Aporte, $dados, $detalhe['investimento'], $valor, $dela);
     }
 
     /**
@@ -68,10 +88,7 @@ final class AplicarOuResgatar
             ));
         }
 
-        return $this->criar(TipoLancamento::Resgate, $dados, [
-            ['conta_id' => $detalhe['investimento']->conta_id, 'valor_centavos' => -$valor],
-            ['conta_id' => $dados['conta_id'], 'valor_centavos' => $valor],
-        ]);
+        return $this->criar(TipoLancamento::Resgate, $dados, $detalhe['investimento'], -$valor, $this->parteDela($detalhe, -$valor));
     }
 
     /**
@@ -111,8 +128,7 @@ final class AplicarOuResgatar
                 if ($menorSaldo !== null && $menorSaldo - $registro['valor'] < 0 && $registro['valor'] > 0) {
                     throw new LancamentoRecusadoException('Tem um resgate depois desta aplicação: exclua o resgate antes.');
                 }
-
-                return;
+                break;
             }
             if ($registro['tipo'] === TipoLancamento::Rendimento->value) {
                 throw new LancamentoRecusadoException(sprintf(
@@ -121,6 +137,9 @@ final class AplicarOuResgatar
                 ));
             }
             $menorSaldo = min($menorSaldo ?? $registro['saldo'], $registro['saldo']);
+        }
+        if ((new SaldosDasContas())->faltariaDaPessoa($lancamento->id, false)) {
+            throw new LancamentoRecusadoException(self::DELA_JA_USADO);
         }
     }
 
@@ -149,6 +168,9 @@ final class AplicarOuResgatar
             && $lancamento->valor_total_centavos > $this->saldoDesde($detalhe['registros'], $lancamento->data, $lancamento->id)
         ) {
             throw new LancamentoRecusadoException('O saldo da aplicação já não cobre este resgate: não dá mais para desfazer.');
+        }
+        if ((new SaldosDasContas())->faltariaDaPessoa($lancamento->id, true)) {
+            throw new LancamentoRecusadoException(self::DELA_JA_USADO);
         }
     }
 
@@ -230,11 +252,31 @@ final class AplicarOuResgatar
     }
 
     /**
-     * @param array<string, mixed> $dados
-     * @param list<array<string, mixed>> $linhas
+     * Quanto da mudança no saldo da aplicação é da pessoa que tem parte nela (HU-25).
+     *
+     * @param array<string, mixed> $detalhe ListaDeInvestimentos::detalhe()
      */
-    private function criar(TipoLancamento $tipo, array $dados, array $linhas): Lancamento
+    private function parteDela(array $detalhe, int $variacao): int
     {
+        return $detalhe['investimento']->parteDaPessoa($variacao, $detalhe['saldo'], $detalhe['parte']['saldo'] ?? 0);
+    }
+
+    /**
+     * @param array<string, mixed> $dados
+     * @param int $variacao Quanto o saldo da aplicação muda; a conta muda o contrário.
+     * @param int $dela Quanto dessa mudança é da pessoa.
+     */
+    private function criar(TipoLancamento $tipo, array $dados, Investimento $investimento, int $variacao, int $dela): Lancamento
+    {
+        $linhas = [
+            ['conta_id' => $dados['conta_id'], 'valor_centavos' => -$variacao],
+            ['conta_id' => $investimento->conta_id, 'valor_centavos' => $variacao],
+        ];
+        if ($dela !== 0) {
+            $linhas[] = ['conta_id' => $investimento->pessoa_conta_id, 'valor_centavos' => $dela, 'guardado_em_conta_id' => $dados['conta_id']];
+            $linhas[] = ['conta_id' => $investimento->pessoa_conta_id, 'valor_centavos' => -$dela, 'guardado_em_conta_id' => $investimento->conta_id];
+        }
+
         return $this->gravar->criar([
             'chave_envio' => $dados['chave_envio'],
             'tipo' => $tipo->value,

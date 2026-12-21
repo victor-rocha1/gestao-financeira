@@ -18,6 +18,7 @@ use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Enum\Banco;
 use Financeiro\Enum\ResgateInvestimento;
+use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoInvestimento;
 use Financeiro\Form\AplicacaoForm;
 use Financeiro\Form\SaldoDoInvestimentoForm;
@@ -28,7 +29,8 @@ use Financeiro\Service\SaldosDasContas;
 /**
  * Investimentos do perfil Pessoal: o cadastro, a edição, o arquivamento e a exclusão com
  * Desfazer (HU-21); a lista por banco e os detalhes (HU-22); o Atualizar saldo e a exclusão do
- * último saldo, com Desfazer (HU-23); aplicar e resgatar (HU-24). Recebe e responde; quem grava
+ * último saldo, com Desfazer (HU-23); aplicar e resgatar (HU-24); a parte de outra pessoa
+ * (HU-25). Recebe e responde; quem grava
  * são as Actions CadastrarInvestimento, AtualizarSaldoDoInvestimento e AplicarOuResgatar e quem
  * calcula é a ListaDeInvestimentos.
  */
@@ -207,6 +209,7 @@ class InvestimentosController extends AppController
             'chave' => $chave,
             'contas' => (new SaldosDasContas())->resumo()['contas'],
             'aplicacoes' => $aplicacoes,
+            'umaPessoa' => $this->umaPessoa(),
         ]);
 
         return null;
@@ -347,6 +350,7 @@ class InvestimentosController extends AppController
             'secao' => 'investimentos',
             'resumo' => $lista->resumo(Date::today()),
             'arquivados' => $lista->arquivados(),
+            'umaPessoa' => $this->umaPessoa(),
             'hoje' => Date::today(),
             'categorias' => $categorias,
             'formDoSaldo' => $form ?? $this->formDoSaldo($categorias),
@@ -373,6 +377,7 @@ class InvestimentosController extends AppController
             'secao' => 'investimentos',
             'voltar' => self::LISTA,
             'detalhe' => $detalhe,
+            'umaPessoa' => $this->umaPessoa(),
             'hoje' => Date::today(),
             'categorias' => $categorias,
             'ultimoSaldo' => AtualizarSaldoDoInvestimento::ultimoSaldo($detalhe['registros']),
@@ -437,14 +442,23 @@ class InvestimentosController extends AppController
     private function avisarErros(Investimento $investimento): void
     {
         $erros = count(array_intersect_key($investimento->getErrors(), array_flip([
-            'nome', 'banco', 'tipo', 'objetivo_id', 'resgate', 'vence_em', 'valor', 'conta_origem_id', 'data',
+            'nome', 'banco', 'tipo', 'objetivo_id', 'pessoa_conta_id', 'parte_pessoa', 'resgate', 'vence_em', 'valor', 'conta_origem_id', 'data',
         ])));
         $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
     }
 
     /**
-     * Formulário de novo investimento e de edição: bancos, tipos, objetivos, resgates e as
-     * contas de onde sai a aplicação inicial (bancos e carteira ativos do perfil).
+     * No Pessoal, a pessoa é a mãe (Figma). Com mais de uma cadastrada, as telas dizem o nome.
+     */
+    private function umaPessoa(): bool
+    {
+        return $this->fetchTable('Financeiro.Contas')->find()->where(['Contas.tipo' => TipoConta::Pessoa->value])->count() === 1;
+    }
+
+    /**
+     * Formulário de novo investimento e de edição: bancos, tipos, objetivos, resgates, as
+     * pessoas que podem ter parte (HU-25) e as contas de onde sai a aplicação inicial (bancos e
+     * carteira ativos do perfil).
      */
     private function formulario(Investimento $investimento, string $titulo, ?string $chave): void
     {
@@ -461,6 +475,14 @@ class InvestimentosController extends AppController
         if ($atual !== null && !isset($objetivos[$atual->id])) {
             $objetivos[$atual->id] = $atual->nome . ' (arquivado)';
         }
+        $pessoas = $this->fetchTable('Financeiro.Contas')->find('list', valueField: 'nome')
+            ->where(['Contas.tipo' => TipoConta::Pessoa->value, 'Contas.arquivada_em IS' => null])
+            ->orderBy(['Contas.id' => 'ASC'])
+            ->toArray();
+        $dona = $investimento->pessoa;
+        if ($dona !== null && !isset($pessoas[$dona->id])) {
+            $pessoas[$dona->id] = $dona->nome . ' (arquivada)';
+        }
         $this->set([
             'titulo' => $titulo,
             'secao' => 'investimentos',
@@ -472,6 +494,9 @@ class InvestimentosController extends AppController
             'tipos' => TipoInvestimento::opcoes(),
             'resgates' => ResgateInvestimento::opcoes(),
             'objetivos' => $objetivos,
+            'pessoas' => $pessoas,
+            'umaPessoa' => $this->umaPessoa(),
+            'parteTravada' => !$investimento->isNew() && $this->cadastrar()->temRegistros($investimento),
             'contasOrigem' => $this->fetchTable('Financeiro.Contas')->find('comSaldo')
                 ->find('list', valueField: 'nome')
                 ->orderBy(['Contas.id' => 'ASC'])

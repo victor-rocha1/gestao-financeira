@@ -1245,6 +1245,15 @@ a.passos__titulo:hover {
     color: var(--cor-texto-secundario);
 }
 
+/* A barra dividida (HU-25; Figma: "Barra do corte" no bloco do Bradesco), 24 de altura. */
+.investimentos .barra-dividida {
+    height: 24px;
+}
+
+.investimentos__coluna .barra-dividida {
+    margin-bottom: 14px;
+}
+
 /* A nota embaixo do gráfico (Figma: "Inclui os aportes que você fez."). */
 .grafico-linha + .investimentos__nota {
     margin-top: 14px;

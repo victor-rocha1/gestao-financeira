@@ -41,7 +41,7 @@ class EstruturaTest extends TestCase
             'Lancamentos', 'LinhasLancamento', 'Recorrencias', 'ContasAPagar', 'Orcamentos', 'HistoricoAlteracoes'];
 
         // Depois das 14 que criam as tabelas, cada mudança é uma migration nova (nunca editar as antigas).
-        $novas = ['GuardadoNaContaDaPessoa', 'InvestimentoExcluido'];
+        $novas = ['GuardadoNaContaDaPessoa', 'InvestimentoExcluido', 'ParteDePessoaNoInvestimento'];
         $this->assertSame(
             [...array_map(fn($nome) => 'Criar' . $nome, $esperado), ...$novas],
             array_column($migrations, 'migration_name'),
@@ -89,8 +89,9 @@ class EstruturaTest extends TestCase
             $chaves[$linha['chave']]['colunas'][] = $linha['coluna'];
         }
 
-        // 33 do SQL de referência e a de onde fica o dinheiro da pessoa (HU-07).
-        $this->assertCount(34, $chaves, 'São 34 chaves estrangeiras.');
+        // 33 do SQL de referência, a de onde fica o dinheiro da pessoa (HU-07) e a da pessoa com
+        // parte num investimento (HU-25).
+        $this->assertCount(35, $chaves, 'São 35 chaves estrangeiras.');
         foreach ($chaves as $nome => $chave) {
             if (in_array($chave['destino'], ['perfis', 'users'], true)) {
                 $this->assertCount(1, $chave['colunas'], $nome);

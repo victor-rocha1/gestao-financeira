@@ -242,19 +242,28 @@ final class ListaDeMovimentacoes
         $donos = [null => ['nome' => null, 'entrou' => 0, 'saiu' => 0, 'saldo' => 0]];
         foreach ($this->lancamentos($inicio, $periodo['fim']) as $lancamento) {
             $valor = 0;
-            $dono = null;
+            // Quanto do valor é de cada pessoa: a linha dela é negativa quando o dinheiro entra.
+            $delas = [];
             foreach ($lancamento->linhas as $linha) {
                 if ($linha->conta_id === $contaId) {
                     $valor += $linha->valor_centavos;
                 } elseif ($linha->guardado_em_conta_id === $contaId) {
-                    $dono = $this->contas[$linha->conta_id]->nome ?? null;
+                    $nome = $this->contas[$linha->conta_id]->nome ?? '';
+                    $delas[$nome] = ($delas[$nome] ?? 0) - $linha->valor_centavos;
                 }
             }
             if ($valor === 0) {
                 continue;
             }
             $item = $this->item($lancamento);
-            $detalhe = Formatador::formatarData($lancamento->data) . ($dono === null ? ', seu' : ', dela');
+            $seu = $valor - array_sum($delas);
+            $dono = $delas !== [] && $seu === 0 ? array_key_first($delas) : null;
+            $detalhe = Formatador::formatarData($lancamento->data) . match (true) {
+                $delas === [] => ', seu',
+                $dono !== null => ', dela',
+                // Aplicação ou resgate com parte dela (HU-25).
+                default => sprintf(', %s seus e %s dela', Formatador::formatarMoeda(abs($seu)), Formatador::formatarMoeda(abs(array_sum($delas)))),
+            };
             $item = [
                 'detalhe' => $lancamento->descricao === null ? $detalhe : "$detalhe. {$lancamento->descricao}",
                 'valor' => $valor,
@@ -262,13 +271,14 @@ final class ListaDeMovimentacoes
                 'marca' => $dono,
             ] + $item;
             unset($item['grupo']);
-            $donos[$dono] ??= ['nome' => $dono, 'entrou' => 0, 'saiu' => 0, 'saldo' => 0];
             if ($valor > 0) {
                 $entradas[] = $item;
-                $donos[$dono]['entrou'] += $valor;
             } else {
                 $retiradas[] = $item;
-                $donos[$dono]['saiu'] -= $valor;
+            }
+            foreach ([null => $seu] + $delas as $nome => $parte) {
+                $donos[$nome] ??= ['nome' => $nome, 'entrou' => 0, 'saiu' => 0, 'saldo' => 0];
+                $donos[$nome][$parte > 0 ? 'entrou' : 'saiu'] += abs($parte);
             }
         }
 
@@ -541,7 +551,9 @@ final class ListaDeMovimentacoes
     }
 
     /**
-     * Como o lançamento aparece na lista. `grupo` diz em que total do resumo ele entra.
+     * Como o lançamento aparece na lista. `grupo` diz em que total do resumo ele entra. `marca`
+     * é a pessoa dona do dinheiro; quando só parte é dela (investimento, HU-25), `parte` diz
+     * quanto e de quem.
      *
      * @return array<string, mixed>
      */
@@ -552,11 +564,15 @@ final class ListaDeMovimentacoes
         $categoria = null;
         $contas = [];
         $pessoa = null;
+        // Quanto entrou e quanto saiu do dinheiro de cada pessoa.
+        $delas = [];
         foreach ($lancamento->linhas as $linha) {
             if ($linha->categoria_id !== null) {
                 $categoria = $this->categorias[$linha->categoria_id] ?? null;
             } elseif (($this->contas[$linha->conta_id]->tipo ?? null) === TipoConta::Pessoa->value) {
                 $pessoa = $this->contas[$linha->conta_id];
+                $delas[$pessoa->nome] ??= ['entrou' => 0, 'saiu' => 0];
+                $delas[$pessoa->nome][$linha->valor_centavos < 0 ? 'entrou' : 'saiu'] += abs($linha->valor_centavos);
             } else {
                 $contas[] = $linha;
             }
@@ -566,6 +582,12 @@ final class ListaDeMovimentacoes
         $entrou = array_values(array_filter($contas, fn($linha): bool => $linha->valor_centavos > 0));
         $deUmaParaOutra = $saiu !== [] && $entrou !== [] ? $nomeDa($saiu[0]) . ' para ' . $nomeDa($entrou[0]) : null;
         $comDescricao = fn(string $tipo): string => $descricao === null ? $tipo : "$tipo. $descricao";
+        $delas = array_map(max(...), $delas);
+        $deInvestimento = in_array($lancamento->tipo, [TipoLancamento::Aporte->value, TipoLancamento::Resgate->value, TipoLancamento::Rendimento->value], true);
+        $parte = $deInvestimento && $delas !== [] && (count($delas) > 1 || current($delas) < $total)
+            ? implode(' e ', array_map(fn(string $nome): string => Formatador::formatarMoeda($delas[$nome]) . " de $nome", array_keys($delas)))
+            : null;
+        $comParte = fn(string $tipo): string => $comDescricao($parte === null ? $tipo : "$tipo, com $parte");
 
         $item = [
             'id' => $lancamento->id,
@@ -575,7 +597,8 @@ final class ListaDeMovimentacoes
             'conta' => $contas === [] ? '' : $nomeDa($contas[0]),
             'valor' => $total,
             'neutro' => false,
-            'marca' => $pessoa?->nome,
+            'marca' => $parte === null ? $pessoa?->nome : null,
+            'parte' => $parte,
             'icone' => 'arrows-left-right',
             'cor' => 'azul',
             'grupo' => null,
@@ -639,7 +662,7 @@ final class ListaDeMovimentacoes
                 // Aplicar e resgatar (HU-24) não são gasto nem receita.
                 return [
                     'titulo' => $lancamento->tipo === TipoLancamento::Resgate->value ? 'Resgate' : 'Aplicação',
-                    'detalhe' => $comDescricao('Investimento'),
+                    'detalhe' => $comParte('Investimento'),
                     'conta' => $deUmaParaOutra ?? $item['conta'],
                     'neutro' => true,
                     'icone' => 'piggy-bank',
@@ -673,7 +696,7 @@ final class ListaDeMovimentacoes
                 // receita. Pode ser de mais de uma aplicação da mesma categoria.
                 return [
                     'titulo' => 'Rendimento',
-                    'detalhe' => $comDescricao('Saldo atualizado'),
+                    'detalhe' => $comParte('Saldo atualizado'),
                     'conta' => implode(', ', array_map($nomeDa, $contas)),
                     'valor' => Dinheiro::somar(0, ...array_map(fn($linha): int => $linha->valor_centavos, $contas)),
                     'icone' => 'trend-up',

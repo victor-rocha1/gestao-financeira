@@ -22,6 +22,10 @@ use Financeiro\Model\Entity\Investimento;
  *   aplicado antes de 2027 não foi informado;
  * - rendeu: saldo menos aplicado (bruto, antes dos impostos).
  *
+ * Quando parte da aplicação é de outra pessoa (HU-25), `parte` traz os números dela, com as
+ * mesmas contas sobre as linhas guardadas na aplicação; saldo, aplicado e rendeu continuam os da
+ * aplicação inteira, como no aplicativo do banco. Os totais da tela contam só a sua parte.
+ *
  * As excluídas ficam de fora; as arquivadas, só em arquivados().
  */
 final class ListaDeInvestimentos
@@ -41,21 +45,21 @@ final class ListaDeInvestimentos
     /**
      * As ativas, na ordem de cadastro.
      *
-     * @return list<array{investimento: \Financeiro\Model\Entity\Investimento, saldo: int, aplicado: int, rendeu: int}>
+     * @return list<array{investimento: \Financeiro\Model\Entity\Investimento, saldo: int, aplicado: int, rendeu: int, parte: array{nome: string, porcentagem: int, saldo: int, aplicado: int, rendeu: int}|null}>
      */
     public function ativos(): array
     {
-        return array_map(fn(array $item): array => $this->numeros($item['investimento'], $item['linhas']), $this->carregar(false));
+        return array_map(fn(array $item): array => $this->item($item), $this->carregar(false));
     }
 
     /**
      * As arquivadas, na ordem de cadastro.
      *
-     * @return list<array{investimento: \Financeiro\Model\Entity\Investimento, saldo: int, aplicado: int, rendeu: int}>
+     * @return list<array<string, mixed>> Como as ativas.
      */
     public function arquivados(): array
     {
-        return array_map(fn(array $item): array => $this->numeros($item['investimento'], $item['linhas']), $this->carregar(true));
+        return array_map(fn(array $item): array => $this->item($item), $this->carregar(true));
     }
 
     /**
@@ -134,7 +138,8 @@ final class ListaDeInvestimentos
     /**
      * A tela Investimentos (HU-22): os totais, a data do último saldo informado, as ativas por
      * banco (Inter, Bradesco e outros bancos, nessa ordem) e a evolução do saldo de janeiro
-     * até o mês de hoje.
+     * até o mês de hoje. O saldo, o aplicado, o rendeu e a evolução são só a sua parte; o total
+     * de cada banco é o das aplicações inteiras.
      *
      * @return array{
      *     saldo: int,
@@ -148,8 +153,11 @@ final class ListaDeInvestimentos
     public function resumo(Date $hoje): array
     {
         $carregados = $this->carregar(false);
-        $itens = array_map(fn(array $item): array => $this->numeros($item['investimento'], $item['linhas']), $carregados);
+        $itens = array_map(fn(array $item): array => $this->item($item), $carregados);
         $todas = array_merge([], ...array_column($carregados, 'linhas'));
+        $delas = array_merge([], ...array_column($carregados, 'delas'));
+        $meu = fn(string $numero): int => array_sum(array_column($itens, $numero))
+            - array_sum(array_column(array_filter(array_column($itens, 'parte')), $numero));
 
         $bancos = [];
         foreach ([...array_map(fn(Banco $banco): string => $banco->value, Banco::cases()), null] as $banco) {
@@ -163,12 +171,12 @@ final class ListaDeInvestimentos
         }
 
         return [
-            'saldo' => array_sum(array_column($itens, 'saldo')),
-            'aplicado' => array_sum(array_column($itens, 'aplicado')),
-            'rendeu' => array_sum(array_column($itens, 'rendeu')),
+            'saldo' => $meu('saldo'),
+            'aplicado' => $meu('aplicado'),
+            'rendeu' => $meu('rendeu'),
             'ultimoSaldo' => $this->ultimoSaldo($todas),
             'bancos' => $bancos,
-            'evolucao' => $this->evolucao($todas, $hoje),
+            'evolucao' => $this->evolucao([...$todas, ...array_map(fn(array $linha): array => ['valor' => -$linha['valor']] + $linha, $delas)], $hoje),
         ];
     }
 
@@ -184,15 +192,18 @@ final class ListaDeInvestimentos
         /** @var \Financeiro\Model\Entity\Investimento $investimento */
         $investimento = $this->consulta()->where(['Investimentos.id' => $id])->firstOrFail();
         $linhas = $this->linhas([$investimento->conta_id])[$investimento->conta_id] ?? [];
+        $delas = $this->linhas([$investimento->conta_id], 'guardado_em_conta_id')[$investimento->conta_id] ?? [];
 
-        return $this->numeros($investimento, $linhas) + [
+        return $this->item(['investimento' => $investimento, 'linhas' => $linhas, 'delas' => $delas]) + [
             'evolucao' => $this->evolucao($linhas, $hoje),
             'registros' => $this->registros($investimento->conta_id, $linhas),
         ];
     }
 
     /**
-     * @return list<array{investimento: \Financeiro\Model\Entity\Investimento, linhas: list<array<string, mixed>>}>
+     * As aplicações com as linhas da conta e as da pessoa que tem parte nelas (`delas`).
+     *
+     * @return list<array{investimento: \Financeiro\Model\Entity\Investimento, linhas: list<array<string, mixed>>, delas: list<array<string, mixed>>}>
      */
     private function carregar(bool $arquivados): array
     {
@@ -201,28 +212,51 @@ final class ListaDeInvestimentos
             ->where(['Contas.arquivada_em IS' . ($arquivados ? ' NOT' : '') => null])
             ->all()
             ->toList();
-        $linhas = $this->linhas(array_map(fn(Investimento $investimento): int => $investimento->conta_id, $investimentos));
+        $contas = array_map(fn(Investimento $investimento): int => $investimento->conta_id, $investimentos);
+        $linhas = $this->linhas($contas);
+        $delas = $this->linhas($contas, 'guardado_em_conta_id');
 
         return array_map(fn(Investimento $investimento): array => [
             'investimento' => $investimento,
             'linhas' => $linhas[$investimento->conta_id] ?? [],
+            'delas' => $delas[$investimento->conta_id] ?? [],
         ], $investimentos);
+    }
+
+    /**
+     * Os números da aplicação inteira e, se houver, os da parte da pessoa.
+     *
+     * @param array{investimento: \Financeiro\Model\Entity\Investimento, linhas: list<array<string, mixed>>, delas: list<array<string, mixed>>} $item
+     * @return array{investimento: \Financeiro\Model\Entity\Investimento, saldo: int, aplicado: int, rendeu: int, parte: array{nome: string, porcentagem: int, saldo: int, aplicado: int, rendeu: int}|null}
+     */
+    private function item(array $item): array
+    {
+        $investimento = $item['investimento'];
+
+        return ['investimento' => $investimento]
+            + $this->numeros($item['linhas'], $investimento->aplicado_inicial_centavos)
+            + ['parte' => $investimento->parte_pessoa === null ? null : [
+                'nome' => (string)$investimento->pessoa?->nome,
+                'porcentagem' => $investimento->parte_pessoa,
+            ] + $this->numeros($item['delas'], 0)];
     }
 
     private function consulta(): SelectQuery
     {
         return $this->fetchTable('Financeiro.Investimentos')->find('naoExcluidos')
-            ->contain(['Contas', 'Objetivos'])
+            ->contain(['Contas', 'Objetivos', 'Pessoas'])
             ->orderBy(['Investimentos.id' => 'ASC']);
     }
 
     /**
-     * As linhas das contas, dos lançamentos não excluídos, em ordem de data.
+     * As linhas das contas, dos lançamentos não excluídos, em ordem de data. Com o campo
+     * `guardado_em_conta_id`, as da pessoa que tem parte nelas, com o sinal trocado: a linha dela
+     * é negativa quando o dinheiro dela entra.
      *
      * @param list<int> $contas
      * @return array<int, list<array{lancamento_id: int, tipo: string, data: \Cake\I18n\Date, valor: int}>>
      */
-    private function linhas(array $contas): array
+    private function linhas(array $contas, string $campo = 'conta_id'): array
     {
         if ($contas === []) {
             return [];
@@ -230,25 +264,25 @@ final class ListaDeInvestimentos
         $resultado = $this->fetchTable('Financeiro.LinhasLancamento')->find()
             ->innerJoinWith('Lancamentos', fn(SelectQuery $lancamentos) => $lancamentos->where(['Lancamentos.deleted_at IS' => null]))
             ->select([
-                'conta_id' => 'LinhasLancamento.conta_id',
+                'conta' => "LinhasLancamento.$campo",
                 'lancamento_id' => 'LinhasLancamento.lancamento_id',
                 'valor' => 'LinhasLancamento.valor_centavos',
                 'tipo' => 'Lancamentos.tipo',
                 'data' => 'Lancamentos.data',
             ])
-            ->where(['LinhasLancamento.conta_id IN' => $contas])
+            ->where(["LinhasLancamento.$campo IN" => $contas])
             ->orderBy(['Lancamentos.data' => 'ASC', 'Lancamentos.id' => 'ASC', 'LinhasLancamento.id' => 'ASC'])
             ->disableHydration()
             ->all();
 
         $porConta = [];
         foreach ($resultado as $linha) {
-            $porConta[(int)$linha['conta_id']][] = [
+            $porConta[(int)$linha['conta']][] = [
                 'lancamento_id' => (int)$linha['lancamento_id'],
                 'tipo' => (string)$linha['tipo'],
                 // A consulta já devolve a data como Date (o tipo da coluna vale sem hidratar).
                 'data' => $linha['data'] instanceof Date ? $linha['data'] : new Date((string)$linha['data']),
-                'valor' => (int)$linha['valor'],
+                'valor' => $campo === 'conta_id' ? (int)$linha['valor'] : -(int)$linha['valor'],
             ];
         }
 
@@ -260,18 +294,18 @@ final class ListaDeInvestimentos
      * aplicado cai na proporção do saldo de antes dele (HU-24).
      *
      * @param list<array<string, mixed>> $linhas Em ordem de data.
-     * @return array{investimento: \Financeiro\Model\Entity\Investimento, saldo: int, aplicado: int, rendeu: int}
+     * @param int $aplicado O aplicado antes de 2027.
+     * @return array{saldo: int, aplicado: int, rendeu: int}
      */
-    private function numeros(Investimento $investimento, array $linhas): array
+    private function numeros(array $linhas, int $aplicado): array
     {
         $capital = array_map(fn(TipoLancamento $tipo): string => $tipo->value, self::CAPITAL);
         // Sem o aplicado antes de 2027 informado, o saldo da Abertura conta como aplicado: o
         // rendimento de antes não aparece como se fosse deste ano.
-        if ($investimento->aplicado_inicial_centavos === 0) {
+        if ($aplicado === 0) {
             $capital[] = TipoLancamento::Abertura->value;
         }
         $saldo = 0;
-        $aplicado = $investimento->aplicado_inicial_centavos;
         foreach ($linhas as $linha) {
             if ($linha['tipo'] === TipoLancamento::Resgate->value) {
                 $fica = $saldo + $linha['valor'];
@@ -282,7 +316,7 @@ final class ListaDeInvestimentos
             $saldo += $linha['valor'];
         }
 
-        return ['investimento' => $investimento, 'saldo' => $saldo, 'aplicado' => $aplicado, 'rendeu' => $saldo - $aplicado];
+        return ['saldo' => $saldo, 'aplicado' => $aplicado, 'rendeu' => $saldo - $aplicado];
     }
 
     /**
@@ -356,7 +390,8 @@ final class ListaDeInvestimentos
     }
 
     /**
-     * O nome da outra conta de cada lançamento (a primeira que não é a do investimento).
+     * O nome da outra conta de cada lançamento (a primeira que não é a do investimento). A da
+     * pessoa que tem parte nele não conta: só diz de quem é o dinheiro.
      *
      * @param list<int> $lancamentos
      * @return array<int, string>
@@ -372,6 +407,7 @@ final class ListaDeInvestimentos
             ->where([
                 'LinhasLancamento.lancamento_id IN' => $lancamentos,
                 'LinhasLancamento.conta_id !=' => $contaId,
+                'LinhasLancamento.guardado_em_conta_id IS' => null,
             ])
             ->orderBy(['LinhasLancamento.id' => 'ASC'])
             ->disableHydration()

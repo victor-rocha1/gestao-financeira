@@ -4,12 +4,16 @@
  * aplicado e o que rendeu; o saldo por mês no ano; os registros do mais novo para o mais
  * antigo; e, ao lado, sobre a aplicação, com o Editar.
  *
+ * Com parte de outra pessoa (HU-25), o topo é só a sua parte; o gráfico e os registros são da
+ * aplicação inteira, como no aplicativo do banco.
+ *
  * Atualizar saldo (HU-23; Figma: Co-investimento-atualizar-saldo e Ce-investimento-atualizar-saldo):
  * o modal mostra quanto rendeu ao digitar e pergunta se houve aporte ou resgate sem lançar. O
  * último saldo informado, nos Registros, abre a confirmação para excluí-lo.
  *
  * @var \App\View\AppView $this
  * @var array<string, mixed> $detalhe ListaDeInvestimentos::detalhe()
+ * @var bool $umaPessoa Só uma pessoa cadastrada: é a mãe.
  * @var \Cake\I18n\Date $hoje
  * @var array<string, array{nome: string, saldo: int, desde: string, nomes: list<string>}> $categorias A desta aplicação, se der para atualizar.
  * @var int|null $ultimoSaldo O lançamento do último saldo informado.
@@ -18,6 +22,7 @@
  * @var string $chave A chave do envio do Atualizar saldo.
  */
 use App\Apoio\Formatador;
+use Financeiro\Enum\Banco;
 use Financeiro\Enum\ResgateInvestimento;
 use Financeiro\Enum\TipoInvestimento;
 use Financeiro\Enum\TipoLancamento;
@@ -45,9 +50,12 @@ $bloco = fn(string $id, string $titulo, string $conteudo): string => $this->elem
     'descricao' => null,
 ]);
 
-$rendeu = $sinal($detalhe['rendeu']);
-if ($detalhe['aplicado'] > 0) {
-    $rendeu .= ' (' . number_format(100 * $detalhe['rendeu'] / $detalhe['aplicado'], 1, ',', '.') . '%)';
+$parte = $detalhe['parte'];
+$meu = fn(string $numero): int => $detalhe[$numero] - ($parte[$numero] ?? 0);
+$daPessoa = $parte === null ? null : ($umaPessoa ? 'da sua mãe' : 'de ' . $parte['nome']);
+$rendeu = $sinal($meu('rendeu'));
+if ($meu('aplicado') > 0) {
+    $rendeu .= ' (' . number_format(100 * $meu('rendeu') / $meu('aplicado'), 1, ',', '.') . '%)';
 }
 
 if ($investimento->conta?->arquivada_em === null) {
@@ -109,6 +117,9 @@ $dados = [
 if ($investimento->vence_em !== null) {
     $dados['Vence em'] = Formatador::formatarData($investimento->vence_em) . ' de ' . $investimento->vence_em->year;
 }
+if ($parte !== null) {
+    $dados[$umaPessoa ? 'Da sua mãe' : 'De ' . $parte['nome']] = $parte['porcentagem'] . '% da aplicação, rendeu ' . $sinal($parte['rendeu']);
+}
 $dados['Rendimento'] = 'Bruto, informado por você';
 $sobre = '<dl class="detalhe__dados">';
 foreach ($dados as $rotulo => $texto) {
@@ -136,21 +147,28 @@ if (isset($saldoAntes)) {
 <div class="investimentos">
     <section class="investimentos__painel" aria-label="Resumo do investimento">
         <?= $this->element('resumo', ['itens' => [
-            ['rotulo' => 'Saldo', 'valor' => $moeda($detalhe['saldo'])],
-            ['rotulo' => 'Aplicado', 'valor' => $moeda($detalhe['aplicado'])],
-            ['rotulo' => 'Rendeu', 'valor' => $rendeu, 'cor' => 'sucesso'],
+            ['rotulo' => $parte === null ? 'Saldo' : 'Seu saldo', 'valor' => $moeda($meu('saldo'))],
+            ['rotulo' => $parte === null ? 'Aplicado' : 'Você aplicou', 'valor' => $moeda($meu('aplicado'))],
+            ['rotulo' => $parte === null ? 'Rendeu' : 'Rendeu para você', 'valor' => $rendeu, 'cor' => 'sucesso'],
         ]]) ?>
+        <?php if ($parte !== null) : ?>
+            <?= $this->element('Financeiro.barra_dividida', ['partes' => [
+                ['valor' => $meu('saldo'), 'cor' => Banco::cor($investimento->conta?->banco)],
+                ['valor' => $parte['saldo'], 'cor' => 'mae'],
+            ]]) ?>
+            <p class="investimentos__nota"><?= h("A aplicação toda tem {$moeda($detalhe['saldo'])}: {$moeda($parte['saldo'])} ({$parte['porcentagem']}%) são $daPessoa.") ?></p>
+        <?php endif; ?>
     </section>
     <div class="investimentos__colunas">
         <div class="investimentos__coluna">
-            <?= $bloco('saldo-por-mes', 'Saldo por mês', $this->element('Financeiro.grafico_linha', [
+            <?= $bloco('saldo-por-mes', $parte === null ? 'Saldo por mês' : 'Saldo por mês da aplicação toda', $this->element('Financeiro.grafico_linha', [
                 'pontos' => array_map(fn(array $mes): array => [
                     'rotulo' => mb_substr(Formatador::nomeDoMes($mes['mes']), 0, 3),
                     'valor' => $mes['valor'],
                 ], $detalhe['evolucao']),
                 'descricao' => 'Saldo no fim de cada mês',
             ])) ?>
-            <?= $bloco('registros', 'Registros', $registros) ?>
+            <?= $bloco('registros', $parte === null ? 'Registros' : 'Registros da aplicação toda', $registros) ?>
         </div>
         <div class="investimentos__coluna">
             <?= $bloco('sobre', 'Sobre a aplicação', $sobre) ?>

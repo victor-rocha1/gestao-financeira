@@ -327,6 +327,98 @@ class ListaDeMovimentacoesTest extends TestCase
     }
 
     /**
+     * Um movimento de R$ 500,00 na aplicação, R$ 100,00 dela (HU-25).
+     */
+    private function movimentoDividido(string $tipo): int
+    {
+        $aplicacao = $this->ids['aplicacao'] ??= $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Aplicação de exemplo']);
+        $sinal = $tipo === 'aporte' ? 1 : -1;
+        $linhas = [
+            ['conta_id' => $this->ids['conta_bradesco'], 'valor_centavos' => -50000 * $sinal],
+            ['conta_id' => $aplicacao, 'valor_centavos' => 50000 * $sinal],
+            ['conta_id' => $this->ids['conta_mae'], 'valor_centavos' => 10000 * $sinal, 'guardado_em_conta_id' => $this->ids['conta_bradesco']],
+            ['conta_id' => $this->ids['conta_mae'], 'valor_centavos' => -10000 * $sinal, 'guardado_em_conta_id' => $aplicacao],
+        ];
+        if ($tipo === 'rendimento') {
+            $categoria = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'grupo' => 'rendimento', 'nome' => 'Rendimentos']);
+            $linhas = [
+                ['conta_id' => $aplicacao, 'valor_centavos' => 50000],
+                ['conta_id' => $this->ids['conta_mae'], 'valor_centavos' => -10000, 'guardado_em_conta_id' => $aplicacao],
+                ['categoria_id' => $categoria, 'valor_centavos' => -40000, 'competencia' => '2027-05-01'],
+            ];
+        }
+
+        return $this->gravar->criar([
+            'chave_envio' => self::chave($this->envio++),
+            'tipo' => $tipo,
+            'data' => '2027-05-13',
+            'descricao' => 'Exemplo',
+            'valor_total_centavos' => 50000,
+            'linhas' => $linhas,
+        ])->id;
+    }
+
+    public function testMovimentoDivididoDizQuantoEDaPessoaSemParecerTodoDela(): void
+    {
+        $lista = new ListaDeMovimentacoes(new Date('2027-05-14'));
+        foreach (['aporte' => 'Investimento', 'resgate' => 'Investimento', 'rendimento' => 'Saldo atualizado'] as $tipo => $detalhe) {
+            $id = $this->movimentoDividido($tipo);
+            $item = array_column($this->listar()['itens'], null, 'id')[$id];
+
+            $parte = Formatador::formatarMoeda(10000) . ' de Mãe';
+            $this->assertSame(["$detalhe, com $parte. Exemplo", 50000, null, $parte], [$item['detalhe'], $item['valor'], $item['marca'], $item['parte']], $tipo);
+            $this->assertSame($parte, $lista->detalhe($id)['item']['parte']);
+        }
+        $this->assertNull(array_column($this->listar()['itens'], null, 'id')[$this->lancamentos['deposito']]['parte']);
+    }
+
+    public function testRendimentoDeDuasPessoasDizAParteDeCadaUma(): void
+    {
+        $perfil = ['perfil_id' => $this->ids['perfil_pessoal']];
+        $outra = $this->inserir('contas', $perfil + ['tipo' => 'pessoa', 'nome' => 'Outra pessoa']);
+        $dela = $this->inserir('contas', $perfil + ['tipo' => 'investimento', 'nome' => 'Primeira']);
+        $daOutra = $this->inserir('contas', $perfil + ['tipo' => 'investimento', 'nome' => 'Segunda']);
+        $categoria = $this->inserir('categorias', $perfil + ['grupo' => 'rendimento', 'nome' => 'Rendimentos']);
+        $id = $this->gravar->criar([
+            'chave_envio' => self::chave($this->envio++),
+            'tipo' => 'rendimento',
+            'data' => '2027-05-13',
+            'valor_total_centavos' => 10000,
+            'linhas' => [
+                ['conta_id' => $dela, 'valor_centavos' => 5000],
+                ['conta_id' => $this->ids['conta_mae'], 'valor_centavos' => -1000, 'guardado_em_conta_id' => $dela],
+                ['conta_id' => $daOutra, 'valor_centavos' => 5000],
+                ['conta_id' => $outra, 'valor_centavos' => -1500, 'guardado_em_conta_id' => $daOutra],
+                ['categoria_id' => $categoria, 'valor_centavos' => -7500, 'competencia' => '2027-05-01'],
+            ],
+        ])->id;
+
+        $item = array_column($this->listar()['itens'], null, 'id')[$id];
+        $this->assertSame(
+            [Formatador::formatarMoeda(1000) . ' de Mãe e ' . Formatador::formatarMoeda(1500) . ' de Outra pessoa', null],
+            [$item['parte'], $item['marca']],
+        );
+    }
+
+    public function testExtratoDivideOMovimentoEntreVoceEAPessoa(): void
+    {
+        $aporte = $this->movimentoDividido('aporte');
+
+        $extrato = $this->extrato('conta_bradesco');
+        $linha = array_column($extrato['retiradas'], null, 'id')[$aporte];
+
+        $this->assertSame(
+            ['13 de maio, ' . Formatador::formatarMoeda(40000) . ' seus e ' . Formatador::formatarMoeda(10000) . ' dela. Exemplo', -50000, null],
+            [$linha['detalhe'], $linha['valor'], $linha['marca']],
+        );
+        $this->assertSame([
+            ['nome' => null, 'entrou' => 50000, 'saiu' => 40000, 'saldo' => 10000],
+            ['nome' => 'Mãe', 'entrou' => 30000, 'saiu' => 38735, 'saldo' => -8735],
+        ], $extrato['donos']);
+        $this->assertSame($extrato['saldoFim'], array_sum(array_column($extrato['donos'], 'saldo')));
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function extrato(string $conta, string $mes = '2027-05'): array

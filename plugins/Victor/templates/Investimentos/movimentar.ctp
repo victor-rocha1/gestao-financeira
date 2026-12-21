@@ -10,6 +10,7 @@
  * @var \Financeiro\Form\AplicacaoForm $form
  * @var string $aba
  * @var int|null $escolhida A aplicação de onde veio: as abas e o Cancelar voltam a ela.
+ * @var bool $umaPessoa Só uma pessoa cadastrada: é a mãe.
  * @var \Cake\I18n\Date $hoje
  * @var string $chave
  * @var list<array{conta: \Financeiro\Model\Entity\Conta, saldo: int}> $contas
@@ -35,7 +36,9 @@ $opcoesDeAplicacao = [];
 foreach ($aplicacoes as $item) {
     $nome = (string)$item['investimento']->conta?->nome;
     $investidos[$item['investimento']->id] = ['nome' => $nome, 'saldo' => $item['saldo']];
-    $opcoesDeAplicacao[$item['investimento']->id] = $nome . ', ' . Formatador::formatarMoeda($item['saldo']);
+    // O valor lançado se divide na mesma porcentagem (HU-25).
+    $parte = $item['parte'] === null ? '' : " ({$item['parte']['porcentagem']}% " . ($umaPessoa ? 'da sua mãe' : 'de ' . $item['parte']['nome']) . ')';
+    $opcoesDeAplicacao[$item['investimento']->id] = $nome . ', ' . Formatador::formatarMoeda($item['saldo']) . $parte;
 }
 $escolha = fn(string $campo, string $rotulo, array $opcoes, string $vazio): string => $this->Form->control($campo, [
     'type' => 'select',

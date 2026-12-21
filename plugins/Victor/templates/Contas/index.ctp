@@ -175,7 +175,7 @@ $this->end();
                 foreach ($item['guardado'] as $onde) {
                     $guardado .= $linha([
                         'titulo' => 'Dela, guardado com você',
-                        'descricao' => 'Na ' . $onde['conta']->nome,
+                        'descricao' => ($onde['conta']->tipo === TipoConta::Investimento->value ? 'Na aplicação ' : 'Na ') . $onde['conta']->nome,
                         'icone' => 'user',
                         'cor' => 'petroleo',
                         'valor' => $moeda($onde['valor']),
