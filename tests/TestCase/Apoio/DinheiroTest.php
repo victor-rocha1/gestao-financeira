@@ -90,6 +90,8 @@ class DinheiroTest extends TestCase
         $this->assertSame([-3, -7], Dinheiro::repartir(-10, [1, 2]));
         $this->assertSame([0, 5], Dinheiro::repartir(5, [0, 9]));
         $this->assertSame(['x' => 5600], Dinheiro::repartir(5600, ['x' => 100000]));
+        // Valores altos: o produto não cabe num inteiro, e a conta continua exata.
+        $this->assertSame([6_666_666_666_667, 3_333_333_333_333], Dinheiro::repartir(10_000_000_000_000, [6_000_000_000_000, 3_000_000_000_000]));
     }
 
     public function testRepartirRecusaPesosInvalidos(): void

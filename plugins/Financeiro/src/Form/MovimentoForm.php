@@ -184,21 +184,6 @@ class MovimentoForm extends Form
         ];
     }
 
-    /**
-     * @param array<\Financeiro\Enum\TipoConta> $tipos
-     */
-    private function regraDaConta(Validator $validator, string $campo, string $mensagem, array $tipos): void
-    {
-        $validator
-            ->requirePresence($campo, true, $mensagem)
-            ->notEmptyString($campo, $mensagem)
-            ->add($campo, 'ativa', [
-                'rule' => fn($id): bool => $this->contaAtiva($id, $tipos),
-                'message' => $mensagem,
-                'last' => true,
-            ]);
-    }
-
     private function categoriaDeEntrada(mixed $id): bool
     {
         if (!is_numeric($id)) {

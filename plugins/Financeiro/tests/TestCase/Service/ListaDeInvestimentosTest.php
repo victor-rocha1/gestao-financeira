@@ -120,6 +120,47 @@ class ListaDeInvestimentosTest extends TestCase
         $this->assertSame([100000, 130000, 131500, 181500, 191300], array_column($resumo['evolucao'], 'valor'));
     }
 
+    private function resgate(int $conta, int $centavos, string $data): void
+    {
+        $this->gravar->criar([
+            'chave_envio' => self::chave($this->envio++),
+            'tipo' => 'resgate',
+            'data' => $data,
+            'valor_total_centavos' => $centavos,
+            'linhas' => [
+                ['conta_id' => $conta, 'valor_centavos' => -$centavos],
+                ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => $centavos],
+            ],
+        ]);
+    }
+
+    /**
+     * O resgate leva junto a parte do rendimento: o aplicado cai na proporção do saldo (HU-24).
+     */
+    public function testResgateReduzOAplicadoNaProporcaoDoSaldo(): void
+    {
+        [$parcial, $conta] = $this->investimento('Resgate parcial', 'inter');
+        $this->aporte($conta, 100000, '2027-01-10');
+        $this->rendimento($conta, 20000, '2027-03-31');
+        $this->resgate($conta, 60000, '2027-04-10');
+        [$total, $outra] = $this->investimento('Resgate total', 'inter');
+        $this->aporte($outra, 100000, '2027-01-10');
+        $this->rendimento($outra, 20000, '2027-03-31');
+        $this->resgate($outra, 120000, '2027-04-10');
+        // Dado estranho (saldo negativo): não quebra a tela.
+        [$negativa, $terceira] = $this->investimento('Sem saldo', 'inter');
+        $this->resgate($terceira, 5000, '2027-04-10');
+
+        $numeros = function (int $id): array {
+            $detalhe = (new ListaDeInvestimentos())->detalhe($id, new Date(self::HOJE));
+
+            return [$detalhe['saldo'], $detalhe['aplicado'], $detalhe['rendeu']];
+        };
+        $this->assertSame([60000, 50000, 10000], $numeros($parcial));
+        $this->assertSame([0, 0, 0], $numeros($total));
+        $this->assertSame([-5000, 0, -5000], $numeros($negativa));
+    }
+
     public function testAberturaContaComoAplicadoSoSemOAplicadoInformado(): void
     {
         [, $semAplicado] = $this->investimento('Aplicação antiga', 'inter');

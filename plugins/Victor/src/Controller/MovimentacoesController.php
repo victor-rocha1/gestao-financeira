@@ -7,6 +7,7 @@ use App\Apoio\Formatador;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\I18n\Date;
+use Financeiro\Action\AplicarOuResgatar;
 use Financeiro\Action\Exception\LancamentoDesatualizadoException;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Action\GravarLancamento;
@@ -127,7 +128,8 @@ class MovimentacoesController extends AppController
             return $this->redirect($outraTela['url']);
         }
         try {
-            (new GravarLancamento(Date::today(), $this->usuarioId()))
+            // A Action confere as aplicações e os resgates (HU-24); os outros passam direto.
+            (new AplicarOuResgatar(new GravarLancamento(Date::today(), $this->usuarioId()), Date::today()))
                 ->excluir($lancamento->id, (int)$this->request->getData('versao'));
             $this->Flash->sucesso('Movimentação excluída.', [
                 'params' => ['desfazer' => '/pessoal/lancamentos/' . $lancamento->id . '/restaurar'],

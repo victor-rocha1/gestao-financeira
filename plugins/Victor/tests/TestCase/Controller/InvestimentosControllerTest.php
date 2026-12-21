@@ -626,7 +626,7 @@ class InvestimentosControllerTest extends TestCase
 
         $this->get(self::ENDERECO);
 
-        $this->assertSame(['Novo investimento', 'Atualizar saldo'], $this->textos("//*[contains(@class,'topo')]//*[contains(@class,'botao')][not(ancestor::*[contains(@class,'botao')])]"));
+        $this->assertSame(['Novo investimento', 'Aplicar ou resgatar', 'Atualizar saldo'], $this->textos("//*[contains(@class,'topo')]//*[contains(@class,'botao')][not(ancestor::*[contains(@class,'botao')])]"));
         $this->assertCount(0, $this->nos($this->pagina(), "//*[contains(@class,'topo__lancar')]"));
         $modal = "//dialog[@id='atualizar-saldo']";
         $this->assertCount(1, $this->nos($this->pagina(), "$modal//form[@action='/pessoal/investimentos/saldo']"));

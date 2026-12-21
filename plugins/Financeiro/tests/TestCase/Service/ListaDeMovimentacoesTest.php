@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Financeiro\Test\TestCase\Service;
 
+use App\Apoio\Formatador;
 use Cake\Datasource\Exception\RecordNotFoundException;
 use Cake\I18n\Date;
 use Cake\TestSuite\TestCase;
@@ -162,6 +163,42 @@ class ListaDeMovimentacoesTest extends TestCase
             [$rendimento['titulo'], $rendimento['detalhe'], $rendimento['conta'], $rendimento['valor'], $rendimento['icone'], $rendimento['cor']],
         );
         $this->assertSame($antes, $resultado['resumo']);
+    }
+
+    public function testAplicacaoEResgateSaoNeutrosESoOImpostoEGasto(): void
+    {
+        $antes = $this->listar()['resumo'];
+        $aplicacao = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Aplicação de exemplo']);
+        $financeiro = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'grupo' => 'gasto', 'nome' => 'Financeiro']);
+        $conta = $this->conexao->execute('SELECT nome FROM contas WHERE id = ?', [$this->ids['conta_inter']])->fetchColumn(0);
+        $criar = fn(string $tipo, int $total, array $linhas): int => $this->gravar->criar([
+            'chave_envio' => self::chave($this->envio++),
+            'tipo' => $tipo,
+            'data' => '2027-05-13',
+            'valor_total_centavos' => $total,
+            'linhas' => $linhas,
+        ])->id;
+        $aporte = $criar('aporte', 50000, [
+            ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => -50000],
+            ['conta_id' => $aplicacao, 'valor_centavos' => 50000],
+        ]);
+        $resgate = $criar('resgate', 30000, [
+            ['conta_id' => $aplicacao, 'valor_centavos' => -30000],
+            ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => 28800],
+            ['categoria_id' => $financeiro, 'valor_centavos' => 1200, 'competencia' => '2027-05-01'],
+        ]);
+
+        $resultado = $this->listar();
+        $itens = array_column($resultado['itens'], null, 'id');
+
+        $this->assertSame(['Aplicação', 'Investimento', "$conta para Aplicação de exemplo", 50000, true], [
+            $itens[$aporte]['titulo'], $itens[$aporte]['detalhe'], $itens[$aporte]['conta'], $itens[$aporte]['valor'], $itens[$aporte]['neutro'],
+        ]);
+        $this->assertSame(
+            ['Resgate', 'Investimento, com ' . Formatador::formatarMoeda(1200) . ' de imposto', "Aplicação de exemplo para $conta", 30000, true],
+            [$itens[$resgate]['titulo'], $itens[$resgate]['detalhe'], $itens[$resgate]['conta'], $itens[$resgate]['valor'], $itens[$resgate]['neutro']],
+        );
+        $this->assertSame(['despesas' => $antes['despesas'] + 1200, 'sobra' => $antes['sobra'] - 1200] + $antes, ['despesas' => $resultado['resumo']['despesas'], 'sobra' => $resultado['resumo']['sobra']] + $resultado['resumo']);
     }
 
     public function testResumoSeparaRetiradaDeGasto(): void

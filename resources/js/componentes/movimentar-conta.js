@@ -1,6 +1,7 @@
 // Movimentar conta (HU-10). Alpine CSP: só nomes registrados, nada de expressão no HTML.
 // O quadro "Como fica" mostra antes e depois com os saldos que a página leva em data-contas
 // ({id: {nome, saldo, pessoas: {id: guardado}}}) e os nomes das pessoas em data-pessoas.
+// Serve também a Aplicar e resgatar (HU-24), com os saldos das aplicações em data-aplicacoes.
 // Sem JavaScript, o quadro não aparece e o formulário funciona igual.
 import { formatarValor } from './formulario-gasto.js';
 
@@ -28,10 +29,11 @@ export function moeda(valor) {
 
 export default () => ({
     init() {
-        const { aba, contas, pessoas } = this.$root.dataset;
+        const { aba, contas, pessoas, aplicacoes } = this.$root.dataset;
         this.aba = aba;
         this.contas = JSON.parse(contas || '{}');
         this.pessoas = JSON.parse(pessoas || '{}');
+        this.aplicacoes = JSON.parse(aplicacoes || '{}');
         this.atualizar();
     },
 
@@ -59,6 +61,33 @@ export default () => ({
         return linhas;
     },
 
+    // Aplicar e resgatar (HU-24): a conta e a aplicação, antes e depois, e o imposto retido.
+    comAplicacao(valor, conta) {
+        const aplicacao = this.aplicacoes[this.valor('investimento_id')];
+        if (!valor || !conta || !aplicacao) {
+            return null;
+        }
+        const resgatar = this.aba === 'resgatar';
+        const imposto = resgatar ? centavos(this.valor('imposto')) || 0 : 0;
+        const daConta = resgatar ? valor - imposto : -valor;
+        const daAplicacao = resgatar ? -valor : valor;
+        const linhas = [
+            { nome: conta.nome, antes: conta.saldo, depois: conta.saldo + daConta },
+            { nome: aplicacao.nome, antes: aplicacao.saldo, depois: aplicacao.saldo + daAplicacao },
+        ];
+        if (resgatar && valor > aplicacao.saldo) {
+            return { titulo: 'Como fica', linhas, nota: 'Maior que o saldo da aplicação. Se o banco mostra mais, atualize o saldo antes.' };
+        }
+
+        return {
+            titulo: 'Como fica',
+            linhas: resgatar ? linhas.reverse() : linhas,
+            nota: imposto > 0
+                ? `O imposto de R$ ${moeda(imposto)} entra como gasto em Financeiro. O resto não é receita.`
+                : SEU_TOTAL,
+        };
+    },
+
     calcular() {
         const valor = centavos(this.valor('valor'));
         const conta = this.contas[this.valor('conta_id')];
@@ -80,6 +109,10 @@ export default () => ({
                 ],
                 nota: SEU_TOTAL,
             };
+        }
+
+        if (this.aba === 'aplicar' || this.aba === 'resgatar') {
+            return this.comAplicacao(valor, conta);
         }
 
         if (this.aba === 'ajustar') {

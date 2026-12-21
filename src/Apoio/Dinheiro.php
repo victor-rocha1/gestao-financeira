@@ -68,7 +68,6 @@ final class Dinheiro
      * @param array<array-key, int> $pesos Zero ou mais, com soma maior que zero.
      * @return array<array-key, int>
      * @throws \InvalidArgumentException Peso negativo ou soma zero.
-     * @throws \OverflowException Conta além do que cabe num inteiro.
      */
     public static function repartir(int $total, array $pesos): array
     {
@@ -87,12 +86,7 @@ final class Dinheiro
         $partes = [];
         $restos = [];
         foreach ($pesos as $chave => $peso) {
-            $produto = $valor * $peso;
-            if (!is_int($produto)) {
-                throw new OverflowException('A conta passou do limite.');
-            }
-            $partes[$chave] = intdiv($produto, $soma);
-            $restos[$chave] = $produto % $soma;
+            [$partes[$chave], $restos[$chave]] = self::proporcao($valor, $peso, $soma);
         }
         $sobra = $valor - array_sum($partes);
         // Maior resto primeiro; no empate, a ordem dada.
@@ -104,6 +98,29 @@ final class Dinheiro
         }
 
         return array_map(fn(int $parte): int => $sinal * $parte, $partes);
+    }
+
+    /**
+     * valor × peso ÷ soma, com o resto, sem passar pelo produto quando ele não cabe num inteiro:
+     * multiplica bit a bit, dividindo a cada passo. O peso nunca passa da soma.
+     *
+     * @return array{int, int} O quociente e o resto.
+     */
+    private static function proporcao(int $valor, int $peso, int $soma): array
+    {
+        $produto = $valor * $peso;
+        if (is_int($produto)) {
+            return [intdiv($produto, $soma), $produto % $soma];
+        }
+        $quociente = 0;
+        $resto = 0;
+        foreach (str_split(decbin($peso)) as $bit) {
+            $resto = 2 * $resto + ($bit === '1' ? $valor : 0);
+            $quociente = 2 * $quociente + intdiv($resto, $soma);
+            $resto %= $soma;
+        }
+
+        return [$quociente, $resto];
     }
 
     /**

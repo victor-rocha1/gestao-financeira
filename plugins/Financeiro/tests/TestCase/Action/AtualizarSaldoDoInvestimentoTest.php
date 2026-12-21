@@ -281,13 +281,13 @@ class AtualizarSaldoDoInvestimentoTest extends TestCase
         $this->atualizar->excluir($this->investimento, $dasDuas->id);
     }
 
-    public function testSaldoAltoDemaisERecusadoSemQuebrar(): void
+    public function testSaldoMuitoAltoReparteSemQuebrar(): void
     {
-        $this->cadastrar('30.000.000,00', 9, 'Outra aplicação');
+        $outra = $this->cadastrar('30.000.000,00', 9, 'Outra aplicação');
 
-        $this->expectException(InvestimentoRecusadoException::class);
-        $this->expectExceptionMessage('alto demais');
         $this->atualizar->atualizar(self::CDB, 9_999_999_999_999, self::chave(20));
+
+        $this->assertSame(9_999_999_999_999, $this->saldoDaAplicacao() + $this->saldoDaAplicacao($outra->conta_id));
     }
 
     public function testCadaCategoriaTemOSaldoDela(): void

@@ -114,9 +114,29 @@ class CategoriasTable extends Table
             ])
             ->orderBy([$this->aliasField('id') => 'ASC'])
             ->first();
-        if ($existente !== null) {
-            return (int)$existente->get('id');
-        }
+
+        return $existente === null ? $this->criarPrincipal($grupo, $nome) : (int)$existente->get('id');
+    }
+
+    /**
+     * A categoria principal com este nome no grupo, criada se o perfil não tiver. A arquivada
+     * também serve: o nome é único, então não dá para criar outra. Chamada só de dentro de uma Action.
+     */
+    public function principalComNome(string $grupo, string $nome): int
+    {
+        $existente = $this->find()
+            ->where([
+                $this->aliasField('grupo') => $grupo,
+                $this->aliasField('nome') => $nome,
+                $this->aliasField('categoria_pai_id') . ' IS' => null,
+            ])
+            ->first();
+
+        return $existente === null ? $this->criarPrincipal($grupo, $nome) : (int)$existente->get('id');
+    }
+
+    private function criarPrincipal(string $grupo, string $nome): int
+    {
         $nova = $this->newEntity(['grupo' => $grupo, 'nome' => $nome], ['accessibleFields' => ['*' => true]]);
 
         return (int)$this->saveOrFail($nova)->get('id');

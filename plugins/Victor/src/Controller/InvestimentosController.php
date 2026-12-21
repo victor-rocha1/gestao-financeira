@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 namespace Victor\Controller;
 
+use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\I18n\Date;
 use App\Apoio\Formatador;
 use Cake\Utility\Text;
+use Financeiro\Action\AplicarOuResgatar;
 use Financeiro\Action\AtualizarSaldoDoInvestimento;
 use Financeiro\Action\CadastrarInvestimento;
 use Financeiro\Action\Exception\EnvioRepetidoException;
@@ -17,15 +19,18 @@ use Financeiro\Action\GravarLancamento;
 use Financeiro\Enum\Banco;
 use Financeiro\Enum\ResgateInvestimento;
 use Financeiro\Enum\TipoInvestimento;
+use Financeiro\Form\AplicacaoForm;
 use Financeiro\Form\SaldoDoInvestimentoForm;
 use Financeiro\Model\Entity\Investimento;
 use Financeiro\Service\ListaDeInvestimentos;
+use Financeiro\Service\SaldosDasContas;
 
 /**
  * Investimentos do perfil Pessoal: o cadastro, a edição, o arquivamento e a exclusão com
  * Desfazer (HU-21); a lista por banco e os detalhes (HU-22); o Atualizar saldo e a exclusão do
- * último saldo, com Desfazer (HU-23). Recebe e responde; quem grava são as Actions
- * CadastrarInvestimento e AtualizarSaldoDoInvestimento e quem calcula é a ListaDeInvestimentos.
+ * último saldo, com Desfazer (HU-23); aplicar e resgatar (HU-24). Recebe e responde; quem grava
+ * são as Actions CadastrarInvestimento, AtualizarSaldoDoInvestimento e AplicarOuResgatar e quem
+ * calcula é a ListaDeInvestimentos.
  */
 class InvestimentosController extends AppController
 {
@@ -78,7 +83,7 @@ class InvestimentosController extends AppController
         }
         $volta = $id === null ? self::LISTA : self::LISTA . '/' . (int)$id;
         $chave = $this->chave($dados['chave_envio'] ?? null) ?? Text::uuid();
-        if ($this->atualizar()->jaSalvo($chave)) {
+        if ((new GravarLancamento(Date::today()))->jaGravado($chave)) {
             $this->Flash->info('Este saldo já foi salvo.');
 
             return $this->redirect($volta);
@@ -130,6 +135,81 @@ class InvestimentosController extends AppController
         }
 
         return $this->redirect(self::LISTA . '/' . (int)$id);
+    }
+
+    /**
+     * Aplicar e resgatar (HU-24), uma aba por endereço, com Desfazer. `?investimento=` já deixa
+     * a aplicação escolhida; ao salvar, volta para os detalhes dela.
+     *
+     * @param string $aba
+     * @return \Cake\Http\Response|null
+     */
+    public function movimentar(string $aba): ?Response
+    {
+        if (!in_array($aba, AplicacaoForm::ABAS, true)) {
+            throw new NotFoundException();
+        }
+        $hoje = Date::today();
+        $form = new AplicacaoForm($hoje, $aba);
+        $chave = Text::uuid();
+        $resgatar = $aba === AplicacaoForm::RESGATAR;
+        $aplicacoes = array_values(array_filter(
+            (new ListaDeInvestimentos())->ativos(),
+            fn(array $item): bool => !$resgatar || $item['saldo'] > 0,
+        ));
+        $pedida = $this->request->getQuery('investimento');
+        $escolhida = is_string($pedida) && ctype_digit($pedida) ? (int)$pedida : null;
+
+        if ($this->request->is('post')) {
+            $dados = (array)$this->request->getData();
+            $chave = $this->chave($dados['chave_envio'] ?? null) ?? $chave;
+            $form->setData($dados);
+            // O segundo toque no resgate já não acharia saldo: antes de validar, vê se já salvou.
+            if ((new GravarLancamento($hoje))->jaGravado($chave)) {
+                $this->Flash->info('Este lançamento já foi gravado.');
+
+                return $this->redirect(self::LISTA . '/' . (int)($dados['investimento_id'] ?? 0));
+            }
+            if ($form->validate($dados)) {
+                $limpo = ['chave_envio' => $chave] + AplicacaoForm::limpar($dados);
+                $volta = self::LISTA . '/' . $limpo['investimento_id'];
+                try {
+                    $acao = new AplicarOuResgatar(new GravarLancamento($hoje, $this->usuarioId()), $hoje);
+                    $lancamento = $resgatar ? $acao->resgatar($limpo) : $acao->aplicar($limpo);
+                    $this->Flash->sucesso($resgatar ? 'Resgate salvo' : 'Aplicação salva', [
+                        'params' => ['desfazer' => '/pessoal/lancamentos/' . $lancamento->id . '/desfazer'],
+                    ]);
+
+                    return $this->redirect($volta);
+                } catch (EnvioRepetidoException $repetido) {
+                    $this->Flash->info($repetido->getMessage());
+
+                    return $this->redirect($volta);
+                } catch (LancamentoRecusadoException $recusado) {
+                    $this->Flash->erro($recusado->getMessage());
+                }
+            } else {
+                $erros = count($form->getErrors());
+                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+            }
+        } else {
+            $form->setData(['data' => $hoje->format('Y-m-d'), 'investimento_id' => $escolhida]);
+        }
+
+        $this->set([
+            'titulo' => 'Aplicar ou resgatar',
+            'secao' => 'investimentos',
+            'voltar' => $escolhida === null ? self::LISTA : self::LISTA . "/$escolhida",
+            'form' => $form,
+            'aba' => $aba,
+            'escolhida' => $escolhida,
+            'hoje' => $hoje,
+            'chave' => $chave,
+            'contas' => (new SaldosDasContas())->resumo()['contas'],
+            'aplicacoes' => $aplicacoes,
+        ]);
+
+        return null;
     }
 
     /**

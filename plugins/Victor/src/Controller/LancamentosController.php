@@ -8,6 +8,7 @@ use App\Apoio\Formatador;
 use Cake\Http\Response;
 use Cake\I18n\Date;
 use Cake\Utility\Text;
+use Financeiro\Action\AplicarOuResgatar;
 use Financeiro\Action\AtualizarSaldoDoInvestimento;
 use Financeiro\Action\Exception\EnvioRepetidoException;
 use Financeiro\Action\Exception\LancamentoDesatualizadoException;
@@ -152,7 +153,7 @@ class LancamentosController extends AppController
         $this->request->allowMethod('post');
         $lancamento = $this->fetchTable('Financeiro.Lancamentos')->get((int)$id);
         try {
-            $this->gravarParaDesfazer($lancamento)->excluir($lancamento->id, $lancamento->versao);
+            $this->gravarParaDesfazer($lancamento, 'excluir')->excluir($lancamento->id, $lancamento->versao);
             $this->Flash->sucesso('Lançamento desfeito.');
         } catch (LancamentoRecusadoException | LancamentoDesatualizadoException $erro) {
             $this->Flash->erro($erro->getMessage());
@@ -186,7 +187,7 @@ class LancamentosController extends AppController
         $this->request->allowMethod('post');
         $lancamento = $this->fetchTable('Financeiro.Lancamentos')->get((int)$id);
         try {
-            $this->gravarParaDesfazer($lancamento)->{$operacao}($lancamento->id, $lancamento->versao);
+            $this->gravarParaDesfazer($lancamento, $operacao)->{$operacao}($lancamento->id, $lancamento->versao);
             $this->Flash->sucesso($mensagem);
         } catch (LancamentoRecusadoException | LancamentoDesatualizadoException $erro) {
             $this->Flash->erro($erro->getMessage());
@@ -196,13 +197,20 @@ class LancamentosController extends AppController
     }
 
     /**
-     * A GravarLancamento, depois de conferir que o saldo de investimento (HU-23) ainda se desfaz.
+     * A GravarLancamento, depois de conferir que o saldo informado (HU-23), a aplicação ou o
+     * resgate (HU-24) ainda se desfaz. Lançamento de outro tipo passa.
      */
-    private function gravarParaDesfazer(Lancamento $lancamento): GravarLancamento
+    private function gravarParaDesfazer(Lancamento $lancamento, string $operacao): GravarLancamento
     {
         $hoje = Date::today();
         $gravar = new GravarLancamento($hoje, $this->usuarioId());
-        (new AtualizarSaldoDoInvestimento($gravar, $hoje))->conferirDesfazer($lancamento);
+        (new AtualizarSaldoDoInvestimento($gravar, $hoje))->conferirDesfazer($lancamento, $operacao);
+        $aplicacoes = new AplicarOuResgatar($gravar, $hoje);
+        match ($operacao) {
+            'excluir' => $aplicacoes->conferirExclusao($lancamento),
+            'restaurar' => $aplicacoes->conferirRestauracao($lancamento),
+            default => null,
+        };
 
         return $gravar;
     }

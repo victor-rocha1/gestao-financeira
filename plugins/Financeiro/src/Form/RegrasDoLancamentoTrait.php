@@ -56,6 +56,21 @@ trait RegrasDoLancamentoTrait
     }
 
     /**
+     * @param array<\Financeiro\Enum\TipoConta> $tipos
+     */
+    private function regraDaConta(Validator $validator, string $campo, string $mensagem, array $tipos): void
+    {
+        $validator
+            ->requirePresence($campo, true, $mensagem)
+            ->notEmptyString($campo, $mensagem)
+            ->add($campo, 'ativa', [
+                'rule' => fn($id): bool => $this->contaAtiva($id, $tipos),
+                'message' => $mensagem,
+                'last' => true,
+            ]);
+    }
+
+    /**
      * Conta ativa do perfil aberto, de um dos tipos.
      *
      * @param array<\Financeiro\Enum\TipoConta> $tipos

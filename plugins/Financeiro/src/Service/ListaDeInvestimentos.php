@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Financeiro\Service;
 
+use App\Apoio\Dinheiro;
 use Cake\I18n\Date;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Cake\ORM\Query\SelectQuery;
@@ -28,11 +29,11 @@ final class ListaDeInvestimentos
     use LocatorAwareTrait;
 
     /**
-     * Tipos de lançamento que põem ou tiram dinheiro aplicado.
+     * Tipos de lançamento que põem ou tiram dinheiro aplicado, pelo valor. O resgate tira na
+     * proporção do saldo: ver numeros().
      */
     private const CAPITAL = [
         TipoLancamento::Aporte,
-        TipoLancamento::Resgate,
         TipoLancamento::Transferencia,
         TipoLancamento::MovimentoTerceiro,
     ];
@@ -255,7 +256,10 @@ final class ListaDeInvestimentos
     }
 
     /**
-     * @param list<array<string, mixed>> $linhas
+     * O saldo, o aplicado e o que rendeu. O resgate leva junto a parte do rendimento: o
+     * aplicado cai na proporção do saldo de antes dele (HU-24).
+     *
+     * @param list<array<string, mixed>> $linhas Em ordem de data.
      * @return array{investimento: \Financeiro\Model\Entity\Investimento, saldo: int, aplicado: int, rendeu: int}
      */
     private function numeros(Investimento $investimento, array $linhas): array
@@ -266,11 +270,17 @@ final class ListaDeInvestimentos
         if ($investimento->aplicado_inicial_centavos === 0) {
             $capital[] = TipoLancamento::Abertura->value;
         }
-        $saldo = array_sum(array_column($linhas, 'valor'));
-        $aplicado = $investimento->aplicado_inicial_centavos + array_sum(array_column(
-            array_filter($linhas, fn(array $linha): bool => in_array($linha['tipo'], $capital, true)),
-            'valor',
-        ));
+        $saldo = 0;
+        $aplicado = $investimento->aplicado_inicial_centavos;
+        foreach ($linhas as $linha) {
+            if ($linha['tipo'] === TipoLancamento::Resgate->value) {
+                $fica = $saldo + $linha['valor'];
+                $aplicado = $fica <= 0 ? 0 : Dinheiro::repartir($aplicado, [$fica, -$linha['valor']])[0];
+            } elseif (in_array($linha['tipo'], $capital, true)) {
+                $aplicado += $linha['valor'];
+            }
+            $saldo += $linha['valor'];
+        }
 
         return ['investimento' => $investimento, 'saldo' => $saldo, 'aplicado' => $aplicado, 'rendeu' => $saldo - $aplicado];
     }

@@ -12,7 +12,6 @@ use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Enum\TipoLancamento;
 use Financeiro\Model\Entity\Lancamento;
 use Financeiro\Service\ListaDeInvestimentos;
-use OverflowException;
 
 /**
  * Atualizar o saldo de um investimento (HU-23), por categoria: o aplicativo do banco mostra o
@@ -64,13 +63,8 @@ final class AtualizarSaldoDoInvestimento
             ->all()
             ->combine('id', 'conta_id')
             ->toArray();
-        try {
-            $partes = Dinheiro::repartir($diferenca, $grupo['aplicacoes']);
-        } catch (OverflowException) {
-            throw new InvestimentoRecusadoException('Este saldo é alto demais. Confira o valor.');
-        }
         $linhas = [];
-        foreach ($partes as $id => $parte) {
+        foreach (Dinheiro::repartir($diferenca, $grupo['aplicacoes']) as $id => $parte) {
             if ($parte !== 0) {
                 $linhas[] = ['conta_id' => (int)$contas[$id], 'valor_centavos' => $parte];
             }
@@ -120,38 +114,44 @@ final class AtualizarSaldoDoInvestimento
 
     /**
      * O Desfazer dos avisos passa pela GravarLancamento, como o de qualquer lançamento. Se for
-     * um saldo e já houver outro informado depois numa das aplicações dele, recusa: a diferença
-     * foi calculada com o saldo como estava.
+     * um saldo, recusa quando o que veio depois nas aplicações dele contou com ele (ao tirar)
+     * ou sem ele (ao devolver):
      *
+     * - outro saldo informado: sempre;
+     * - um resgate: ao tirar e, se o saldo caiu, ao devolver (a aplicação ficaria negativa);
+     * - ao devolver, um lançamento com data de antes dele: já estaria no saldo informado.
+     *
+     * @param string $operacao excluir (desfazer o que salvou) ou restaurar (desfazer a exclusão).
      * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
      */
-    public function conferirDesfazer(Lancamento $lancamento): void
+    public function conferirDesfazer(Lancamento $lancamento, string $operacao): void
     {
         if ($lancamento->tipo !== TipoLancamento::Rendimento->value) {
             return;
         }
-        $lancamentos = $this->fetchTable('Financeiro.Lancamentos');
-        $contas = $this->fetchTable('Financeiro.LinhasLancamento')->find()
-            ->select(['conta_id'])
-            ->where(['lancamento_id' => $lancamento->id, 'conta_id IS NOT' => null]);
-        $depois = $lancamentos->find()
-            ->innerJoinWith('Linhas', fn($linhas) => $linhas->where(['Linhas.conta_id IN' => $contas]))
+        $rendeu = $this->fetchTable('Financeiro.LinhasLancamento')->find()
+            ->where(['lancamento_id' => $lancamento->id, 'conta_id IS NOT' => null])
+            ->all()
+            ->combine('conta_id', 'valor_centavos')
+            ->toArray();
+        $restaurar = $operacao === 'restaurar';
+        $depois = $this->fetchTable('Financeiro.Lancamentos')->find()
+            ->innerJoinWith('Linhas', fn($linhas) => $linhas->where(['Linhas.conta_id IN' => array_keys($rendeu)]))
             ->where([
-                'Lancamentos.tipo' => TipoLancamento::Rendimento->value,
                 'Lancamentos.id >' => $lancamento->id,
                 'Lancamentos.deleted_at IS' => null,
             ]);
-        if (!$depois->all()->isEmpty()) {
-            throw new LancamentoRecusadoException('Já tem um saldo informado depois deste: não dá mais para desfazer.');
+        foreach ($depois as $outro) {
+            $motivo = match (true) {
+                $outro->get('tipo') === TipoLancamento::Rendimento->value => 'um saldo informado depois deste',
+                $restaurar && $outro->get('data')->lessThan($lancamento->data) => 'um lançamento de antes deste saldo',
+                $outro->get('tipo') === TipoLancamento::Resgate->value && (!$restaurar || min($rendeu) < 0) => 'um resgate depois deste',
+                default => null,
+            };
+            if ($motivo !== null) {
+                throw new LancamentoRecusadoException("Já tem $motivo: não dá mais para desfazer.");
+            }
         }
-    }
-
-    /**
-     * Se este envio já foi gravado (toque duplo no Salvar): o saldo digitado já é o de agora.
-     */
-    public function jaSalvo(string $chaveEnvio): bool
-    {
-        return $this->fetchTable('Financeiro.Lancamentos')->exists(['chave_envio' => strtolower($chaveEnvio)]);
     }
 
     /**
@@ -165,6 +165,19 @@ final class AtualizarSaldoDoInvestimento
         }
         if (self::ultimoSaldo($detalhe['registros']) !== $lancamentoId) {
             throw new InvestimentoRecusadoException('Só dá para excluir o último saldo informado desta aplicação.');
+        }
+        // Do mais novo até ele: um resgate de depois pode ter contado com este rendimento (HU-24).
+        $saldos = [];
+        $rendimento = 0;
+        foreach ($detalhe['registros'] as $registro) {
+            if ($registro['lancamento_id'] === $lancamentoId) {
+                $rendimento = $registro['valor'];
+                break;
+            }
+            $saldos[] = $registro['saldo'];
+        }
+        if ($saldos !== [] && $rendimento > 0 && min($saldos) < $rendimento) {
+            throw new InvestimentoRecusadoException('Tem um resgate depois deste saldo: exclua o resgate antes.');
         }
     }
 

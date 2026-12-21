@@ -50,6 +50,12 @@ if ($detalhe['aplicado'] > 0) {
     $rendeu .= ' (' . number_format(100 * $detalhe['rendeu'] / $detalhe['aplicado'], 1, ',', '.') . '%)';
 }
 
+if ($investimento->conta?->arquivada_em === null) {
+    $this->start('acoes');
+    echo $botao(['texto' => 'Aplicar ou resgatar', 'variacao' => 'secundario', 'url' => "/pessoal/investimentos/movimentar/aplicar?investimento={$investimento->id}"]);
+    $this->end();
+}
+
 $registros = '';
 foreach ($detalhe['registros'] as $registro) {
     $dia = Formatador::formatarData($registro['data']);
@@ -74,7 +80,10 @@ foreach ($detalhe['registros'] as $registro) {
         'descricao' => $descricao,
         'icone' => null,
         'cor' => 'principal',
-        'url' => null,
+        // A aplicação e o resgate (HU-24) abrem em Movimentações, onde se excluem.
+        'url' => in_array($registro['tipo'], [TipoLancamento::Aporte->value, TipoLancamento::Resgate->value], true)
+            ? "/pessoal/movimentacoes/{$registro['lancamento_id']}"
+            : null,
         'tipo' => $excluivel ? 'button' : null,
         'valor' => $valor,
         'complemento' => $complemento,

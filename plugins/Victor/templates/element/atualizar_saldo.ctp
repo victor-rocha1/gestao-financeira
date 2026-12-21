@@ -120,7 +120,8 @@ $conteudo = '<p class="modal__texto">Copie o saldo que aparece no aplicativo do 
     . '<legend class="campo__rotulo">Teve aporte ou resgate desde <span data-desde>' . h($desde) . '</span> que você não lançou?</legend>'
     . $chips
     . '<p class="formulario__ajuda" data-se-sim' . ($resposta === SaldoDoInvestimentoForm::SIM ? '' : ' hidden') . '>'
-    . 'Lance o aporte ou o resgate antes: senão ele entra como rendimento.</p>'
+    . 'Lance o aporte ou o resgate antes: senão ele entra como rendimento. '
+    . '<a href="' . h($this->Url->build('/pessoal/investimentos/movimentar/aplicar')) . '">Aplicar ou resgatar</a></p>'
     . ($erroDaResposta ? '<p class="campo__erro">' . h($erroDaResposta) . '</p>' : '')
     . '</fieldset>'
     . '<div class="modal__acoes">'

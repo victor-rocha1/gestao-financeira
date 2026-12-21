@@ -81,6 +81,15 @@ final class GravarLancamento
     }
 
     /**
+     * Se este envio já foi gravado no perfil. Quem barra a repetição é o índice, no criar(); isto
+     * serve às telas em que o segundo toque pararia antes, numa conferência que o primeiro mudou.
+     */
+    public function jaGravado(string $chaveEnvio): bool
+    {
+        return $this->fetchTable('Financeiro.Lancamentos')->exists(['chave_envio' => strtolower($chaveEnvio)]);
+    }
+
+    /**
      * Grava um lançamento novo com as linhas.
      *
      * @param array<string, mixed> $dados

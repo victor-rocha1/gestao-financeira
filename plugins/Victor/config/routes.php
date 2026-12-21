@@ -127,6 +127,13 @@ return function (RouteBuilder $routes): void {
             ->setPatterns(['id' => '[0-9]+', 'lancamento' => '[0-9]+'])
             ->setPass(['id', 'lancamento']);
 
+        // Aplicar e resgatar (HU-24), uma aba por endereço.
+        $rotas->connect('/investimentos/movimentar/{aba}', $investimentos + ['action' => 'movimentar'], [
+            '_method' => ['GET', 'POST'],
+            'aba' => '[a-z]+',
+            'pass' => ['aba'],
+        ]);
+
         // Categorias (HU-08). Uma página por categoria; as ações, só por POST.
         $categorias = ['controller' => 'Categorias', 'perfil' => 'pessoal'];
         $rotas->get('/categorias', $categorias + ['action' => 'index']);

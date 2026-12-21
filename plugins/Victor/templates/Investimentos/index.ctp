@@ -88,6 +88,9 @@ if ($resumo['ultimoSaldo'] !== null) {
 }
 $this->start('acoes');
 echo $botao(['texto' => 'Novo investimento', 'variacao' => 'secundario', 'icone' => 'plus', 'url' => "$lista/novo"]);
+if ($resumo['bancos'] !== []) {
+    echo $botao(['texto' => 'Aplicar ou resgatar', 'variacao' => 'secundario', 'url' => "$lista/movimentar/aplicar"]);
+}
 $this->end();
 
 $arquivadas = $arquivados === [] ? '' : $bloco('arquivados', 'Arquivados', $linhas($arquivados, true));
