@@ -63,3 +63,5 @@ ConnectionHelper::addTestAliases();
     ['connection' => 'test'],
     ['plugin' => 'Financeiro', 'connection' => 'test'],
 ]);
+// O esquema guardado em cache é o de antes: sem limpar, uma coluna nova não existe para as Tables.
+Cache::clear('_cake_model_');
