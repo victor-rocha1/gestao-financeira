@@ -261,11 +261,14 @@ final class Relatorio
             }
         }
         arsort($porCartao);
+        // Dois cartões do mesmo banco aparecem pelo nome de cada um, para não ficarem iguais.
+        $porBanco = array_count_values(array_map(fn(int $id): string => (string)$cartoes[$id]->banco, array_keys($porCartao)));
         $lista = [];
         foreach ($porCartao as $id => $valor) {
             $banco = Banco::tryFrom((string)$cartoes[$id]->banco);
+            $repetido = $banco !== null && $porBanco[$banco->value] > 1;
             $lista[] = [
-                'nome' => $banco?->rotulo() ?? (string)$cartoes[$id]->nome,
+                'nome' => $banco === null || $repetido ? (string)$cartoes[$id]->nome : $banco->rotulo(),
                 // Sem banco, a cor das reservas, para não confundir com a da conta.
                 'cor' => $banco === null ? 'reservas' : Banco::cor($banco->value),
                 'valor' => $valor,

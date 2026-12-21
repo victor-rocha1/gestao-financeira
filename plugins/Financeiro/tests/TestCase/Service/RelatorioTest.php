@@ -128,6 +128,22 @@ class RelatorioTest extends TestCase
         $this->assertSame($this->mes()['despesas'], $pagamento['conta'] + array_sum(array_column($pagamento['cartoes'], 'valor')));
     }
 
+    public function testDoisCartoesDoMesmoBancoAparecemPeloNome(): void
+    {
+        $this->compra($this->mercado, 9000, '2027-05-02');
+        $primeiro = $this->ids['conta_cartao'];
+        $this->conexao->update('contas', ['nome' => 'Inter principal', 'banco' => 'inter'], ['id' => $primeiro]);
+        // O próximo compra() cria outro cartão.
+        $this->cartao = null;
+        $this->compra($this->lazer, 4000, '2027-05-03');
+        $this->conexao->update('contas', ['nome' => 'Inter adicional', 'banco' => 'inter'], ['id' => $this->ids['conta_cartao']]);
+
+        $this->assertSame([
+            ['nome' => 'Inter principal', 'cor' => 'inter', 'valor' => 9000],
+            ['nome' => 'Inter adicional', 'cor' => 'inter', 'valor' => 4000],
+        ], $this->mes()['pagamento']['cartoes']);
+    }
+
     public function testParaOndeFoiComOMesAnterior(): void
     {
         $this->gasto($this->mercado, 50910, '2027-05-03');

@@ -51,7 +51,10 @@ $legenda = '<ul class="legenda">'
                 'despesas' => $item['despesas'],
             ], $relatorio['meses']),
             'descricao' => 'Receitas e despesas de ' . $relatorio['mes']->year,
-        ]) . '<p class="relatorio__frase">' . h($relatorio['frase']) . '</p>';
+        ]);
+        if ($relatorio['frase'] !== '') {
+            $sobrou .= '<p class="relatorio__frase">' . h($relatorio['frase']) . '</p>';
+        }
         if ($relatorio['ajuste'] !== 0) {
             $sobrou .= '<p class="relatorio__ajuste">' . h('Ajuste de saldo: ' . $moeda($relatorio['ajuste']) . '. Não conta como receita nem despesa.') . '</p>';
         }
