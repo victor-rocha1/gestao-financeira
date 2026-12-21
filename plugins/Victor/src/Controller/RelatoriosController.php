@@ -6,6 +6,7 @@ namespace Victor\Controller;
 use App\Apoio\Formatador;
 use Cake\I18n\Date;
 use Financeiro\Action\DefinirLimite;
+use Financeiro\Action\GravarLancamento;
 use Financeiro\Service\ListaDeCategorias;
 use Financeiro\Service\ListaDeMovimentacoes;
 use Financeiro\Service\Relatorio;
@@ -47,7 +48,9 @@ class RelatoriosController extends AppController
     {
         $hoje = Date::today();
         $padrao = DefinirLimite::primeiroMes($hoje);
-        $anos = range($padrao->year, max($padrao->year, $hoje->year));
+        // Do ano em que o sistema começa até o de hoje, para os anos que passaram continuarem abertos.
+        $primeiro = (new Date(GravarLancamento::INICIO))->year;
+        $anos = range($primeiro, max($primeiro, $hoje->year));
         $pedido = $this->request->getQuery('ano');
         $ano = is_string($pedido) && ctype_digit($pedido) && in_array((int)$pedido, $anos, true) ? (int)$pedido : $padrao->year;
 

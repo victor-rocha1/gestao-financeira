@@ -195,6 +195,34 @@ class RelatoriosControllerTest extends TestCase
         $this->assertResponseOk();
     }
 
+    public function testAnoQuePassouContinuaNaLista(): void
+    {
+        Chronos::setTestNow(new Chronos('2028-02-10 10:00:00', 'America/Sao_Paulo'));
+
+        $this->get(self::ENDERECO . '/ano?ano=2027');
+
+        $this->assertSame(['Ano de 2027, só os seus gastos'], $this->lista("//*[contains(@class,'topo__subtitulo')]"));
+        $this->assertSame(['Ano de 2027', 'Ano de 2028'], $this->lista("//select[@name='ano']/option"));
+    }
+
+    public function testMesSoComAjusteNaoDeixaFraseVazia(): void
+    {
+        (new MovimentarConta($this->gravar()))->ajustar([
+            'conta_id' => $this->ids['conta_inter'],
+            'saldo_centavos' => 5000,
+            'motivo' => 'Diferença do banco',
+            'descricao' => null,
+            'data' => new Date('2027-05-12'),
+            'chave_envio' => self::chave(997),
+        ]);
+
+        $this->get(self::ENDERECO);
+
+        $this->assertResponseOk();
+        $this->assertCount(1, $this->nos($this->pagina(), "//*[contains(@class,'relatorio__ajuste')]"));
+        $this->assertCount(0, $this->nos($this->pagina(), "//p[contains(@class,'relatorio__frase')][normalize-space(.)='']"));
+    }
+
     public function testOutroMes(): void
     {
         $this->comMovimento();
