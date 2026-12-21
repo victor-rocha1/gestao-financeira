@@ -8,7 +8,7 @@
  * @var \App\View\AppView $this
  * @var array<string, mixed> $detalhe ListaDeMovimentacoes::detalhe()
  * @var bool $editavel
- * @var int|null $investimento O investimento de um saldo atualizado (HU-23): sai pela tela dele.
+ * @var array<string, string>|null $outraTela Saldo de investimento ou compra no cartão: sai pela tela dele.
  * @var string $lista
  */
 use App\Apoio\Formatador;
@@ -68,10 +68,10 @@ ob_start();
         </section>
     <?php endif; ?>
 
-    <?php if ($investimento !== null) : ?>
-        <p class="formulario__ajuda">É um saldo de investimento: para corrigir, exclua o último saldo na tela do investimento.</p>
+    <?php if ($outraTela !== null) : ?>
+        <p class="formulario__ajuda"><?= h($outraTela['ajuda']) ?></p>
         <div class="detalhe__acoes">
-            <?= $botao(['texto' => 'Ver investimento', 'variacao' => 'secundario', 'icone' => 'trend-up', 'url' => "/pessoal/investimentos/$investimento"]) ?>
+            <?= $botao(['texto' => $outraTela['botao'], 'variacao' => 'secundario', 'icone' => $outraTela['icone'], 'url' => $outraTela['url']]) ?>
         </div>
     <?php else : ?>
     <?php if (!$editavel) : ?>
@@ -106,8 +106,8 @@ echo $this->element('gaveta', [
     'conteudo' => $conteudo,
 ]);
 
-// Saldo de investimento não se exclui aqui: sem a confirmação.
-if ($investimento !== null) {
+// O que sai por outra tela não se exclui aqui: sem a confirmação.
+if ($outraTela !== null) {
     return;
 }
 

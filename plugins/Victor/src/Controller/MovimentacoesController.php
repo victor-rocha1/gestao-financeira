@@ -15,6 +15,7 @@ use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoLancamento;
 use Financeiro\Form\GastoForm;
 use Financeiro\Model\Entity\Lancamento;
+use Financeiro\Service\FaturasDoCartao;
 use Financeiro\Service\ListaDeCategorias;
 use Financeiro\Service\ListaDeMovimentacoes;
 use Financeiro\Service\SaldosDasContas;
@@ -50,7 +51,7 @@ class MovimentacoesController extends AppController
         $this->set(array_merge($this->lista(), [
             'detalhe' => $detalhe,
             'editavel' => $this->editavel($detalhe['lancamento']),
-            'investimento' => $this->investimentoDoSaldo($detalhe['lancamento']),
+            'outraTela' => $this->outraTela($detalhe['lancamento']),
         ]));
         $this->render('index');
     }
@@ -119,11 +120,11 @@ class MovimentacoesController extends AppController
     {
         $this->request->allowMethod('post');
         $lancamento = (new ListaDeMovimentacoes(Date::today()))->detalhe((int)$id)['lancamento'];
-        $investimento = $this->investimentoDoSaldo($lancamento);
-        if ($investimento !== null) {
-            $this->Flash->erro('Saldo de investimento se exclui na tela do investimento.');
+        $outraTela = $this->outraTela($lancamento);
+        if ($outraTela !== null) {
+            $this->Flash->erro($outraTela['recusa']);
 
-            return $this->redirect("/pessoal/investimentos/$investimento");
+            return $this->redirect($outraTela['url']);
         }
         try {
             (new GravarLancamento(Date::today(), $this->usuarioId()))
@@ -138,6 +139,40 @@ class MovimentacoesController extends AppController
         }
 
         return $this->redirect(self::LISTA);
+    }
+
+    /**
+     * Onde se corrige o que tem regra própria: o saldo de investimento (só o último sai, HU-23)
+     * e a compra no cartão (as parcelas de faturas fechadas ficam, HU-20). Vazio: exclui aqui.
+     *
+     * @return array{url: string, botao: string, icone: string, ajuda: string, recusa: string}|null
+     */
+    private function outraTela(Lancamento $lancamento): ?array
+    {
+        $investimento = $this->investimentoDoSaldo($lancamento);
+        if ($investimento !== null) {
+            return [
+                'url' => "/pessoal/investimentos/$investimento",
+                'botao' => 'Ver investimento',
+                'icone' => 'trend-up',
+                'ajuda' => 'É um saldo de investimento: para corrigir, exclua o último saldo na tela do investimento.',
+                'recusa' => 'Saldo de investimento se exclui na tela do investimento.',
+            ];
+        }
+        $compra = (new FaturasDoCartao())->parcelasDaCompra($lancamento->id, Date::today());
+        if ($compra === null) {
+            return null;
+        }
+        // A fatura da primeira parcela que ainda muda; com todas travadas, a da última.
+        $parcela = $compra['parcelas'][min($compra['travadas'], count($compra['parcelas']) - 1)];
+
+        return [
+            'url' => sprintf('/pessoal/cartoes/%d/faturas/%s/compras/%d', $compra['cartao']->id, $parcela['mes']->format('Y-m'), $lancamento->id),
+            'botao' => 'Ver compra na fatura',
+            'icone' => 'credit-card',
+            'ajuda' => 'É uma compra no cartão: para editar ou excluir, abra a compra na fatura.',
+            'recusa' => 'Compra no cartão se exclui na fatura.',
+        ];
     }
 
     /**

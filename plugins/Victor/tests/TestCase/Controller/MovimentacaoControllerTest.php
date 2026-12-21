@@ -8,6 +8,7 @@ use Cake\I18n\Date;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 use Financeiro\Action\GravarLancamento;
+use Financeiro\Action\LancarCompraNoCartao;
 use Financeiro\Action\LancarGasto;
 use Financeiro\Action\MovimentarConta;
 use Financeiro\Model\PerfilAberto;
@@ -206,5 +207,48 @@ class MovimentacaoControllerTest extends TestCase
         $this->assertCount(0, $this->nos($this->pagina(), "//a[contains(@href,'/editar')]"));
         $this->get(self::LISTA . "/$id/editar");
         $this->assertResponseCode(404);
+    }
+
+    /**
+     * A compra se exclui na fatura, onde as parcelas de faturas fechadas ficam travadas (HU-20).
+     */
+    public function testCompraNoCartaoNaoSeExcluiELevaAFatura(): void
+    {
+        PerfilAberto::definir($this->ids['perfil_pessoal']);
+        $conta = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'cartao', 'nome' => 'Cartão de exemplo', 'banco' => 'inter']);
+        $cartao = $this->inserir('cartoes', [
+            'perfil_id' => $this->ids['perfil_pessoal'],
+            'conta_id' => $conta,
+            'conta_pagamento_id' => $this->ids['conta_inter'],
+            'limite_centavos' => 150000,
+            'dia_fechamento' => 8,
+            'dia_vencimento' => 16,
+        ]);
+        // 3 parcelas: abril e maio já fecharam (dia 8); junho está aberta.
+        $compra = (new LancarCompraNoCartao(new GravarLancamento(new Date('2027-05-14'))))->executar([
+            'valor_centavos' => 9000,
+            'categoria_id' => $this->ids['refeicao'],
+            'cartao_id' => $cartao,
+            'parcelas' => 3,
+            'data' => new Date('2027-04-02'),
+            'descricao' => null,
+            'chave_envio' => self::chave(9),
+        ])->id;
+        PerfilAberto::limpar();
+        $naFatura = "/pessoal/cartoes/$cartao/faturas/2027-06/compras/$compra";
+
+        $this->get(self::LISTA . "/$compra");
+
+        $this->assertResponseOk();
+        $this->assertCount(1, $this->nos($this->pagina(), "//*[@id='detalhe-movimentacao']//a[@href='$naFatura']"));
+        $this->assertCount(0, $this->nos($this->pagina(), "//dialog[@id='confirmar-excluir']"));
+        $this->get($naFatura);
+        $this->assertResponseOk();
+
+        $this->post(self::LISTA . "/$compra/excluir", ['versao' => '1']);
+
+        $this->assertRedirect($naFatura);
+        $this->assertFlashMessage('Compra no cartão se exclui na fatura.');
+        $this->assertSame(1, (int)$this->conexao->execute('SELECT COUNT(*) FROM lancamentos WHERE id = ? AND deleted_at IS NULL', [$compra])->fetchColumn(0));
     }
 }
