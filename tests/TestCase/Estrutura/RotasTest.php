@@ -61,6 +61,8 @@ class RotasTest extends TestCase
             // Categorias (HU-08): a página de cada uma e as ações.
             'categorias/{id}', 'categorias/{id}/subcategorias', 'categorias/{id}/arquivar',
             'categorias/{id}/reativar', 'categorias/{id}/apagar',
+            // O limite por mês da categoria (HU-27).
+            'categorias/{id}/limite',
             // Lançar gasto (HU-09): o Desfazer do aviso.
             'lancamentos/{id}/desfazer',
             // Movimentar conta (HU-10): uma aba por endereço.

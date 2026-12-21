@@ -142,7 +142,7 @@ return function (RouteBuilder $routes): void {
             'id' => '[0-9]+',
             'pass' => ['id'],
         ]);
-        foreach (['subcategorias' => 'criarSubcategoria', 'arquivar' => 'arquivar', 'reativar' => 'reativar', 'apagar' => 'apagar'] as $caminho => $acao) {
+        foreach (['subcategorias' => 'criarSubcategoria', 'limite' => 'definirLimite', 'arquivar' => 'arquivar', 'reativar' => 'reativar', 'apagar' => 'apagar'] as $caminho => $acao) {
             $rotas->post('/categorias/{id}/' . $caminho, $categorias + ['action' => $acao])
                 ->setPatterns(['id' => '[0-9]+'])
                 ->setPass(['id']);

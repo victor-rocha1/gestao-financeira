@@ -110,6 +110,11 @@ final class CadastrarCategoria
                     'Esta categoria tem lançamentos ou subcategorias: arquive em vez de apagar.',
                 );
             }
+            // Os limites do orçamento (HU-27) só existem para ela.
+            $orcamentos = $this->fetchTable('Financeiro.Orcamentos');
+            foreach ($orcamentos->find()->where([$orcamentos->aliasField('categoria_id') => $categoria->id])->all() as $limite) {
+                $orcamentos->deleteOrFail($limite);
+            }
             $categorias->deleteOrFail($categoria);
         });
     }

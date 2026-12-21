@@ -3,13 +3,17 @@
  * Categorias (HU-08; Figma: Co-categorias e Ce-categorias).
  *
  * Computador: gastos à esquerda (700) e entradas à direita (406). Celular: uma coluna, os
- * blocos de ponta a ponta. Limite por mês e objetivos não aparecem no MVP 1.
+ * blocos de ponta a ponta. À direita de cada gasto, o limite do mês (HU-27). Os objetivos não
+ * aparecem aqui.
  * Ícone e cor vêm do ListaDeCategorias::aparencia(), o mesmo de toda tela.
  *
  * @var \App\View\AppView $this
  * @var array<string, mixed> $resumo ListaDeCategorias::resumo()
  * @var \Financeiro\Service\ListaDeCategorias $lista
+ * @var array<int, int> $limites Categoria => limite do mês, em centavos.
  */
+use App\Apoio\Formatador;
+
 $endereco = fn(int $id): string => "/pessoal/categorias/$id";
 // O element() junta as variáveis da tela com as passadas: cada chamada leva todas as chaves.
 $linha = fn(array $dados): string => $this->element('linha', $dados + [
@@ -19,6 +23,7 @@ $linha = fn(array $dados): string => $this->element('linha', $dados + [
     'url' => null,
     'tipo' => null,
     'valor' => null,
+    'complemento' => null,
     'atributos' => [],
 ]);
 $bloco = fn(string $id, string $titulo, string $conteudo, ?string $descricao = null): string => $this->element('secao', [
@@ -32,6 +37,7 @@ $bloco = fn(string $id, string $titulo, string $conteudo, ?string $descricao = n
 $gastos = '';
 foreach ($resumo['gastos'] as $item) {
     $aparencia = $lista->aparencia($item['categoria']);
+    $limite = $limites[$item['categoria']->id] ?? null;
     $nomes = array_map(fn($sub): string => $sub->nome, $item['subcategorias']);
     $gastos .= $linha([
         'titulo' => $item['categoria']->nome,
@@ -39,6 +45,8 @@ foreach ($resumo['gastos'] as $item) {
         'icone' => $aparencia['icone'] ?? 'tag',
         'cor' => $aparencia['cor'],
         'url' => $endereco($item['categoria']->id),
+        'valor' => $limite === null ? null : Formatador::formatarMoeda($limite),
+        'complemento' => $limite === null ? 'Sem limite' : null,
     ]);
 }
 
@@ -67,7 +75,7 @@ foreach ($resumo['arquivadas'] as $categoria) {
 <?php else : ?>
 <div class="categorias">
     <div class="categorias__coluna">
-        <?= $bloco('gastos', 'Gastos', $gastos !== '' ? $gastos : '<p class="contas__nada">Nenhuma categoria de gasto.</p>') ?>
+        <?= $bloco('gastos', 'Gastos e limite por mês', $gastos !== '' ? $gastos : '<p class="contas__nada">Nenhuma categoria de gasto.</p>') ?>
     </div>
     <div class="categorias__coluna">
         <?= $bloco('entradas', 'Entradas', $entradas !== '' ? $entradas : '<p class="contas__nada">Nenhum tipo de entrada.</p>', 'Usadas em Movimentar conta, Entrada.') ?>

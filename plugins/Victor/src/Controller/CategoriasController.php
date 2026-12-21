@@ -3,17 +3,23 @@ declare(strict_types=1);
 
 namespace Victor\Controller;
 
+use App\Apoio\Formatador;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
+use Cake\I18n\Date;
 use Cake\Utility\Hash;
 use Financeiro\Action\CadastrarCategoria;
+use Financeiro\Action\DefinirLimite;
 use Financeiro\Action\Exception\CategoriaComLancamentoException;
 use Financeiro\Model\Entity\Categoria;
+use Financeiro\Model\Entity\Orcamento;
+use Financeiro\Service\LimitesDoOrcamento;
 use Financeiro\Service\ListaDeCategorias;
 
 /**
  * Categorias do perfil Pessoal (HU-08): gastos com subcategorias e entradas separadas; renomear,
- * criar subcategoria, arquivar, reativar e apagar. Quem grava é a Action CadastrarCategoria.
+ * criar subcategoria, arquivar, reativar e apagar. O limite por mês das principais de gasto
+ * (HU-27). Quem grava são as Actions CadastrarCategoria e DefinirLimite.
  */
 class CategoriasController extends AppController
 {
@@ -29,25 +35,22 @@ class CategoriasController extends AppController
             'titulo' => 'Categorias',
             'subtitulo' => 'Cada gasto tem um lugar só',
             'secao' => 'orcamento',
+            'voltar' => '/pessoal/orcamento',
+            'limites' => (new LimitesDoOrcamento())->doMes(DefinirLimite::primeiroMes(Date::today())),
             'resumo' => $lista->resumo(),
             'lista' => $lista,
         ]);
     }
 
     /**
-     * Página da categoria: renomear e, na principal de gasto, as subcategorias.
+     * Página da categoria: renomear e, na principal de gasto, o limite por mês e as subcategorias.
      *
      * @param string $id
      * @return \Cake\Http\Response|null
      */
     public function editar(string $id): ?Response
     {
-        /** @var \Financeiro\Model\Entity\Categoria $categoria */
-        $categoria = $this->fetchTable('Financeiro.Categorias')->get((int)$id);
-        // Objetivos, rendimentos e ajuste não aparecem no MVP 1.
-        if (!in_array($categoria->grupo, ['gasto', 'entrada'], true)) {
-            throw new NotFoundException();
-        }
+        $categoria = $this->categoria($id);
         $nome = $categoria->nome;
         if ($this->request->is('post')) {
             $categoria = (new CadastrarCategoria())->renomear((int)$id, (array)$this->request->getData());
@@ -58,7 +61,66 @@ class CategoriasController extends AppController
             }
         }
 
+        $this->pagina($categoria, $nome, null);
+
+        return null;
+    }
+
+    /**
+     * O limite por mês (HU-27, só POST). Com erro, volta à página da categoria com o digitado.
+     *
+     * @param string $id A principal de gasto. Outra: 404.
+     * @return \Cake\Http\Response|null
+     */
+    public function definirLimite(string $id): ?Response
+    {
+        $dados = (array)$this->request->getData();
+        $limite = (new DefinirLimite(Date::today()))->definir((int)$id, $dados);
+        if (!$limite->hasErrors()) {
+            $this->Flash->sucesso('Limite salvo.');
+
+            return $this->redirect(self::LISTA . '/' . (int)$id);
+        }
+        $this->Flash->erro('Não foi salvo. Confira o limite.');
+        // O digitado volta como valor recusado: com set(), o erro do campo sumiria.
+        foreach (['valor', 'a_partir_de'] as $campo) {
+            $limite->setInvalidField($campo, is_string($dados[$campo] ?? null) ? $dados[$campo] : '');
+        }
+        $categoria = $this->categoria($id);
+        $this->pagina($categoria, $categoria->nome, $limite);
+
+        return $this->render('editar');
+    }
+
+    /**
+     * @throws \Cake\Http\Exception\NotFoundException Objetivo, rendimento ou ajuste: não têm página.
+     */
+    private function categoria(string $id): Categoria
+    {
+        /** @var \Financeiro\Model\Entity\Categoria $categoria */
+        $categoria = $this->fetchTable('Financeiro.Categorias')->get((int)$id);
+        if (!in_array($categoria->grupo, ['gasto', 'entrada'], true)) {
+            throw new NotFoundException();
+        }
+
+        return $categoria;
+    }
+
+    /**
+     * @param \Financeiro\Model\Entity\Orcamento|null $limite O que voltou com erro. Vazio: o que vale agora.
+     */
+    private function pagina(Categoria $categoria, string $nome, ?Orcamento $limite): void
+    {
         $lista = new ListaDeCategorias();
+        $limites = new LimitesDoOrcamento();
+        $mes = DefinirLimite::primeiroMes(Date::today());
+        if ($limite === null) {
+            $atual = $limites->doMes($mes)[$categoria->id] ?? null;
+            $limite = $this->fetchTable('Financeiro.Orcamentos')->newEmptyEntity()->patch([
+                'valor' => $atual === null ? '' : Formatador::formatarCampo($atual),
+                'a_partir_de' => $mes->format('Y-m'),
+            ]);
+        }
         $pai = $categoria->categoria_pai_id === null ? null : $this->fetchTable('Financeiro.Categorias')->get($categoria->categoria_pai_id);
         $this->set([
             'titulo' => $nome,
@@ -68,9 +130,10 @@ class CategoriasController extends AppController
             'aparencia' => $lista->aparencia($categoria),
             'temSubcategorias' => $pai === null && $categoria->grupo === 'gasto' && $categoria->arquivada_em === null,
             'subcategorias' => $pai === null ? $lista->subcategorias($categoria) : [],
+            'limite' => $limite,
+            'meses' => DefinirLimite::meses(Date::today()),
+            'mudancas' => $limites->mudancasDepoisDe($categoria->id, $mes),
         ]);
-
-        return null;
     }
 
     /**

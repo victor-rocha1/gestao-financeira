@@ -14,7 +14,8 @@
  * @var string $cor principal (padrão), sucesso, uma das 7 cores de categoria (azul, verde, roxo,
  *   rosa, laranja, petroleo, cinza) ou a de um banco (inter, bradesco)
  * @var string|null $valor Texto à direita (já formatado, como "R$ 900,00")
- * @var string|null $complemento Linha menor embaixo do valor (Figma: "+ R$ 694,00" em Investimentos)
+ * @var string|null $complemento Linha menor embaixo do valor (Figma: "+ R$ 694,00" em Investimentos).
+ *   Sem valor, fica sozinha à direita (Figma: "Sem limite" em Categorias)
  * @var array|string|null $url
  * @var string|null $tipo submit ou button
  * @var array<string, string> $atributos Extras, como os do Alpine. Não trocam classe, tipo nem endereço.
@@ -50,6 +51,9 @@ if ($temValor) {
     if (!empty($complemento)) {
         $seta = '<span class="linha__valores">' . $seta . ' <span class="linha__complemento">' . h($complemento) . '</span></span>';
     }
+} elseif (!empty($complemento)) {
+    $temValor = true;
+    $seta = '<span class="linha__complemento">' . h($complemento) . '</span>';
 }
 ?>
 <?php if (!empty($url)) : ?>

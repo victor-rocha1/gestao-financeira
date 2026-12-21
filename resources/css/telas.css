@@ -221,6 +221,11 @@
 }
 
 /* Nova subcategoria (HU-08): o campo embaixo da lista, depois do fio. */
+/* As mudanças de limite já marcadas (HU-27), embaixo do botão. */
+.categorias__mudancas {
+    margin-top: 16px;
+}
+
 .categorias__nova {
     padding-top: 16px;
     box-shadow: inset 0 1px var(--cor-borda);

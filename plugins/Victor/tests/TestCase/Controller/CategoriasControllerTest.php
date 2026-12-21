@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 namespace Victor\Test\TestCase\Controller;
 
+use App\Apoio\Formatador;
 use Cake\I18n\Date;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
+use Financeiro\Action\DefinirLimite;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Model\PerfilAberto;
 use Financeiro\Test\TestCase\Action\DadosDoPerfilTrait;
@@ -82,7 +84,7 @@ class CategoriasControllerTest extends TestCase
     {
         $this->get(self::ENDERECO);
 
-        $gastos = $this->bloco('Gastos');
+        $gastos = $this->bloco('Gastos e limite por mês');
         $this->assertSame(['Restaurantes'], $this->textos($gastos, "//*[contains(@class,'linha__titulo')]"));
         $this->assertSame(['Lanches, Açaí e doces'], $this->textos($gastos, "//*[contains(@class,'linha__descricao')]"));
         $this->assertCount(1, $this->nos($gastos, "//a[@href='/pessoal/categorias/{$this->ids['categoria_refeicao']}']"));
@@ -96,21 +98,80 @@ class CategoriasControllerTest extends TestCase
     public function testMesmaCorEIconeNaListaENaEdicao(): void
     {
         $this->get(self::ENDERECO);
-        $this->assertCount(1, $this->nos($this->bloco('Gastos'), "//span[contains(@class,'linha__icone--rosa')]//i[contains(@class,'ph-fork-knife')]"));
+        $this->assertCount(1, $this->nos($this->bloco('Gastos e limite por mês'), "//span[contains(@class,'linha__icone--rosa')]//i[contains(@class,'ph-fork-knife')]"));
 
         // A subcategoria mostra a cor e o ícone da principal.
         $this->get(self::ENDERECO . '/' . $this->ids['sub_lanche']);
         $this->assertCount(1, $this->nos($this->pagina(), "//span[contains(@class,'linha__icone--rosa')]//i[contains(@class,'ph-fork-knife')]"));
     }
 
-    public function testSemLimiteNemObjetivos(): void
+    public function testSemObjetivos(): void
     {
         $this->get(self::ENDERECO);
 
         $this->assertResponseNotContains('Viagens');
         $this->assertResponseNotContains('Objetivos');
-        $this->assertResponseNotContains('limite');
-        $this->assertResponseNotContains('Sem limite');
+    }
+
+    public function testDefineOLimiteEMostraNaLista(): void
+    {
+        $endereco = self::ENDERECO . '/' . $this->ids['categoria_refeicao'];
+        $lista = fn(): array => $this->textos($this->bloco('Gastos e limite por mês'), "//*[contains(@class,'linha__valor') or contains(@class,'linha__complemento')]");
+        $this->get(self::ENDERECO);
+        $this->assertSame(['Sem limite'], $lista());
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[contains(@class,'topo__voltar')][@href='/pessoal/orcamento']"));
+
+        $this->get($endereco);
+        $bloco = $this->bloco('Limite por mês');
+        $this->assertCount(12, $this->nos($bloco, "//select[@name='a_partir_de']/option"));
+        $mes = $this->nos($bloco, "//select[@name='a_partir_de']/option")[0]->getAttribute('value');
+
+        $this->post("$endereco/limite", ['valor' => '900,00', 'a_partir_de' => $mes]);
+        $this->assertRedirect($endereco);
+        $this->assertFlashMessage('Limite salvo.');
+
+        // Os meses começam em 2027: antes disso, a lista mostra o limite do primeiro mês.
+        $this->get(self::ENDERECO);
+        $this->assertSame([str_replace("\u{a0}", ' ', Formatador::formatarMoeda(90000))], $lista());
+        $this->get($endereco);
+        $this->assertSame('900,00', $this->nos($this->pagina(), "//input[@name='valor']")[0]->getAttribute('value'));
+    }
+
+    public function testMostraAMudancaJaMarcada(): void
+    {
+        $endereco = self::ENDERECO . '/' . $this->ids['categoria_refeicao'];
+        $meses = DefinirLimite::meses(Date::today());
+        $this->post("$endereco/limite", ['valor' => '900,00', 'a_partir_de' => array_keys($meses)[2]]);
+
+        $this->get($endereco);
+
+        $this->assertSame(
+            ['A partir de ' . mb_strtolower(array_values($meses)[2]) . ' ' . str_replace("\u{a0}", ' ', Formatador::formatarMoeda(90000))],
+            array_map(fn(string $texto): string => (string)preg_replace('/\s+/u', ' ', $texto), $this->textos($this->bloco('Limite por mês'), "//div[@class='linha']")),
+        );
+    }
+
+    public function testLimiteInvalidoVoltaComOErroEODigitado(): void
+    {
+        $endereco = self::ENDERECO . '/' . $this->ids['categoria_refeicao'];
+
+        $this->post("$endereco/limite", ['valor' => '0', 'a_partir_de' => array_key_first(DefinirLimite::meses(Date::today()))]);
+
+        $this->assertResponseOk();
+        $this->assertSame(['Informe um valor maior que zero ou deixe vazio para ficar sem limite.'], $this->textos($this->pagina(), "//*[contains(@class,'campo__erro')]"));
+        $this->assertSame('0', $this->nos($this->pagina(), "//input[@name='valor']")[0]->getAttribute('value'));
+        $this->assertSame('Restaurantes', $this->nos($this->pagina(), "//input[@name='nome'][not(@id='nova-subcategoria')]")[0]->getAttribute('value'));
+    }
+
+    public function testSoAPrincipalDeGastoTemLimite(): void
+    {
+        foreach (['sub_lanche', 'categoria_salario'] as $qual) {
+            $this->get(self::ENDERECO . '/' . $this->ids[$qual]);
+            $this->assertSame([], $this->nos($this->pagina(), "//*[@name='a_partir_de']"), $qual);
+            $this->post(self::ENDERECO . '/' . $this->ids[$qual] . '/limite', ['valor' => '10', 'a_partir_de' => '2027-05']);
+            $this->assertResponseCode(404, $qual);
+        }
+        $this->assertSame(0, $this->contar('orcamentos'));
     }
 
     public function testCriaSubcategoria(): void
@@ -168,7 +229,7 @@ class CategoriasControllerTest extends TestCase
         $this->assertNotNull($this->linha($this->ids['sub_acai'])['arquivada_em']);
 
         $this->get(self::ENDERECO);
-        $this->assertSame(['Lanches'], $this->textos($this->bloco('Gastos'), "//*[contains(@class,'linha__descricao')]"));
+        $this->assertSame(['Lanches'], $this->textos($this->bloco('Gastos e limite por mês'), "//*[contains(@class,'linha__descricao')]"));
         $this->assertCount(1, $this->nos($this->bloco('Arquivadas'), "//a[@href='/pessoal/categorias/{$this->ids['sub_acai']}']"));
 
         $this->post(self::ENDERECO . "/{$this->ids['sub_acai']}/reativar");
@@ -211,7 +272,7 @@ class CategoriasControllerTest extends TestCase
         $this->get(self::ENDERECO . '/' . $this->ids['categoria_vr']);
         $this->assertResponseCode(404);
 
-        foreach (['subcategorias', 'arquivar', 'apagar'] as $acao) {
+        foreach (['subcategorias', 'limite', 'arquivar', 'apagar'] as $acao) {
             $this->post(self::ENDERECO . "/{$this->ids['categoria_vr']}/$acao", ['nome' => 'Invasora']);
             $this->assertResponseCode(404, $acao);
         }
@@ -221,7 +282,7 @@ class CategoriasControllerTest extends TestCase
 
     public function testAcoesSoPorPost(): void
     {
-        foreach (['subcategorias', 'arquivar', 'reativar', 'apagar'] as $acao) {
+        foreach (['subcategorias', 'limite', 'arquivar', 'reativar', 'apagar'] as $acao) {
             $this->get(self::ENDERECO . "/{$this->ids['sub_acai']}/$acao");
             $this->assertResponseCode(404, $acao);
         }

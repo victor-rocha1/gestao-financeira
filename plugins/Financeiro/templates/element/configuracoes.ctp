@@ -24,6 +24,7 @@ $linha = fn(array $dados): string => $this->element('linha', $dados + [
     'url' => null,
     'tipo' => null,
     'valor' => null,
+    'complemento' => null,
     'atributos' => [],
 ]);
 $botao = fn(array $dados): string => $this->element('botao', $dados + [
