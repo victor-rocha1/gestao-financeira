@@ -176,6 +176,55 @@ class RelatorioTest extends TestCase
         }
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    private function ano(int $ano = 2027): array
+    {
+        return (new Relatorio(new Date('2027-05-14')))->doAno($ano);
+    }
+
+    public function testAnoComOsTotaisESomaDosMeses(): void
+    {
+        $this->tresMeses();
+        $this->compra($this->lazer, 30000, '2027-04-20', 3);
+
+        $ano = $this->ano();
+
+        $this->assertSame(300000, $ano['receitas']);
+        // A parcela de junho ainda não conta.
+        $this->assertSame(240000, $ano['despesas']);
+        $this->assertSame(60000, $ano['sobra']);
+        $this->assertSame(['jan', 'fev', 'mar', 'abr', 'mai'], array_map(fn(array $mes): string => mb_substr(Formatador::nomeDoMes($mes['mes']), 0, 3), $ano['meses']));
+        $this->assertSame($ano['receitas'], array_sum(array_column($ano['meses'], 'receitas')));
+        $this->assertSame($ano['despesas'], array_sum(array_column($ano['meses'], 'despesas')));
+        foreach ($ano['meses'] as $mes) {
+            $doMes = $this->mes($mes['mes']->format('Y-m-d'));
+            $this->assertSame([$doMes['receitas'], $doMes['despesas']], [$mes['receitas'], $mes['despesas']]);
+        }
+    }
+
+    public function testAnoAvisaOMesEmAndamento(): void
+    {
+        $this->assertSame('2027-05', $this->ano()['emAndamento']?->format('Y-m'));
+        $this->assertNull($this->ano(2026)['emAndamento']);
+    }
+
+    public function testAnoPorCategoriaComPorcentagem(): void
+    {
+        $this->tresMeses();
+        $this->gasto($this->lazer, 30000, '2027-04-20');
+
+        $ano = $this->ano();
+
+        $this->assertSame(['Mercado', 'Lazer'], array_map(fn(array $item): string => $item['categoria']->nome, $ano['categorias']));
+        $this->assertSame([220000, 30000], array_column($ano['categorias'], 'valor'));
+        $this->assertSame([88, 12], array_column($ano['categorias'], 'porcentagem'));
+        $this->assertSame(220000, $ano['maior']);
+        $this->assertFalse($ano['vazio']);
+        $this->assertTrue($this->ano(2026)['vazio']);
+    }
+
     public function testMesVazio(): void
     {
         $this->tresMeses();

@@ -1875,3 +1875,13 @@ a.passos__titulo:hover {
         margin-inline: -16px;
     }
 }
+
+/* No ano (HU-30), a porcentagem fica entre o nome e o valor. */
+.relatorio__nome {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.relatorio__parte {
+    color: var(--cor-texto-secundario);
+}

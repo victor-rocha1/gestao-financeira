@@ -12,7 +12,7 @@ use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoLancamento;
 
 /**
- * Relatórios do perfil aberto (HU-29). Receitas: os lançamentos do tipo receita, pela data.
+ * Relatórios do perfil aberto: o mês (HU-29) e o ano (HU-30). Receitas: os lançamentos do tipo receita, pela data.
  * Despesas: as do GastosPorCategoria, pela competência. Os totais são os de Movimentações. O
  * ajuste de saldo fica à parte: não conta como receita nem despesa.
  */
@@ -76,6 +76,60 @@ final class Relatorio
             'categorias' => $itens,
             'maior' => max([0, ...array_column($itens, 'valor'), ...array_column($itens, 'anterior')]),
             'ajuste' => $ajuste,
+        ];
+    }
+
+    /**
+     * O ano (HU-30): os totais (a soma dos meses), os meses até hoje e as categorias com a
+     * porcentagem das despesas, arredondada em cada uma.
+     *
+     * @return array{
+     *     ano: int,
+     *     vazio: bool,
+     *     receitas: int,
+     *     despesas: int,
+     *     sobra: int,
+     *     meses: list<array{mes: \Cake\I18n\Date, receitas: int, despesas: int}>,
+     *     emAndamento: \Cake\I18n\Date|null,
+     *     categorias: list<array{categoria: \Financeiro\Model\Entity\Categoria, valor: int, porcentagem: int}>,
+     *     maior: int
+     * }
+     *
+     * `emAndamento`: o mês de hoje, quando o ano é o de hoje.
+     */
+    public function doAno(int $ano): array
+    {
+        $ultimo = match (true) {
+            $ano < $this->hoje->year => 12,
+            $ano === $this->hoje->year => $this->hoje->month,
+            default => 0,
+        };
+        $meses = $ultimo === 0 ? [] : $this->meses($ano, $ultimo);
+        $receitas = array_sum(array_column($meses, 'receitas'));
+        $despesas = array_sum(array_column($meses, 'despesas'));
+
+        $gastos = $ultimo === 0 ? [] : (new GastosPorCategoria($this->hoje))->porMes(new Date("$ano-01-01"), new Date("$ano-12-31"));
+        $categorias = $this->categorias(array_keys($gastos));
+        $itens = [];
+        foreach ($gastos as $id => $porMes) {
+            $valor = array_sum($porMes);
+            if (isset($categorias[$id]) && $valor > 0) {
+                // Arredonda meio para cima, sem float.
+                $itens[] = ['categoria' => $categorias[$id], 'valor' => $valor, 'porcentagem' => intdiv(200 * $valor + $despesas, 2 * $despesas)];
+            }
+        }
+        usort($itens, fn(array $a, array $b): int => $b['valor'] <=> $a['valor']);
+
+        return [
+            'ano' => $ano,
+            'vazio' => $receitas === 0 && $despesas === 0,
+            'receitas' => $receitas,
+            'despesas' => $despesas,
+            'sobra' => $receitas - $despesas,
+            'meses' => $meses,
+            'emAndamento' => $ano === $this->hoje->year ? $this->hoje->firstOfMonth() : null,
+            'categorias' => $itens,
+            'maior' => max([0, ...array_column($itens, 'valor')]),
         ];
     }
 

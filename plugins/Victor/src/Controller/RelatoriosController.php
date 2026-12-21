@@ -11,8 +11,8 @@ use Financeiro\Service\ListaDeMovimentacoes;
 use Financeiro\Service\Relatorio;
 
 /**
- * Relatórios do perfil Pessoal: o mês (HU-29), com o mês em ?mes=AAAA-MM. Sem ele, ou fora da
- * lista, o de hoje. Quem calcula é o Relatorio.
+ * Relatórios do perfil Pessoal: o mês (HU-29), com o mês em ?mes=AAAA-MM, e o ano (HU-30), com
+ * o ano em ?ano=AAAA. Sem eles, ou fora da lista, o de hoje. Quem calcula é o Relatorio.
  */
 class RelatoriosController extends AppController
 {
@@ -36,6 +36,29 @@ class RelatoriosController extends AppController
             'relatorio' => (new Relatorio($hoje))->doMes(new Date("$mes-01")),
             'meses' => $meses,
             'mes' => $mes,
+            'lista' => new ListaDeCategorias(),
+        ]);
+    }
+
+    /**
+     * @return void
+     */
+    public function ano(): void
+    {
+        $hoje = Date::today();
+        $padrao = DefinirLimite::primeiroMes($hoje);
+        $anos = range($padrao->year, max($padrao->year, $hoje->year));
+        $pedido = $this->request->getQuery('ano');
+        $ano = is_string($pedido) && ctype_digit($pedido) && in_array((int)$pedido, $anos, true) ? (int)$pedido : $padrao->year;
+
+        $this->set([
+            'titulo' => 'Relatórios',
+            'subtitulo' => "Ano de $ano, só os seus gastos",
+            'secao' => 'relatorios',
+            'relatorio' => (new Relatorio($hoje))->doAno($ano),
+            'anos' => array_combine(array_map('strval', $anos), array_map(fn(int $um): string => "Ano de $um", $anos)),
+            // A aba do mês abre o de hoje ou, num ano que passou, dezembro dele.
+            'mes' => $ano === $padrao->year ? $padrao : new Date("$ano-12-01"),
             'lista' => new ListaDeCategorias(),
         ]);
     }

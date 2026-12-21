@@ -164,6 +164,37 @@ class RelatoriosControllerTest extends TestCase
         $this->assertCount(1, $this->nos($this->pagina(), "//*[contains(@class,'relatorio__ajuste')][contains(., 'Ajuste de saldo:')][contains(., 'Não conta como receita nem despesa.')]"));
     }
 
+    public function testAnoTodo(): void
+    {
+        $cat = $this->comMovimento();
+
+        $this->get(self::ENDERECO . '/ano?ano=2027');
+
+        $this->assertResponseOk();
+        $this->assertSame(['Ano de 2027, só os seus gastos'], $this->lista("//*[contains(@class,'topo__subtitulo')]"));
+        $this->assertSame(['Ano todo'], $this->lista("//nav[contains(@class,'abas')]/a[@aria-current='page']"));
+        $bloco = $this->bloco('Entrou e saiu em 2027');
+        $this->assertSame(['Receitas', 'Despesas', 'Sobrou'], $this->lista("$bloco//dt"));
+        $this->assertSame([self::reais(900000), self::reais(113600), self::reais(786400)], $this->lista("$bloco//dd"));
+        $this->assertSame(['jan', 'fev', 'mar', 'abr', 'mai'], $this->lista("$bloco//*[contains(@class,'colunas__nome')]"));
+        $this->assertSame(['Maio ainda não terminou.'], $this->lista("$bloco//p[contains(@class,'relatorio__ajuste')]"));
+        $categorias = $this->bloco('Para onde foi o dinheiro no ano?');
+        $this->assertSame(['Mercado 84% ' . self::reais(95600), 'Lazer 16% ' . self::reais(18000)], $this->lista("$categorias//*[contains(@class,'relatorio__cabeca')]"));
+        $this->assertSame('/pessoal/movimentacoes?categoria=' . $cat['Mercado'] . '&periodo=2027', $this->nos($this->pagina(), "$categorias//a")[0]->getAttribute('href'));
+    }
+
+    public function testAnoSemMovimentacaoEAnoInvalido(): void
+    {
+        $this->get(self::ENDERECO . '/ano');
+        $this->assertResponseOk();
+        $this->assertSame(['Nenhuma movimentação em 2027'], $this->lista("//*[contains(@class,'estado-vazio__titulo')]"));
+
+        $this->get(self::ENDERECO . '/ano?ano=1999');
+        $this->assertSame(['Ano de 2027, só os seus gastos'], $this->lista("//*[contains(@class,'topo__subtitulo')]"));
+        $this->get(self::ENDERECO . '/ano?ano[]=x');
+        $this->assertResponseOk();
+    }
+
     public function testOutroMes(): void
     {
         $this->comMovimento();
