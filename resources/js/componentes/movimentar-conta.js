@@ -61,18 +61,16 @@ export default () => ({
         return linhas;
     },
 
-    // Aplicar e resgatar (HU-24): a conta e a aplicação, antes e depois, e o imposto retido.
+    // Aplicar e resgatar (HU-24): a conta e a aplicação, antes e depois.
     comAplicacao(valor, conta) {
         const aplicacao = this.aplicacoes[this.valor('investimento_id')];
         if (!valor || !conta || !aplicacao) {
             return null;
         }
         const resgatar = this.aba === 'resgatar';
-        const imposto = resgatar ? centavos(this.valor('imposto')) || 0 : 0;
-        const daConta = resgatar ? valor - imposto : -valor;
         const daAplicacao = resgatar ? -valor : valor;
         const linhas = [
-            { nome: conta.nome, antes: conta.saldo, depois: conta.saldo + daConta },
+            { nome: conta.nome, antes: conta.saldo, depois: conta.saldo - daAplicacao },
             { nome: aplicacao.nome, antes: aplicacao.saldo, depois: aplicacao.saldo + daAplicacao },
         ];
         if (resgatar && valor > aplicacao.saldo) {
@@ -82,9 +80,7 @@ export default () => ({
         return {
             titulo: 'Como fica',
             linhas: resgatar ? linhas.reverse() : linhas,
-            nota: imposto > 0
-                ? `O imposto de R$ ${moeda(imposto)} entra como gasto em Financeiro. O resto não é receita.`
-                : SEU_TOTAL,
+            nota: SEU_TOTAL,
         };
     },
 

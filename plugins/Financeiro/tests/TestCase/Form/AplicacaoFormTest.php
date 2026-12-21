@@ -64,8 +64,6 @@ class AplicacaoFormTest extends TestCase
     {
         $this->assertSame([], $this->erros('aplicar'));
         $this->assertSame([], $this->erros('resgatar'));
-        $this->assertSame([], $this->erros('resgatar', ['imposto' => '']));
-        $this->assertSame([], $this->erros('resgatar', ['imposto' => '99,99']));
     }
 
     public function testVazioDizOQueFalta(): void
@@ -90,25 +88,15 @@ class AplicacaoFormTest extends TestCase
         $this->assertSame(['conta_id' => 'Escolha a conta.'], $this->erros('resgatar', ['conta_id' => (string)$this->ids['conta_vr']]));
     }
 
-    public function testImposto(): void
-    {
-        $this->assertSame(['imposto' => 'O imposto precisa ser menor que o valor do resgate.'], $this->erros('resgatar', ['imposto' => '100,00']));
-        $this->assertSame(['imposto' => 'Informe o imposto só com números, como 12,34.'], $this->erros('resgatar', ['imposto' => 'abc']));
-        // Na aba Aplicar o campo não existe: o que vier é ignorado.
-        $this->assertSame([], $this->erros('aplicar', ['imposto' => 'abc']));
-    }
-
     public function testLimpar(): void
     {
         $this->assertEquals([
             'valor_centavos' => 123456,
-            'imposto_centavos' => 1234,
             'data' => new Date('2027-05-10'),
             'descricao' => null,
             'conta_id' => 3,
             'investimento_id' => 4,
-        ], AplicacaoForm::limpar(['valor' => '1.234,56', 'imposto' => '12,34', 'data' => '2027-05-10', 'descricao' => ' ', 'conta_id' => '3', 'investimento_id' => '4']));
-        $this->assertSame(0, AplicacaoForm::limpar(['valor' => '1,00', 'data' => '2027-05-10', 'conta_id' => '3', 'investimento_id' => '4'])['imposto_centavos']);
+        ], AplicacaoForm::limpar(['valor' => '1.234,56', 'data' => '2027-05-10', 'descricao' => ' ', 'conta_id' => '3', 'investimento_id' => '4']));
     }
 
     public function testAbaDesconhecida(): void

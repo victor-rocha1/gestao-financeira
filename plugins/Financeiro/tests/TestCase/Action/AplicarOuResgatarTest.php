@@ -19,7 +19,7 @@ use Financeiro\Service\ListaDeInvestimentos;
 
 /**
  * Aplicar e resgatar (HU-24): o dinheiro vai da conta para a aplicação e volta, sem ser gasto
- * nem receita; o imposto retido é gasto da categoria Financeiro. Hoje é 14 de maio de 2027.
+ * nem receita. Hoje é 14 de maio de 2027.
  * Dados fictícios.
  */
 class AplicarOuResgatarTest extends TestCase
@@ -70,9 +70,9 @@ class AplicarOuResgatarTest extends TestCase
         return $this->acao->aplicar($this->dados($centavos, $data));
     }
 
-    private function resgatar(int $centavos, string $data = self::HOJE, int $imposto = 0): Lancamento
+    private function resgatar(int $centavos, string $data = self::HOJE): Lancamento
     {
-        return $this->acao->resgatar(['imposto_centavos' => $imposto] + $this->dados($centavos, $data));
+        return $this->acao->resgatar($this->dados($centavos, $data));
     }
 
     /**
@@ -126,51 +126,26 @@ class AplicarOuResgatarTest extends TestCase
         $this->assertSame('resgate', $lancamento->tipo);
         $this->assertCount(2, $lancamento->linhas);
         $this->assertSame([-30000, 30000], [$this->saldo('inter'), $this->saldo('aplicacao')]);
-        $this->assertSame(0, (int)$this->conexao->execute("SELECT COUNT(*) FROM categorias WHERE nome = 'Financeiro'")->fetchColumn(0));
     }
 
-    public function testImpostoRetidoEGastoDaCategoriaFinanceiro(): void
+    /**
+     * O banco descontou algo ao pagar: resgata o que caiu na conta e informa o saldo que sobrou.
+     */
+    public function testSobraDoResgateSaiAtualizandoOSaldo(): void
     {
-        $lancamento = $this->resgatar(30000, self::HOJE, 1200);
+        $this->resgatar(39000);
+        $sobra = $this->informar(0);
 
-        $this->assertSame([-11200, 10000], [$this->saldo('inter'), $this->saldo('aplicacao')]);
-        $linha = $this->conexao->execute(
-            'SELECT c.nome, c.grupo, l.valor_centavos, l.competencia FROM linhas_lancamento l
-             JOIN categorias c ON c.id = l.categoria_id WHERE l.lancamento_id = ?',
-            [$lancamento->id],
-        )->fetchAll('assoc');
-        $this->assertCount(1, $linha);
-        $this->assertSame(['Financeiro', 'gasto', 1200, '2027-05-01'], [
-            $linha[0]['nome'], $linha[0]['grupo'], (int)$linha[0]['valor_centavos'], (string)$linha[0]['competencia'],
-        ]);
+        $this->assertSame([-1000, 0], [$this->saldo('inter'), $this->saldo('aplicacao')]);
+        $this->assertSame('rendimento', $sobra->tipo);
     }
 
-    public function testImpostoUsaAFinanceiroQueJaExisteMesmoArquivada(): void
-    {
-        $financeiro = $this->inserir('categorias', [
-            'perfil_id' => $this->ids['perfil_pessoal'],
-            'grupo' => 'gasto',
-            'nome' => 'Financeiro',
-            'arquivada_em' => '2027-04-01 10:00:00',
-        ]);
-
-        $lancamento = $this->resgatar(30000, self::HOJE, 1200);
-
-        $this->assertContains($financeiro, array_map(fn($linha) => $linha->categoria_id, $lancamento->linhas));
-    }
-
-    public function testImpostoPrecisaSerMenorQueOValor(): void
-    {
-        $this->assertSame('O imposto precisa ser menor que o valor do resgate.', $this->recusa(fn() => $this->resgatar(1000, self::HOJE, 1000)));
-    }
-
-    public function testResgateMaiorQueOSaldoERecusadoSemCriarACategoria(): void
+    public function testResgateMaiorQueOSaldoERecusado(): void
     {
         $this->assertSame(
             sprintf('Maior que o saldo: %s nesta aplicação. Se o banco mostra mais, atualize o saldo antes.', Formatador::formatarMoeda(40000)),
-            $this->recusa(fn() => $this->resgatar(40001, self::HOJE, 100)),
+            $this->recusa(fn() => $this->resgatar(40001)),
         );
-        $this->assertSame(0, (int)$this->conexao->execute("SELECT COUNT(*) FROM categorias WHERE nome = 'Financeiro'")->fetchColumn(0));
     }
 
     public function testResgateComDataAntigaUsaOSaldoDaqueleDia(): void

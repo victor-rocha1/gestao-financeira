@@ -13,25 +13,19 @@ use Financeiro\Service\ListaDeInvestimentos;
 
 /**
  * Aplicar e resgatar (HU-24): o dinheiro vai de um banco ou da carteira para a aplicação e
- * volta. Nenhum dos dois é gasto nem receita; só o imposto retido no resgate, que entra como
- * gasto da categoria Financeiro. Grava pela GravarLancamento (tudo ou nada, envio repetido
- * recusado).
+ * volta. Nenhum dos dois é gasto nem receita. Grava pela GravarLancamento (tudo ou nada, envio
+ * repetido recusado).
  *
  * Duas regras protegem o saldo da aplicação: ele nunca fica negativo, e nada muda antes de um
  * saldo informado (HU-23), que já contou com tudo o que veio antes dele. Valem também ao
  * excluir e ao desfazer.
  *
- * Campos: `valor_centavos` (no resgate, o bruto), `data` (Date), `descricao`, `conta_id`,
- * `investimento_id`, `chave_envio` e, no resgate, `imposto_centavos`.
+ * Campos: `valor_centavos`, `data` (Date), `descricao`, `conta_id`, `investimento_id` e
+ * `chave_envio`.
  */
 final class AplicarOuResgatar
 {
     use LocatorAwareTrait;
-
-    /**
-     * Categoria principal de gasto do imposto, criada se o perfil não tiver uma com este nome.
-     */
-    public const CATEGORIA_DO_IMPOSTO = 'Financeiro';
 
     public function __construct(private readonly GravarLancamento $gravar, private readonly Date $hoje)
     {
@@ -56,7 +50,7 @@ final class AplicarOuResgatar
     }
 
     /**
-     * Tira da aplicação e põe na conta, menos o imposto retido.
+     * Tira da aplicação e põe na conta.
      *
      * @param array<string, mixed> $dados
      * @throws \Cake\Datasource\Exception\RecordNotFoundException Aplicação excluída ou de outro perfil.
@@ -66,10 +60,6 @@ final class AplicarOuResgatar
     {
         $detalhe = $this->conferirAplicacao($dados);
         $valor = $dados['valor_centavos'];
-        $imposto = $dados['imposto_centavos'] ?? 0;
-        if ($imposto >= $valor) {
-            throw new LancamentoRecusadoException('O imposto precisa ser menor que o valor do resgate.');
-        }
         $saldo = $this->saldoDesde($detalhe['registros'], $dados['data'], PHP_INT_MAX);
         if ($valor > $saldo) {
             throw new LancamentoRecusadoException(sprintf(
@@ -77,26 +67,11 @@ final class AplicarOuResgatar
                 Formatador::formatarMoeda(max(0, $saldo)),
             ));
         }
-        $linhas = [
+
+        return $this->criar(TipoLancamento::Resgate, $dados, [
             ['conta_id' => $detalhe['investimento']->conta_id, 'valor_centavos' => -$valor],
-            ['conta_id' => $dados['conta_id'], 'valor_centavos' => $valor - $imposto],
-        ];
-        if ($imposto === 0) {
-            return $this->criar(TipoLancamento::Resgate, $dados, $linhas);
-        }
-
-        /** @var \Financeiro\Model\Table\CategoriasTable $categorias */
-        $categorias = $this->fetchTable('Financeiro.Categorias');
-
-        // A categoria, se faltar, nasce na transação do lançamento: recusado, ela não fica.
-        return $categorias->getConnection()->transactional(fn(): Lancamento => $this->criar(TipoLancamento::Resgate, $dados, [
-            ...$linhas,
-            [
-                'categoria_id' => $categorias->principalComNome('gasto', self::CATEGORIA_DO_IMPOSTO),
-                'valor_centavos' => $imposto,
-                'competencia' => $dados['data']->firstOfMonth(),
-            ],
-        ]));
+            ['conta_id' => $dados['conta_id'], 'valor_centavos' => $valor],
+        ]);
     }
 
     /**

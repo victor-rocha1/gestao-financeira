@@ -123,12 +123,10 @@ class AplicarOuResgatarControllerTest extends TestCase
         $this->assertSame(['Aplicar'], $this->textos("//nav[@aria-label='Tipo de movimentação']/a[@aria-current='page']"));
         $this->assertCount(1, $this->nos($this->pagina(), "//select[@name='investimento_id']/option[@value='{$this->investimento}'][@selected]"));
         $this->assertCount(1, $this->nos($this->pagina(), "//select[@name='investimento_id']/option[@value='$outra']"));
-        $this->assertCount(0, $this->nos($this->pagina(), "//input[@name='imposto']"));
 
-        // No resgate, só o que tem saldo, e o campo do imposto.
+        // No resgate, só o que tem saldo.
         $this->get(self::LISTA . '/movimentar/resgatar');
         $this->assertCount(0, $this->nos($this->pagina(), "//select[@name='investimento_id']/option[@value='$outra']"));
-        $this->assertCount(1, $this->nos($this->pagina(), "//input[@name='imposto']"));
         $this->assertSame(['O dinheiro vai para'], $this->textos("//label[@for='conta-id']"));
 
         $this->get(self::LISTA . '/movimentar/outra');
@@ -149,13 +147,13 @@ class AplicarOuResgatarControllerTest extends TestCase
         $this->assertSame([-40000, 40000], [$this->saldo('inter'), $this->saldo('aplicacao')]);
     }
 
-    public function testResgataComImposto(): void
+    public function testResgata(): void
     {
-        $this->enviar('resgatar', ['valor' => '300,00', 'imposto' => '12,00']);
+        $this->enviar('resgatar', ['valor' => '300,00']);
 
         $this->assertRedirect(self::LISTA . "/{$this->investimento}");
         $this->assertFlashMessage('Resgate salvo');
-        $this->assertSame([-11200, 10000], [$this->saldo('inter'), $this->saldo('aplicacao')]);
+        $this->assertSame([-10000, 10000], [$this->saldo('inter'), $this->saldo('aplicacao')]);
 
         $this->get(self::LISTA . "/{$this->investimento}");
         $this->assertSame(['R$ 100,00', 'R$ 100,00', '+ R$ 0,00 (0,0%)'], $this->textos("//*[contains(@class,'investimentos__painel')]//dd"));
@@ -168,8 +166,8 @@ class AplicarOuResgatarControllerTest extends TestCase
         $this->assertStringContainsString('Maior que o saldo', (string)$this->_requestSession->read('Flash.flash.0.message'));
         $this->assertCount(1, $this->nos($this->pagina(), "//input[@name='valor'][@value='400,01']"));
 
-        $this->enviar('resgatar', ['imposto' => '100,00']);
-        $this->assertSame(['O imposto precisa ser menor que o valor do resgate.'], $this->textos("//*[contains(@class,'campo__erro')]"));
+        $this->enviar('resgatar', ['valor' => '']);
+        $this->assertSame(['Informe um valor maior que zero.'], $this->textos("//*[contains(@class,'campo__erro')]"));
         $this->assertSame(40000, $this->saldo('aplicacao'));
     }
 
@@ -202,7 +200,7 @@ class AplicarOuResgatarControllerTest extends TestCase
 
     public function testExcluiPorMovimentacoesComDesfazer(): void
     {
-        $this->enviar('resgatar', ['valor' => '300,00', 'imposto' => '12,00']);
+        $this->enviar('resgatar', ['valor' => '300,00']);
         $id = $this->ultimo();
 
         $this->get("/pessoal/movimentacoes/$id");
@@ -212,7 +210,7 @@ class AplicarOuResgatarControllerTest extends TestCase
         $this->assertFlashMessage('Movimentação excluída.');
         $this->assertSame([-40000, 40000], [$this->saldo('inter'), $this->saldo('aplicacao')]);
         $this->post("/pessoal/lancamentos/$id/restaurar");
-        $this->assertSame([-11200, 10000], [$this->saldo('inter'), $this->saldo('aplicacao')]);
+        $this->assertSame([-10000, 10000], [$this->saldo('inter'), $this->saldo('aplicacao')]);
     }
 
     public function testAplicacaoComResgateDepoisNaoSaiNemPeloDesfazer(): void

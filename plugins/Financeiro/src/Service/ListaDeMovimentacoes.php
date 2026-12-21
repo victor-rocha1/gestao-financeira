@@ -636,22 +636,13 @@ final class ListaDeMovimentacoes
                 ] + $item;
             case TipoLancamento::Aporte->value:
             case TipoLancamento::Resgate->value:
-                // Aplicar e resgatar (HU-24) não são gasto nem receita. Só o imposto retido no
-                // resgate conta como gasto, pela linha da categoria.
-                $resgate = $lancamento->tipo === TipoLancamento::Resgate->value;
-                $imposto = 0;
-                foreach ($lancamento->linhas as $linha) {
-                    $imposto += $linha->categoria_id === null ? 0 : $linha->valor_centavos;
-                }
-                $detalhe = 'Investimento' . ($imposto === 0 ? '' : ', com ' . Formatador::formatarMoeda($imposto) . ' de imposto');
-
+                // Aplicar e resgatar (HU-24) não são gasto nem receita.
                 return [
-                    'titulo' => $resgate ? 'Resgate' : 'Aplicação',
-                    'detalhe' => $comDescricao($detalhe),
+                    'titulo' => $lancamento->tipo === TipoLancamento::Resgate->value ? 'Resgate' : 'Aplicação',
+                    'detalhe' => $comDescricao('Investimento'),
                     'conta' => $deUmaParaOutra ?? $item['conta'],
                     'neutro' => true,
                     'icone' => 'piggy-bank',
-                    'grupo' => $imposto === 0 ? null : 'gasto',
                 ] + $item;
             case TipoLancamento::PagamentoFatura->value:
                 // Pagamento (HU-18): da conta para o cartão, não é gasto. O valor é o que saiu

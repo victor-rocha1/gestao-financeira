@@ -93,7 +93,7 @@ $falta = match (true) {
     <?php else : ?>
         <?= $this->element('valor_grande', [
             'nome' => 'valor',
-            'rotulo' => $resgatar ? 'Valor do resgate, antes do imposto' : 'Valor',
+            'rotulo' => 'Valor',
             'valor' => (string)$form->getData('valor'),
             'erro' => $erroDoValor,
             'autofocus' => true,
@@ -101,14 +101,6 @@ $falta = match (true) {
         <?php if ($resgatar) : ?>
             <?= $escolha('investimento_id', 'Resgatar de', $opcoesDeAplicacao, 'Escolha a aplicação') ?>
             <?= $escolha('conta_id', 'O dinheiro vai para', $opcoesDeConta, 'Escolha a conta') ?>
-            <?= $this->Form->control('imposto', [
-                'label' => 'Imposto retido (opcional)',
-                'inputmode' => 'decimal',
-                'autocomplete' => 'off',
-                'placeholder' => '0,00',
-                'required' => false,
-                'x-on:input' => 'mascararValor',
-            ]) ?>
         <?php else : ?>
             <?= $escolha('conta_id', 'O dinheiro sai de', $opcoesDeConta, 'Escolha a conta') ?>
             <?= $escolha('investimento_id', 'Aplicar em', $opcoesDeAplicacao, 'Escolha a aplicação') ?>
