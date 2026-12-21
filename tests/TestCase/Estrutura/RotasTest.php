@@ -83,7 +83,10 @@ class RotasTest extends TestCase
             'cartoes/{id}/faturas/{mes}/compras/{compra}', 'cartoes/{id}/faturas/{mes}/compras/{compra}/editar',
             'cartoes/{id}/faturas/{mes}/compras/{compra}/excluir',
             // Compra no cartão (HU-16): a prévia das faturas no Lançar.
-            'lancar/faturas'];
+            'lancar/faturas',
+            // Investimentos (HU-21): cadastro, edição, arquivar, reativar, excluir e desfazer.
+            'investimentos/novo', 'investimentos/{id}/editar', 'investimentos/{id}/arquivar',
+            'investimentos/{id}/reativar', 'investimentos/{id}/excluir', 'investimentos/{id}/restaurar'];
 
         return array_merge(
             ['/pessoal', '/vr'],

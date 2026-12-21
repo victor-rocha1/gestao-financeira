@@ -99,6 +99,21 @@ return function (RouteBuilder $routes): void {
             ->setPatterns($compra)
             ->setPass(['id', 'mes', 'compra']);
 
+        // Investimentos (HU-21): a lista, o cadastro e a edição. As ações, só por POST.
+        $investimentos = ['controller' => 'Investimentos', 'perfil' => 'pessoal'];
+        $rotas->get('/investimentos', $investimentos + ['action' => 'index']);
+        $rotas->connect('/investimentos/novo', $investimentos + ['action' => 'novo'], ['_method' => ['GET', 'POST']]);
+        $rotas->connect('/investimentos/{id}/editar', $investimentos + ['action' => 'editar'], [
+            '_method' => ['GET', 'POST'],
+            'id' => '[0-9]+',
+            'pass' => ['id'],
+        ]);
+        foreach (['arquivar', 'reativar', 'excluir', 'restaurar'] as $acao) {
+            $rotas->post('/investimentos/{id}/' . $acao, $investimentos + ['action' => $acao])
+                ->setPatterns(['id' => '[0-9]+'])
+                ->setPass(['id']);
+        }
+
         // Categorias (HU-08). Uma página por categoria; as ações, só por POST.
         $categorias = ['controller' => 'Categorias', 'perfil' => 'pessoal'];
         $rotas->get('/categorias', $categorias + ['action' => 'index']);

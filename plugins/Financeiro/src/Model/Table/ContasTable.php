@@ -95,6 +95,23 @@ class ContasTable extends Table
     }
 
     /**
+     * A conta da aplicação (HU-21): as mesmas regras, mas o tipo é sempre investimento.
+     *
+     * @param \Cake\Validation\Validator $validator
+     * @return \Cake\Validation\Validator
+     */
+    public function validationInvestimento(Validator $validator): Validator
+    {
+        $validator = $this->validationDefault($validator);
+        $validator->remove('tipo');
+
+        return $validator
+            ->requirePresence('tipo', 'create')
+            ->equals('tipo', TipoConta::Investimento->value, 'A conta da aplicação é do tipo investimento.')
+            ->notEmptyString('nome', 'Dê um nome para a aplicação.');
+    }
+
+    /**
      * Nome único no perfil (a consulta passa pelo filtro do perfil aberto) e, na pessoa, onde o
      * dinheiro dela está: um banco ou a carteira ativos do mesmo perfil.
      *

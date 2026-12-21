@@ -79,7 +79,6 @@ class MenuControllerTest extends TestCase
     {
         return [
             'contas a pagar' => ['/pessoal/contas-a-pagar', 'Contas a pagar', 'Menu'],
-            'investimentos' => ['/pessoal/investimentos', 'Investimentos', 'Menu'],
             'orçamento' => ['/pessoal/orcamento', 'Orçamento', 'Menu'],
             'relatórios' => ['/pessoal/relatorios', 'Relatórios', 'Menu'],
         ];

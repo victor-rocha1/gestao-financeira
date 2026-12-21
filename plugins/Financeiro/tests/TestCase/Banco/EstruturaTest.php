@@ -41,7 +41,7 @@ class EstruturaTest extends TestCase
             'Lancamentos', 'LinhasLancamento', 'Recorrencias', 'ContasAPagar', 'Orcamentos', 'HistoricoAlteracoes'];
 
         // Depois das 14 que criam as tabelas, cada mudança é uma migration nova (nunca editar as antigas).
-        $novas = ['GuardadoNaContaDaPessoa'];
+        $novas = ['GuardadoNaContaDaPessoa', 'InvestimentoExcluido'];
         $this->assertSame(
             [...array_map(fn($nome) => 'Criar' . $nome, $esperado), ...$novas],
             array_column($migrations, 'migration_name'),
