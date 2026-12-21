@@ -100,7 +100,8 @@ final class CadastrarConta
 
     private function salvar(Conta $conta): Conta
     {
-        if ($conta->get('tipo') !== TipoConta::Banco->value) {
+        // O investimento também tem banco (HU-21) e arquiva por aqui.
+        if (!in_array($conta->get('tipo'), [TipoConta::Banco->value, TipoConta::Investimento->value], true)) {
             $conta->set('banco', null);
         }
         if ($conta->get('tipo') !== TipoConta::Pessoa->value) {

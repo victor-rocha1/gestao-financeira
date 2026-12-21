@@ -294,6 +294,16 @@ class CadastrarInvestimentoTest extends TestCase
         $this->assertSame($investimento->id, $this->cadastrar->buscar($investimento->id)->id);
     }
 
+    public function testArquivarEReativarMantemOBanco(): void
+    {
+        $investimento = $this->cadastrar->criar($this->dados(['valor' => '', 'banco' => 'inter']));
+
+        $this->cadastrar->arquivar($investimento->id);
+        $this->assertSame('inter', $this->cadastrar->buscar($investimento->id)->conta?->banco);
+        $this->cadastrar->reativar($investimento->id);
+        $this->assertSame('inter', $this->cadastrar->buscar($investimento->id)->conta?->banco);
+    }
+
     public function testArquivadoExcluidoVoltaArquivado(): void
     {
         $investimento = $this->cadastrar->criar($this->dados(['valor' => '']));

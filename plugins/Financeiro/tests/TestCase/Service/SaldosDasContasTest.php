@@ -190,6 +190,21 @@ class SaldosDasContasTest extends TestCase
         $this->assertSame(['Conta carteira'], array_map(fn($conta) => $conta->nome, $resumo['arquivadas']));
     }
 
+    public function testArquivadasSoAsQueATelaCadastra(): void
+    {
+        // Investimento e cartão têm as telas deles: aqui, o excluído voltaria para editar e apagar.
+        foreach (['investimento', 'cartao'] as $tipo) {
+            $this->inserir('contas', [
+                'perfil_id' => $this->ids['perfil_pessoal'],
+                'tipo' => $tipo,
+                'nome' => "Conta $tipo",
+                'arquivada_em' => '2027-01-12 10:00:00',
+            ]);
+        }
+
+        $this->assertSame([], (new SaldosDasContas())->resumo()['arquivadas']);
+    }
+
     public function testSoOPerfilAberto(): void
     {
         PerfilAberto::definir($this->ids['perfil_vr']);

@@ -102,7 +102,9 @@ final class SaldosDasContas
             'pessoas' => $pessoas,
             'arquivadas' => array_values(array_filter(
                 $todas,
-                fn(Conta $conta): bool => $conta->arquivada_em !== null,
+                // Só as que a tela cadastra: cartão e investimento têm as deles.
+                fn(Conta $conta): bool => $conta->arquivada_em !== null
+                    && in_array(TipoConta::tryFrom($conta->tipo), TipoConta::cadastraveis(), true),
             )),
         ];
     }
