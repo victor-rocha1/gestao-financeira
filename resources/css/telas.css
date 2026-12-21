@@ -1694,41 +1694,6 @@ a.passos__titulo:hover {
     color: var(--cor-texto-secundario);
 }
 
-.orcamento__legenda {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 18px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font: 400 14px/20px var(--font-sans);
-    color: var(--cor-texto-secundario);
-}
-
-.orcamento__legenda li {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.orcamento__cor {
-    width: 12px;
-    height: 12px;
-    border-radius: 3px;
-}
-
-.orcamento__cor--tranquilo {
-    background: var(--cor-faixa-verde);
-}
-
-.orcamento__cor--atencao {
-    background: var(--cor-faixa-amarela);
-}
-
-.orcamento__cor--critico {
-    background: var(--cor-faixa-vermelha);
-}
-
 .orcamento__curto {
     display: none;
 }
@@ -1810,5 +1775,103 @@ a.passos__titulo:hover {
 
     .orcamento__resta {
         flex-basis: 92px;
+    }
+}
+
+/*
+ * Relatórios (HU-29 e HU-30; Figma: Co-relatórios e Ce-relatórios): à esquerda (620) o
+ * resultado e o pagamento; à direita (486), as categorias. Celular: uma coluna.
+ */
+.relatorio,
+.relatorio__coluna {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.relatorio__colunas {
+    display: grid;
+    gap: 18px;
+}
+
+.abas--relatorios {
+    align-self: flex-start;
+}
+
+.abas--relatorios .abas__aba {
+    flex: 0 0 auto;
+    padding-inline: 16px;
+}
+
+.relatorio__frase,
+.relatorio__ajuste {
+    margin: 0;
+    font: 400 16px/24px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.relatorio__ajuste {
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.relatorio__barra .barra-dividida {
+    height: 44px;
+}
+
+.relatorio__corpo,
+.relatorio__categorias {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.relatorio__categoria {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--cor-texto);
+    text-decoration: none;
+}
+
+.relatorio__categoria:focus-visible {
+    outline: 2px solid var(--cor-principal);
+    outline-offset: 4px;
+    border-radius: 6px;
+}
+
+.relatorio__cabeca {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font: 400 14px/20px var(--font-sans);
+}
+
+.relatorio__cabeca strong {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.relatorio__anterior {
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+@media (min-width: 1024px) {
+    .relatorio__colunas {
+        grid-template-columns: minmax(0, 620fr) minmax(0, 486fr);
+        align-items: start;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .relatorio,
+    .relatorio__coluna,
+    .relatorio__colunas {
+        gap: 12px;
+    }
+
+    .relatorio__colunas {
+        margin-inline: -16px;
     }
 }

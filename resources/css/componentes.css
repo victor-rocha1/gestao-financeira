@@ -1297,3 +1297,94 @@ button.linha {
     background: var(--cor-erro-suave);
     color: var(--cor-erro);
 }
+
+/* Legenda de cores (Figma: Orçamento e Relatórios): o quadradinho e o texto. */
+.legenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.legenda li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.legenda__cor {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+}
+
+.legenda__cor--tranquilo,
+.legenda__cor--receita {
+    background: var(--cor-faixa-verde);
+}
+
+.legenda__cor--atencao {
+    background: var(--cor-faixa-amarela);
+}
+
+.legenda__cor--critico {
+    background: var(--cor-faixa-vermelha);
+}
+
+.legenda__cor--despesa {
+    background: var(--cor-texto);
+}
+
+/* Gráfico de colunas (HU-29; Figma: Relatórios): receitas e despesas de cada mês, 240 de altura. */
+.colunas {
+    margin: 0;
+}
+
+.colunas__meses {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.colunas__mes {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.colunas__par {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    height: 200px;
+    box-shadow: inset 0 -1px var(--cor-borda-controle);
+}
+
+.colunas__coluna {
+    display: block;
+    width: 18px;
+    height: 100%;
+}
+
+.colunas__valor--receita {
+    fill: var(--cor-faixa-verde);
+}
+
+.colunas__valor--despesa {
+    fill: var(--cor-texto);
+}
+
+.colunas__nome {
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}

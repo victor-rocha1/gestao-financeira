@@ -1,0 +1,189 @@
+<?php
+declare(strict_types=1);
+
+namespace Financeiro\Test\TestCase\Service;
+
+use App\Apoio\Formatador;
+use Cake\I18n\Date;
+use Cake\TestSuite\TestCase;
+use Financeiro\Action\MovimentarConta;
+use Financeiro\Service\ListaDeMovimentacoes;
+use Financeiro\Service\Relatorio;
+use Financeiro\Test\TestCase\Action\DadosDoPerfilTrait;
+
+/**
+ * O relatório do mês (HU-29): receitas e despesas mês a mês com a frase do resultado, como os
+ * gastos foram pagos, para onde foi o dinheiro e o ajuste à parte. Hoje é 14 de maio de 2027.
+ * Valores fictícios.
+ */
+class RelatorioTest extends TestCase
+{
+    use DadosDoPerfilTrait;
+    use LancamentosDeExemploTrait;
+
+    private int $mercado;
+
+    private int $lazer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->criarDados();
+        $this->mercado = $this->categoria('Mercado');
+        $this->lazer = $this->categoria('Lazer', null, 'rosa');
+    }
+
+    protected function tearDown(): void
+    {
+        $this->apagarDados();
+        parent::tearDown();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function mes(string $mes = '2027-05-01'): array
+    {
+        return (new Relatorio(new Date('2027-05-14')))->doMes(new Date($mes));
+    }
+
+    private static function reais(int $centavos): string
+    {
+        return Formatador::formatarMoeda($centavos);
+    }
+
+    /**
+     * Receita de 1.000 por mês; despesas de 600, 700, 900 em janeiro, fevereiro e março.
+     */
+    private function tresMeses(): void
+    {
+        foreach (['01' => 60000, '02' => 70000, '03' => 90000] as $mes => $gasto) {
+            $this->receita(100000, "2027-$mes-05");
+            $this->gasto($this->mercado, $gasto, "2027-$mes-10");
+        }
+    }
+
+    public function testReceitasEDespesasDeJaneiroAteOMes(): void
+    {
+        $this->tresMeses();
+
+        $relatorio = $this->mes('2027-03-01');
+
+        $this->assertSame(['2027-01', '2027-02', '2027-03'], array_map(fn(array $mes): string => $mes['mes']->format('Y-m'), $relatorio['meses']));
+        $this->assertSame([100000, 100000, 100000], array_column($relatorio['meses'], 'receitas'));
+        $this->assertSame([60000, 70000, 90000], array_column($relatorio['meses'], 'despesas'));
+        $this->assertSame(100000, $relatorio['receitas']);
+        $this->assertSame(90000, $relatorio['despesas']);
+        $this->assertFalse($relatorio['vazio']);
+    }
+
+    public function testFraseQuandoSobrouEmTodos(): void
+    {
+        $this->tresMeses();
+
+        $this->assertSame('Sim, nos três meses. O menor resultado foi em março, com ' . self::reais(10000) . '.', $this->mes('2027-03-01')['frase']);
+    }
+
+    public function testFraseComMesesNoVermelho(): void
+    {
+        $this->tresMeses();
+        $this->gasto($this->lazer, 50000, '2027-02-20');
+        $this->gasto($this->lazer, 20000, '2027-03-20');
+
+        $this->assertSame('Não em fevereiro e março.', $this->mes('2027-03-01')['frase']);
+    }
+
+    public function testFraseComUmMesSo(): void
+    {
+        $this->receita(100000, '2027-01-05');
+        $this->gasto($this->mercado, 60000, '2027-01-10');
+        $this->assertSame('Sim, sobraram ' . self::reais(40000) . '.', $this->mes('2027-01-01')['frase']);
+
+        $this->gasto($this->mercado, 50000, '2027-01-11');
+        $this->assertSame('Não, faltaram ' . self::reais(10000) . '.', $this->mes('2027-01-01')['frase']);
+    }
+
+    public function testMesSemMovimentacaoNaoContaNaFrase(): void
+    {
+        $this->receita(100000, '2027-01-05');
+        $this->gasto($this->mercado, 60000, '2027-01-10');
+        $this->receita(100000, '2027-03-05');
+        $this->gasto($this->mercado, 70000, '2027-03-10');
+
+        $this->assertSame('Sim, nos dois meses. O menor resultado foi em março, com ' . self::reais(30000) . '.', $this->mes('2027-03-01')['frase']);
+    }
+
+    public function testComoPagueiDiretoEPorCartao(): void
+    {
+        $this->gasto($this->mercado, 15000, '2027-05-03');
+        $this->compra($this->mercado, 9000, '2027-05-02');
+        // Parcela de abril que cai em maio: conta no cartão de maio.
+        $this->compra($this->lazer, 20000, '2027-04-20', 2);
+        $this->conexao->update('contas', ['nome' => 'Cartão Inter', 'banco' => 'inter'], ['id' => $this->ids['conta_cartao']]);
+
+        $pagamento = $this->mes()['pagamento'];
+
+        $this->assertSame(15000, $pagamento['conta']);
+        $this->assertSame([['nome' => 'Inter', 'cor' => 'inter', 'valor' => 19000]], $pagamento['cartoes']);
+        $this->assertSame($this->mes()['despesas'], $pagamento['conta'] + array_sum(array_column($pagamento['cartoes'], 'valor')));
+    }
+
+    public function testParaOndeFoiComOMesAnterior(): void
+    {
+        $this->gasto($this->mercado, 50910, '2027-05-03');
+        $this->gasto($this->mercado, 80600, '2027-04-03');
+        $this->gasto($this->lazer, 4300, '2027-04-10');
+        $outra = $this->categoria('Sem gasto');
+
+        $relatorio = $this->mes();
+
+        $this->assertSame(['Mercado', 'Lazer'], array_map(fn(array $item): string => $item['categoria']->nome, $relatorio['categorias']));
+        $this->assertSame([50910, 0], array_column($relatorio['categorias'], 'valor'));
+        $this->assertSame([80600, 4300], array_column($relatorio['categorias'], 'anterior'));
+        $this->assertSame(80600, $relatorio['maior']);
+        $this->assertNotContains($outra, array_map(fn(array $item): int => $item['categoria']->id, $relatorio['categorias']));
+    }
+
+    public function testAjusteSeparadoForaDasReceitasEDespesas(): void
+    {
+        $this->receita(100000, '2027-05-05');
+        (new MovimentarConta($this->gravar()))->ajustar([
+            'conta_id' => $this->ids['conta_inter'],
+            'saldo_centavos' => 105000,
+            'motivo' => 'Diferença do banco',
+            'descricao' => null,
+            'data' => new Date('2027-05-12'),
+            'chave_envio' => self::chave(999),
+        ]);
+
+        $relatorio = $this->mes();
+
+        $this->assertSame(5000, $relatorio['ajuste']);
+        $this->assertSame(100000, $relatorio['receitas']);
+        $this->assertSame(0, $relatorio['despesas']);
+    }
+
+    public function testTotaisBatemComMovimentacoes(): void
+    {
+        $this->tresMeses();
+        $this->compra($this->lazer, 30000, '2027-02-20', 3);
+        $this->excluir($this->gasto($this->mercado, 1234, '2027-03-11'));
+
+        foreach (['2027-01', '2027-02', '2027-03', '2027-04', '2027-05'] as $mes) {
+            $relatorio = $this->mes("$mes-01");
+            $resumo = (new ListaDeMovimentacoes(new Date('2027-05-14')))->listar(['periodo' => $mes, 'categoria' => null, 'conta' => null, 'busca' => ''])['resumo'];
+            $this->assertSame([$resumo['receitas'], $resumo['despesas']], [$relatorio['receitas'], $relatorio['despesas']], $mes);
+        }
+    }
+
+    public function testMesVazio(): void
+    {
+        $this->tresMeses();
+
+        $abril = $this->mes('2027-04-01');
+
+        $this->assertTrue($abril['vazio']);
+        $this->assertSame([0], array_column($abril['categorias'], 'valor'));
+        $this->assertSame([90000], array_column($abril['categorias'], 'anterior'));
+    }
+}

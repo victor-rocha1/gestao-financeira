@@ -1,0 +1,179 @@
+<?php
+declare(strict_types=1);
+
+namespace Victor\Test\TestCase\Controller;
+
+use App\Apoio\Formatador;
+use Cake\Chronos\Chronos;
+use Cake\I18n\Date;
+use Cake\TestSuite\IntegrationTestTrait;
+use Cake\TestSuite\TestCase;
+use Financeiro\Action\MovimentarConta;
+use Financeiro\Test\TestCase\Action\DadosDoPerfilTrait;
+use Financeiro\Test\TestCase\Service\LancamentosDeExemploTrait;
+use Financeiro\Test\TestCase\View\Element\MenuTest;
+use Financeiro\Test\TestCase\View\LerHtmlTrait;
+
+/**
+ * Relatório do mês em /pessoal/relatorios (HU-29; Figma: Co-relatórios e Ce-relatórios). Hoje
+ * é 14 de maio de 2027. Valores fictícios.
+ */
+class RelatoriosControllerTest extends TestCase
+{
+    use DadosDoPerfilTrait;
+    use IntegrationTestTrait;
+    use LancamentosDeExemploTrait;
+    use LerHtmlTrait;
+
+    private const ENDERECO = '/pessoal/relatorios';
+
+    private ?Chronos $antes = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->antes = Chronos::getTestNow();
+        Chronos::setTestNow(new Chronos('2027-05-14 10:00:00', 'America/Sao_Paulo'));
+        $this->criarDados();
+        $this->session(['Auth' => ['id' => $this->ids['usuario'], 'versao_sessao' => 1]]);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->apagarDados();
+        Chronos::setTestNow($this->antes);
+        parent::tearDown();
+    }
+
+    private function pagina(): string
+    {
+        return (string)$this->_response->getBody();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function lista(string $xpath): array
+    {
+        return array_map(
+            fn($no): string => str_replace("\u{a0}", ' ', trim((string)preg_replace('/\s+/u', ' ', $no->textContent))),
+            $this->nos($this->pagina(), $xpath),
+        );
+    }
+
+    private static function reais(int $centavos): string
+    {
+        return str_replace("\u{a0}", ' ', Formatador::formatarMoeda($centavos));
+    }
+
+    private function bloco(string $titulo): string
+    {
+        return "//section[.//h2[.='$titulo']]";
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function comMovimento(): array
+    {
+        $cat = ['Mercado' => $this->categoria('Mercado'), 'Lazer' => $this->categoria('Lazer', null, 'rosa')];
+        $this->receita(450000, '2027-04-05');
+        $this->gasto($cat['Mercado'], 80600, '2027-04-03');
+        $this->receita(450000, '2027-05-05');
+        $this->gasto($cat['Mercado'], 15000, '2027-05-03');
+        $this->compra($cat['Lazer'], 18000, '2027-05-02');
+
+        return $cat;
+    }
+
+    public function testMesSemMovimentacaoMostraOEstadoVazio(): void
+    {
+        $this->get(self::ENDERECO);
+
+        $this->assertResponseOk();
+        $this->assertSame(['Relatórios'], $this->lista('//h1'));
+        $this->assertSame(['Nenhuma movimentação em maio'], $this->lista("//*[contains(@class,'estado-vazio__titulo')]"));
+        $this->assertSame(['Relatórios'], $this->lista(MenuTest::LATERAL . "[@aria-current='page']"));
+        $this->assertResponseNotContains('Em breve');
+    }
+
+    public function testAbasDoMesEDoAno(): void
+    {
+        $this->get(self::ENDERECO);
+
+        $this->assertSame(['Maio', 'Ano todo'], $this->lista("//nav[contains(@class,'abas')]/a"));
+        $this->assertSame(['Maio'], $this->lista("//nav[contains(@class,'abas')]/a[@aria-current='page']"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//nav[contains(@class,'abas')]/a[@href='/pessoal/relatorios/ano?ano=2027']"));
+    }
+
+    public function testSobrouDinheiroComGraficoEFrase(): void
+    {
+        $this->comMovimento();
+
+        $this->get(self::ENDERECO);
+
+        $bloco = $this->bloco('Sobrou dinheiro no fim do mês?');
+        $this->assertSame(['jan', 'fev', 'mar', 'abr', 'mai'], $this->lista("$bloco//*[contains(@class,'colunas__nome')]"));
+        $this->assertSame(['Sim, nos dois meses. O menor resultado foi em abril, com ' . self::reais(369400) . '.'], $this->lista("$bloco//p[contains(@class,'relatorio__frase')]"));
+    }
+
+    public function testComoPaguei(): void
+    {
+        $this->comMovimento();
+
+        $this->get(self::ENDERECO);
+
+        $bloco = $this->bloco('Como paguei os gastos de maio?');
+        $this->assertSame(['Direto da conta', 'Crédito no Cartão de exemplo'], $this->lista("$bloco//dt"));
+        $this->assertSame([self::reais(15000), self::reais(18000)], $this->lista("$bloco//dd"));
+        $this->assertCount(1, $this->nos($this->pagina(), "$bloco//span[@class='barra-dividida']"));
+    }
+
+    public function testParaOndeFoiComOMesAnteriorELink(): void
+    {
+        $cat = $this->comMovimento();
+
+        $this->get(self::ENDERECO);
+
+        $bloco = $this->bloco('Para onde foi o dinheiro?');
+        $this->assertSame(['Lazer ' . self::reais(18000), 'Mercado ' . self::reais(15000)], $this->lista("$bloco//*[contains(@class,'relatorio__cabeca')]"));
+        $this->assertSame(['Abril: ' . self::reais(0), 'Abril: ' . self::reais(80600)], $this->lista("$bloco//*[contains(@class,'relatorio__anterior')]"));
+        $this->assertSame(
+            '/pessoal/movimentacoes?categoria=' . $cat['Lazer'] . '&periodo=2027-05',
+            $this->nos($this->pagina(), "$bloco//a")[0]->getAttribute('href'),
+        );
+        $this->assertCount(1, $this->nos($this->pagina(), "$bloco//*[contains(@class,'medidor__valor--rosa')]"));
+    }
+
+    public function testAjusteSeparado(): void
+    {
+        $this->comMovimento();
+        (new MovimentarConta($this->gravar()))->ajustar([
+            'conta_id' => $this->ids['conta_inter'],
+            'saldo_centavos' => 0,
+            'motivo' => 'Diferença do banco',
+            'descricao' => null,
+            'data' => new Date('2027-05-12'),
+            'chave_envio' => self::chave(998),
+        ]);
+        $saldo = $this->saldo('inter');
+
+        $this->get(self::ENDERECO);
+
+        $this->assertSame(0, $saldo);
+        $this->assertCount(1, $this->nos($this->pagina(), "//*[contains(@class,'relatorio__ajuste')][contains(., 'Ajuste de saldo:')][contains(., 'Não conta como receita nem despesa.')]"));
+    }
+
+    public function testOutroMes(): void
+    {
+        $this->comMovimento();
+
+        $this->get(self::ENDERECO . '?mes=2027-04');
+
+        $this->assertSame(['Abril de 2027, só os seus gastos'], $this->lista("//*[contains(@class,'topo__subtitulo')]"));
+        $this->assertSame(['Abril', 'Ano todo'], $this->lista("//nav[contains(@class,'abas')]/a"));
+        $this->assertSame(['Como paguei os gastos de abril?'], $this->lista("//h2[starts-with(.,'Como paguei')]"));
+        $this->get(self::ENDERECO . '?mes[]=x');
+        $this->assertResponseOk();
+    }
+}

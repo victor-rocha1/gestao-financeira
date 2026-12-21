@@ -179,6 +179,9 @@ return function (RouteBuilder $routes): void {
         // Orçamento do mês (HU-28): o mês vai em ?mes=AAAA-MM.
         $rotas->get('/orcamento', ['controller' => 'Orcamento', 'action' => 'index', 'perfil' => 'pessoal']);
 
+        // Relatório do mês (HU-29): o mês vai em ?mes=AAAA-MM.
+        $rotas->get('/relatorios', ['controller' => 'Relatorios', 'action' => 'index', 'perfil' => 'pessoal']);
+
         // Seções que ainda mostram "Em breve": cada história troca a sua pela tela de verdade.
         foreach (array_keys(SecoesController::SECOES) as $secao) {
             $rotas->get('/' . $secao, ['controller' => 'Secoes', 'action' => 'emBreve', 'perfil' => 'pessoal', 'secao' => $secao]);

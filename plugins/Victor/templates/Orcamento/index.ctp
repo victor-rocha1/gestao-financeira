@@ -73,9 +73,9 @@ $total = $orcamento['total'];
                 <?= $faixa($total['faixa']) ?>
             </div>
             <?= $medidor($total['gasto'], $total['limite'], $total['faixa']->value, 'grande') ?>
-            <ul class="orcamento__legenda">
+            <ul class="legenda">
                 <?php foreach (['tranquilo' => ['Até 70%', ', tranquilo'], 'atencao' => ['De 70% a 90%', ', atenção'], 'critico' => ['Acima de 90%', ', crítico']] as $cor => [$curto, $resto]) : ?>
-                    <li><i class="orcamento__cor orcamento__cor--<?= $cor ?>" aria-hidden="true"></i><span class="orcamento__longo"><?= h($curto . $resto) ?></span><span class="orcamento__curto"><?= h(str_replace('De ', '', $curto)) ?></span></li>
+                    <li><i class="legenda__cor legenda__cor--<?= $cor ?>" aria-hidden="true"></i><span class="orcamento__longo"><?= h($curto . $resto) ?></span><span class="orcamento__curto"><?= h(str_replace('De ', '', $curto)) ?></span></li>
                 <?php endforeach; ?>
             </ul>
         </section>

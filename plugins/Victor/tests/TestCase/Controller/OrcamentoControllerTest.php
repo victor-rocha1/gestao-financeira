@@ -110,7 +110,7 @@ class OrcamentoControllerTest extends TestCase
         );
         $this->assertSame(['Tranquilo'], $this->lista("//*[contains(@class,'orcamento__total')]//*[contains(@class,'faixa')]"));
         $this->assertCount(1, $this->nos($this->pagina(), "//*[contains(@class,'medidor--grande')]//*[contains(@class,'medidor__valor--tranquilo')]"));
-        $this->assertSame(['Até 70%, tranquilo', 'De 70% a 90%, atenção', 'Acima de 90%, crítico'], $this->lista("//*[contains(@class,'orcamento__legenda')]/li/span[contains(@class,'orcamento__longo')]"));
+        $this->assertSame(['Até 70%, tranquilo', 'De 70% a 90%, atenção', 'Acima de 90%, crítico'], $this->lista("//ul[contains(@class,'legenda')]/li/span[contains(@class,'orcamento__longo')]"));
         $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/categorias'][contains(.,'Categorias e limites')]"));
     }
 
