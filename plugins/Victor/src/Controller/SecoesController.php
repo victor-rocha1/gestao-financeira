@@ -16,7 +16,6 @@ class SecoesController extends AppController
      */
     public const SECOES = [
         'contas-a-pagar' => 'Contas a pagar',
-        'orcamento' => 'Orçamento',
         'relatorios' => 'Relatórios',
     ];
 

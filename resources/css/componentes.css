@@ -1205,3 +1205,95 @@ button.linha {
     background: var(--cor-erro-suave);
     color: var(--cor-erro);
 }
+
+/*
+ * Medidor (HU-28; Figma: Orçamento e Relatórios): a trilha cinza e o valor, com os cantos
+ * redondos. Normal: 8 px. Grande: 14 px, o total do orçamento.
+ */
+.medidor {
+    display: block;
+    width: 100%;
+    height: 8px;
+}
+
+.medidor rect {
+    rx: 4px;
+}
+
+.medidor--grande {
+    height: 14px;
+}
+
+.medidor--grande rect {
+    rx: 7px;
+}
+
+.medidor__trilho {
+    fill: var(--cor-borda);
+}
+
+.medidor__valor--tranquilo {
+    fill: var(--cor-faixa-verde);
+}
+
+.medidor__valor--atencao {
+    fill: var(--cor-faixa-amarela);
+}
+
+.medidor__valor--critico {
+    fill: var(--cor-faixa-vermelha);
+}
+
+.medidor__valor--azul {
+    fill: var(--cor-categoria-azul);
+}
+
+.medidor__valor--verde {
+    fill: var(--cor-categoria-verde);
+}
+
+.medidor__valor--roxo {
+    fill: var(--cor-categoria-roxo);
+}
+
+.medidor__valor--rosa {
+    fill: var(--cor-categoria-rosa);
+}
+
+.medidor__valor--laranja {
+    fill: var(--cor-categoria-laranja);
+}
+
+.medidor__valor--petroleo {
+    fill: var(--cor-categoria-petroleo);
+}
+
+.medidor__valor--cinza {
+    fill: var(--cor-categoria-cinza);
+}
+
+/* Etiqueta da faixa do orçamento (Figma: "Tranquilo", "95%, crítico"). */
+.faixa {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font: 600 14px/20px var(--font-sans);
+    white-space: nowrap;
+}
+
+.faixa--tranquilo {
+    background: var(--cor-sucesso-suave);
+    color: var(--cor-sucesso);
+}
+
+.faixa--atencao {
+    background: var(--cor-atencao-suave);
+    color: var(--cor-atencao);
+}
+
+.faixa--critico {
+    background: var(--cor-erro-suave);
+    color: var(--cor-erro);
+}
