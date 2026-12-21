@@ -45,13 +45,13 @@ class ListaDeInvestimentosTest extends TestCase
     private function investimento(string $nome, ?string $banco, array $extra = []): array
     {
         $conta = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => $nome, 'banco' => $banco] + array_intersect_key($extra, ['arquivada_em' => 1]));
-        $id = $this->inserir('investimentos', [
+        $id = $this->inserir('investimentos', array_diff_key($extra, ['arquivada_em' => 1]) + [
             'perfil_id' => $this->ids['perfil_pessoal'],
             'conta_id' => $conta,
             'objetivo_id' => $this->ids['objetivo'],
             'tipo' => 'cdb',
             'resgate' => 'no_dia',
-        ] + array_diff_key($extra, ['arquivada_em' => 1]));
+        ]);
 
         return [$id, $conta];
     }
@@ -166,6 +166,46 @@ class ListaDeInvestimentosTest extends TestCase
         $this->assertSame(1000, $resumo['saldo']);
         $this->assertSame(['Aplicação ativa'], array_map(fn($item) => $item['investimento']->conta->nome, $resumo['bancos'][0]['itens']));
         $this->assertSame(['Aplicação arquivada'], array_map(fn($item) => $item['investimento']->conta->nome, $lista->arquivados()));
+    }
+
+    public function testAtualizaveisJuntamPorCategoriaEBanco(): void
+    {
+        [$casa, $conta] = $this->investimento('Casa no Inter', 'inter', ['tipo' => 'casa_ou_carro']);
+        $this->aporte($conta, 100000, '2027-01-10');
+        $this->rendimento($conta, 1500, '2027-03-31');
+        $this->aporte($conta, 20000, '2027-04-05');
+        [$outraCasa, $outra] = $this->investimento('Outra casa no Inter', 'inter', ['tipo' => 'casa_ou_carro']);
+        $this->aporte($outra, 30000, '2027-02-03');
+        [$viagemBradesco, $bradesco] = $this->investimento('Viagem no Bradesco', 'bradesco', ['tipo' => 'viagens']);
+        $this->aporte($bradesco, 5000, '2027-01-02', 'bradesco');
+        [$viagemInter, $inter] = $this->investimento('Viagem no Inter', 'inter', ['tipo' => 'viagens']);
+        $this->aporte($inter, 1000, '2027-05-01');
+        $this->investimento('Sem dinheiro', 'inter', ['tipo' => 'compras']);
+        [, $arquivada] = $this->investimento('Arquivada', 'inter', ['tipo' => 'cripto', 'arquivada_em' => '2027-04-01 10:00:00']);
+        $this->aporte($arquivada, 5000, '2027-01-02');
+
+        $atualizaveis = (new ListaDeInvestimentos())->atualizaveis();
+
+        $this->assertSame(['casa_ou_carro.inter', 'viagens.inter', 'viagens.bradesco'], array_keys($atualizaveis));
+        $this->assertSame(
+            ['Casa ou carro', 151500, '2027-03-31', [$casa => 121500, $outraCasa => 30000]],
+            [
+                $atualizaveis['casa_ou_carro.inter']['nome'],
+                $atualizaveis['casa_ou_carro.inter']['saldo'],
+                $atualizaveis['casa_ou_carro.inter']['desde']->format('Y-m-d'),
+                $atualizaveis['casa_ou_carro.inter']['aplicacoes'],
+            ],
+        );
+        $this->assertSame(['Viagens (Inter)', 1000, '2027-05-01', [$viagemInter => 1000]], [
+            $atualizaveis['viagens.inter']['nome'],
+            $atualizaveis['viagens.inter']['saldo'],
+            $atualizaveis['viagens.inter']['desde']->format('Y-m-d'),
+            $atualizaveis['viagens.inter']['aplicacoes'],
+        ]);
+        $this->assertSame(['Viagens (Bradesco)', [$viagemBradesco => 5000]], [
+            $atualizaveis['viagens.bradesco']['nome'],
+            $atualizaveis['viagens.bradesco']['aplicacoes'],
+        ]);
     }
 
     public function testDetalheComOsRegistrosDoMaisNovoParaOMaisAntigo(): void

@@ -6,6 +6,10 @@ export default () => ({
         if (this.$el instanceof HTMLDialogElement) {
             const dialogo = this.$el;
             window.addEventListener('pagehide', () => dialogo.close());
+            // O formulário dele voltou com erro: abre de novo, com o que foi digitado.
+            if (dialogo.hasAttribute('data-abrir')) {
+                dialogo.showModal();
+            }
         }
     },
     abrir(evento) {

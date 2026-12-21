@@ -79,4 +79,28 @@ class DinheiroTest extends TestCase
             }
         }
     }
+
+    public function testRepartirPelaProporcaoComASobraNoMaiorResto(): void
+    {
+        $this->assertSame(['a' => 75, 'b' => 25], Dinheiro::repartir(100, ['a' => 3000, 'b' => 1000]));
+        // 100 em três pesos iguais: 33,34 + 33,33 + 33,33.
+        $this->assertSame([7 => 34, 8 => 33, 9 => 33], Dinheiro::repartir(100, [7 => 1, 8 => 1, 9 => 1]));
+        // 10 entre 1/3 e 2/3: o maior resto (6,67) leva a sobra.
+        $this->assertSame([3, 7], Dinheiro::repartir(10, [1, 2]));
+        $this->assertSame([-3, -7], Dinheiro::repartir(-10, [1, 2]));
+        $this->assertSame([0, 5], Dinheiro::repartir(5, [0, 9]));
+        $this->assertSame(['x' => 5600], Dinheiro::repartir(5600, ['x' => 100000]));
+    }
+
+    public function testRepartirRecusaPesosInvalidos(): void
+    {
+        foreach ([[], [0, 0], [5, -1]] as $pesos) {
+            try {
+                Dinheiro::repartir(100, $pesos);
+                $this->fail('Devia recusar: ' . json_encode($pesos));
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
 }

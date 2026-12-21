@@ -150,6 +150,17 @@ class MenuTest extends TestCase
         ));
     }
 
+    public function testTelaComAcaoPropriaTiraOLancarDoTopoMasNaoDaBarra(): void
+    {
+        $this->view->set('lancarNoTopo', false);
+        $html = $this->menu();
+        $topo = $this->view->fetch('topo');
+
+        $this->assertCount(0, $this->nos($topo, "//*[contains(@class,'topo__lancar')]"));
+        $this->assertCount(1, $this->nos($topo, "//a[contains(@class,'topo__perfil')]"));
+        $this->assertCount(1, $this->nos($html, "//a[contains(@class,'barra__lancar')][@href='/teste/lancar']"));
+    }
+
     public function testFaixaDoTabletTemNomeAcessivel(): void
     {
         $html = $this->menu();

@@ -8,6 +8,11 @@
  * @var \App\View\AppView $this
  * @var array<string, mixed> $resumo ListaDeInvestimentos::resumo()
  * @var list<array{investimento: \Financeiro\Model\Entity\Investimento, saldo: int, aplicado: int, rendeu: int}> $arquivados
+ * @var array<string, array{nome: string, saldo: int, desde: string, nomes: list<string>}> $categorias As do Atualizar saldo (HU-23).
+ * @var \Financeiro\Form\SaldoDoInvestimentoForm $formDoSaldo
+ * @var bool $abrirSaldo O modal abre sozinho (voltou com erro).
+ * @var string $chave A chave do envio do Atualizar saldo.
+ * @var \Cake\I18n\Date $hoje
  */
 use App\Apoio\Formatador;
 use Financeiro\Enum\Banco;
@@ -128,4 +133,15 @@ $arquivadas = $arquivados === [] ? '' : $bloco('arquivados', 'Arquivados', $linh
         </div>
     </div>
 </div>
+<?php endif; ?>
+<?php if ($categorias !== []) : ?>
+    <?= $this->element('Victor.atualizar_saldo', [
+        'categorias' => $categorias,
+        'fixa' => false,
+        'form' => $formDoSaldo,
+        'url' => '/pessoal/investimentos/saldo',
+        'chave' => $chave,
+        'hoje' => $hoje,
+        'aberto' => $abrirSaldo,
+    ]) ?>
 <?php endif; ?>

@@ -282,8 +282,14 @@
         flex-basis: 100%;
     }
 
+    /* Dois botões que não cabem lado a lado: cada um numa linha, sem quebrar o texto. */
+    .topo__acoes {
+        flex-wrap: wrap;
+    }
+
     .topo__acoes .botao {
         flex: 1 1 auto;
+        white-space: nowrap;
     }
 
     .barra-inferior {

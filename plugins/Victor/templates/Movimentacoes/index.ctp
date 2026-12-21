@@ -157,7 +157,7 @@ foreach ($itens as $item) {
     </section>
 </div>
 <?php if ($detalhe !== null) : ?>
-    <?= $this->element('Victor.movimentacao_detalhe', ['detalhe' => $detalhe, 'editavel' => $editavel, 'lista' => $lista]) ?>
+    <?= $this->element('Victor.movimentacao_detalhe', ['detalhe' => $detalhe, 'editavel' => $editavel, 'investimento' => $investimento ?? null, 'lista' => $lista]) ?>
 <?php elseif ($edicao !== null) : ?>
     <?= $this->element('gaveta', [
         'id' => 'editar-movimentacao',

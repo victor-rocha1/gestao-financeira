@@ -50,6 +50,7 @@ class MovimentacoesController extends AppController
         $this->set(array_merge($this->lista(), [
             'detalhe' => $detalhe,
             'editavel' => $this->editavel($detalhe['lancamento']),
+            'investimento' => $this->investimentoDoSaldo($detalhe['lancamento']),
         ]));
         $this->render('index');
     }
@@ -118,6 +119,12 @@ class MovimentacoesController extends AppController
     {
         $this->request->allowMethod('post');
         $lancamento = (new ListaDeMovimentacoes(Date::today()))->detalhe((int)$id)['lancamento'];
+        $investimento = $this->investimentoDoSaldo($lancamento);
+        if ($investimento !== null) {
+            $this->Flash->erro('Saldo de investimento se exclui na tela do investimento.');
+
+            return $this->redirect("/pessoal/investimentos/$investimento");
+        }
         try {
             (new GravarLancamento(Date::today(), $this->usuarioId()))
                 ->excluir($lancamento->id, (int)$this->request->getData('versao'));
@@ -131,6 +138,26 @@ class MovimentacoesController extends AppController
         }
 
         return $this->redirect(self::LISTA);
+    }
+
+    /**
+     * O investimento de um saldo atualizado (HU-23): ele se exclui só na tela do investimento,
+     * onde só o último sai. Vazio se não for rendimento de uma aplicação.
+     */
+    private function investimentoDoSaldo(Lancamento $lancamento): ?int
+    {
+        if ($lancamento->tipo !== TipoLancamento::Rendimento->value) {
+            return null;
+        }
+        $contas = array_values(array_filter(array_map(fn($linha): ?int => $linha->conta_id, $lancamento->linhas)));
+        if ($contas === []) {
+            return null;
+        }
+        $investimento = $this->fetchTable('Financeiro.Investimentos')->find('naoExcluidos')
+            ->where(['Investimentos.conta_id IN' => $contas])
+            ->first();
+
+        return $investimento === null ? null : (int)$investimento->get('id');
     }
 
     /**

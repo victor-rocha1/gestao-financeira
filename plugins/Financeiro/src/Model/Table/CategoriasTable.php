@@ -100,4 +100,25 @@ class CategoriasTable extends Table
             $this->aliasField('arquivada_em') . ' IS' => null,
         ])->count() === 1;
     }
+
+    /**
+     * A categoria principal de um grupo do sistema (ajuste, rendimento) no perfil aberto, criada
+     * com o nome dado se o perfil ainda não tiver uma. Chamada só de dentro de uma Action.
+     */
+    public function principalDoGrupo(string $grupo, string $nome): int
+    {
+        $existente = $this->find()
+            ->where([
+                $this->aliasField('grupo') => $grupo,
+                $this->aliasField('categoria_pai_id') . ' IS' => null,
+            ])
+            ->orderBy([$this->aliasField('id') => 'ASC'])
+            ->first();
+        if ($existente !== null) {
+            return (int)$existente->get('id');
+        }
+        $nova = $this->newEntity(['grupo' => $grupo, 'nome' => $nome], ['accessibleFields' => ['*' => true]]);
+
+        return (int)$this->saveOrFail($nova)->get('id');
+    }
 }

@@ -61,6 +61,52 @@ final class Dinheiro
     }
 
     /**
+     * Reparte um valor (positivo ou negativo) na proporção dos pesos, em centavos inteiros
+     * (HU-23: o rendimento de um banco entre as aplicações dele, pelo saldo de cada uma). A
+     * sobra vai para quem ficou com o maior resto, e a soma é sempre o total. Guarda as chaves.
+     *
+     * @param array<array-key, int> $pesos Zero ou mais, com soma maior que zero.
+     * @return array<array-key, int>
+     * @throws \InvalidArgumentException Peso negativo ou soma zero.
+     * @throws \OverflowException Conta além do que cabe num inteiro.
+     */
+    public static function repartir(int $total, array $pesos): array
+    {
+        $soma = 0;
+        foreach ($pesos as $peso) {
+            if ($peso < 0) {
+                throw new InvalidArgumentException('Reparta só com pesos de zero ou mais.');
+            }
+            $soma = self::somar($soma, $peso);
+        }
+        if ($soma === 0) {
+            throw new InvalidArgumentException('Reparta com pelo menos um peso maior que zero.');
+        }
+        $sinal = $total < 0 ? -1 : 1;
+        $valor = abs($total);
+        $partes = [];
+        $restos = [];
+        foreach ($pesos as $chave => $peso) {
+            $produto = $valor * $peso;
+            if (!is_int($produto)) {
+                throw new OverflowException('A conta passou do limite.');
+            }
+            $partes[$chave] = intdiv($produto, $soma);
+            $restos[$chave] = $produto % $soma;
+        }
+        $sobra = $valor - array_sum($partes);
+        // Maior resto primeiro; no empate, a ordem dada.
+        $ordem = array_keys($restos);
+        $posicao = array_flip($ordem);
+        usort($ordem, fn($a, $b): int => [$restos[$b], $posicao[$a]] <=> [$restos[$a], $posicao[$b]]);
+        foreach (array_slice($ordem, 0, $sobra) as $chave) {
+            $partes[$chave]++;
+        }
+
+        return array_map(fn(int $parte): int => $sinal * $parte, $partes);
+    }
+
+    /**
      * Valor digitado no formato brasileiro ("1.234,56", "32,50" ou "7") em centavos.
      * Vazio se o texto não for um valor válido, for negativo ou passar do máximo.
      */

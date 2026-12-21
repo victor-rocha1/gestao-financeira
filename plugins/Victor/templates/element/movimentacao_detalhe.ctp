@@ -8,6 +8,7 @@
  * @var \App\View\AppView $this
  * @var array<string, mixed> $detalhe ListaDeMovimentacoes::detalhe()
  * @var bool $editavel
+ * @var int|null $investimento O investimento de um saldo atualizado (HU-23): sai pela tela dele.
  * @var string $lista
  */
 use App\Apoio\Formatador;
@@ -67,6 +68,12 @@ ob_start();
         </section>
     <?php endif; ?>
 
+    <?php if ($investimento !== null) : ?>
+        <p class="formulario__ajuda">É um saldo de investimento: para corrigir, exclua o último saldo na tela do investimento.</p>
+        <div class="detalhe__acoes">
+            <?= $botao(['texto' => 'Ver investimento', 'variacao' => 'secundario', 'icone' => 'trend-up', 'url' => "/pessoal/investimentos/$investimento"]) ?>
+        </div>
+    <?php else : ?>
     <?php if (!$editavel) : ?>
         <p class="formulario__ajuda">Para corrigir, exclua e lance de novo.</p>
     <?php endif; ?>
@@ -87,6 +94,7 @@ ob_start();
             <?= $botao(['texto' => 'Editar gasto', 'icone' => 'pencil-simple', 'url' => $endereco . '/editar']) ?>
         <?php endif; ?>
     </div>
+    <?php endif; ?>
 </div>
 <?php
 $conteudo = (string)ob_get_clean();
@@ -97,6 +105,11 @@ echo $this->element('gaveta', [
     'fechar' => $lista,
     'conteudo' => $conteudo,
 ]);
+
+// Saldo de investimento não se exclui aqui: sem a confirmação.
+if ($investimento !== null) {
+    return;
+}
 
 // O foco abre no Manter: excluir não deve ser o caminho de um Enter distraído.
 $efeitos = '';

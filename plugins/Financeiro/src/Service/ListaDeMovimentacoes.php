@@ -658,6 +658,17 @@ final class ListaDeMovimentacoes
                     'icone' => 'scales',
                     'cor' => 'cinza',
                 ] + $item;
+            case TipoLancamento::Rendimento->value:
+                // O saldo de um investimento atualizado (HU-23): muda o patrimônio, mas não é
+                // receita. Pode ser de mais de uma aplicação da mesma categoria.
+                return [
+                    'titulo' => 'Rendimento',
+                    'detalhe' => $comDescricao('Saldo atualizado'),
+                    'conta' => implode(', ', array_map($nomeDa, $contas)),
+                    'valor' => Dinheiro::somar(0, ...array_map(fn($linha): int => $linha->valor_centavos, $contas)),
+                    'icone' => 'trend-up',
+                    'cor' => 'verde',
+                ] + $item;
             case TipoLancamento::Abertura->value:
                 return [
                     'titulo' => 'Saldo de abertura',

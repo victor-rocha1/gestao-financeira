@@ -146,14 +146,22 @@ final class MovimentarConta
             $descricao .= ': ' . $dados['descricao'];
         }
 
-        return $this->criar(TipoLancamento::Ajuste, ['valor_centavos' => abs($diferenca), 'descricao' => $descricao] + $dados, [
-            ['conta_id' => $dados['conta_id'], 'valor_centavos' => $diferenca],
+        /** @var \Financeiro\Model\Table\CategoriasTable $categorias */
+        $categorias = $this->fetchTable('Financeiro.Categorias');
+
+        // A categoria do ajuste, se faltar, nasce na transação do lançamento: recusado, ela não fica.
+        return $categorias->getConnection()->transactional(fn(): Lancamento => $this->criar(
+            TipoLancamento::Ajuste,
+            ['valor_centavos' => abs($diferenca), 'descricao' => $descricao] + $dados,
             [
-                'categoria_id' => $this->categoriaDoAjuste(),
-                'valor_centavos' => -$diferenca,
-                'competencia' => $dados['data']->firstOfMonth(),
+                ['conta_id' => $dados['conta_id'], 'valor_centavos' => $diferenca],
+                [
+                    'categoria_id' => $categorias->principalDoGrupo('ajuste', self::CATEGORIA_DO_AJUSTE),
+                    'valor_centavos' => -$diferenca,
+                    'competencia' => $dados['data']->firstOfMonth(),
+                ],
             ],
-        ]);
+        ));
     }
 
     /**
@@ -170,26 +178,5 @@ final class MovimentarConta
             'valor_total_centavos' => $dados['valor_centavos'],
             'linhas' => $linhas,
         ]);
-    }
-
-    /**
-     * A categoria principal do grupo `ajuste` no perfil aberto, criada se faltar.
-     */
-    private function categoriaDoAjuste(): int
-    {
-        $categorias = $this->fetchTable('Financeiro.Categorias');
-        $existente = $categorias->find()
-            ->where([
-                $categorias->aliasField('grupo') => 'ajuste',
-                $categorias->aliasField('categoria_pai_id') . ' IS' => null,
-            ])
-            ->orderBy([$categorias->aliasField('id') => 'ASC'])
-            ->first();
-        if ($existente !== null) {
-            return (int)$existente->get('id');
-        }
-        $nova = $categorias->newEntity(['grupo' => 'ajuste', 'nome' => self::CATEGORIA_DO_AJUSTE], ['accessibleFields' => ['*' => true]]);
-
-        return (int)$categorias->saveOrFail($nova)->get('id');
     }
 }

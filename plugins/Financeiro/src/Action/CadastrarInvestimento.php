@@ -13,6 +13,7 @@ use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoLancamento;
 use Financeiro\Model\Entity\Investimento;
+use Financeiro\Model\Entity\Lancamento;
 use Financeiro\Model\Table\ContasTable;
 use Financeiro\Model\Table\InvestimentosTable;
 use Financeiro\Service\SaldosDasContas;
@@ -159,7 +160,14 @@ final class CadastrarInvestimento
         $conta = $investimento->conta;
         $this->investimentos()->getConnection()->transactional(function () use ($investimento, $conta): void {
             $excluidos = [];
+            $editados = [];
             foreach ($this->registros($conta->id) as $lancamento) {
+                // Rendimento da categoria, repartido com outra aplicação: sai só a parte desta.
+                $semEla = $this->semAConta($lancamento, $conta->id);
+                if ($semEla !== null) {
+                    $editados[] = ['id' => $lancamento->id, 'versao' => $this->gravar->editar($lancamento->id, $lancamento->versao, $semEla)->versao];
+                    continue;
+                }
                 $this->gravar->excluir($lancamento->id, $lancamento->versao);
                 $excluidos[] = $lancamento->id;
             }
@@ -169,7 +177,7 @@ final class CadastrarInvestimento
             $this->contas()->saveOrFail($conta);
             $investimento->set('excluida_em', $this->agora);
             $this->investimentos()->saveOrFail($investimento);
-            $this->registrar('excluiu', $investimento->id, $antes + ['lancamentos' => $excluidos], $this->retrato($investimento));
+            $this->registrar('excluiu', $investimento->id, $antes + ['lancamentos' => $excluidos, 'editados' => $editados], $this->retrato($investimento));
         });
 
         return $investimento;
@@ -217,6 +225,15 @@ final class CadastrarInvestimento
                 if ($lancamento !== null && $lancamento->deleted_at !== null) {
                     $this->gravar->restaurar($lancamento->id, $lancamento->versao);
                 }
+            }
+            foreach ($antes['editados'] ?? [] as $editado) {
+                // Só na versão que a exclusão gravou: outra edição (de outra aplicação) não é desta.
+                /** @var \Financeiro\Model\Entity\Lancamento $lancamento */
+                $lancamento = $lancamentos->get($editado['id']);
+                if ($lancamento->deleted_at !== null || $lancamento->versao !== $editado['versao']) {
+                    throw new InvestimentoRecusadoException('O rendimento repartido com outra aplicação já mudou: não dá mais para desfazer.');
+                }
+                $this->gravar->desfazerEdicao($lancamento->id, $lancamento->versao);
             }
             $investimento->set('excluida_em', null);
             $this->investimentos()->saveOrFail($investimento);
@@ -347,6 +364,44 @@ final class CadastrarInvestimento
     }
 
     /**
+     * O rendimento repartido entre aplicações (HU-23) sem a parte de uma conta, para editar.
+     * Vazio se o lançamento é de outro tipo ou só desta conta: esse sai inteiro.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function semAConta(Lancamento $lancamento, int $contaId): ?array
+    {
+        if ($lancamento->tipo !== TipoLancamento::Rendimento->value) {
+            return null;
+        }
+        $total = 0;
+        $contas = [];
+        $categoria = null;
+        foreach ($lancamento->linhas as $linha) {
+            if ($linha->categoria_id !== null) {
+                $categoria = $linha;
+            } elseif ($linha->conta_id !== $contaId) {
+                $contas[] = ['conta_id' => $linha->conta_id, 'valor_centavos' => $linha->valor_centavos];
+                $total += $linha->valor_centavos;
+            }
+        }
+        if ($contas === [] || $categoria === null) {
+            return null;
+        }
+
+        return [
+            'tipo' => $lancamento->tipo,
+            'data' => $lancamento->data,
+            'descricao' => $lancamento->descricao,
+            'valor_total_centavos' => abs($total),
+            'linhas' => [
+                ...$contas,
+                ['categoria_id' => $categoria->categoria_id, 'valor_centavos' => -$total, 'competencia' => $categoria->competencia],
+            ],
+        ];
+    }
+
+    /**
      * Os lançamentos ativos com linha na conta do investimento.
      *
      * @return list<\Financeiro\Model\Entity\Lancamento>
@@ -359,6 +414,7 @@ final class CadastrarInvestimento
 
         /** @var list<\Financeiro\Model\Entity\Lancamento> */
         return $this->fetchTable('Financeiro.Lancamentos')->find()
+            ->contain(['Linhas'])
             ->where(['Lancamentos.id IN' => $linhas, 'Lancamentos.deleted_at IS' => null])
             ->orderBy(['Lancamentos.id' => 'ASC'])
             ->all()

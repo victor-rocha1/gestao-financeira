@@ -117,6 +117,15 @@ return function (RouteBuilder $routes): void {
                 ->setPatterns(['id' => '[0-9]+'])
                 ->setPass(['id']);
         }
+        // Atualizar o saldo (da lista ou dos detalhes) e excluir o último saldo informado
+        // (HU-23), só por POST.
+        $rotas->post('/investimentos/saldo', $investimentos + ['action' => 'atualizarSaldo']);
+        $rotas->post('/investimentos/{id}/saldo', $investimentos + ['action' => 'atualizarSaldo'])
+            ->setPatterns(['id' => '[0-9]+'])
+            ->setPass(['id']);
+        $rotas->post('/investimentos/{id}/saldo/{lancamento}/excluir', $investimentos + ['action' => 'excluirSaldo'])
+            ->setPatterns(['id' => '[0-9]+', 'lancamento' => '[0-9]+'])
+            ->setPass(['id', 'lancamento']);
 
         // Categorias (HU-08). Uma página por categoria; as ações, só por POST.
         $categorias = ['controller' => 'Categorias', 'perfil' => 'pessoal'];

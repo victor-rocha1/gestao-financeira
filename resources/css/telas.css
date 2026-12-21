@@ -1255,6 +1255,41 @@ a.passos__titulo:hover {
     box-shadow: inset 0 1px var(--cor-borda);
 }
 
+.investimentos__editar {
+    margin-top: 16px;
+}
+
+/* Modal Atualizar saldo (HU-23; Figma: Co-investimento-atualizar-saldo). */
+.modal__texto:has(+ .atualizar-saldo) {
+    margin-bottom: 16px;
+}
+
+.atualizar-saldo {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.atualizar-saldo__pergunta {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.atualizar-saldo__pergunta > legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 6px;
+}
+
+.atualizar-saldo .modal__acoes {
+    margin-top: 8px;
+}
+
 @media (min-width: 1024px) {
     .investimentos__colunas {
         grid-template-columns: minmax(0, 660fr) minmax(0, 446fr);

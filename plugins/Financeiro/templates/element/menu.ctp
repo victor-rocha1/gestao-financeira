@@ -7,7 +7,9 @@
  *
  * Não conhece nenhum perfil: o plugin aberto passa os itens (element `menu` de cada plugin).
  * Também põe no bloco `topo` o botão Lançar (computador e tablet) e a bolinha que troca
- * de perfil (celular); o layout `perfil` mostra esse bloco ao lado do título.
+ * de perfil (celular); o layout `perfil` mostra esse bloco ao lado do título. Uma tela com a
+ * ação principal dela no topo (Atualizar saldo, em Investimentos) tira o Lançar de lá com a
+ * variável de view `lancarNoTopo` = false; na barra do celular ele continua.
  *
  * @var \App\View\AppView $this
  * @var array{nome: string, imagem?: string|null} $perfil Perfil aberto
@@ -67,7 +69,9 @@ $abrePopup = ' aria-haspopup="dialog" x-data="modal" data-modal="' . h($escolher
 </div>
 
 <?php $this->start('topo'); ?>
+<?php if ($this->get('lancarNoTopo', true) !== false) : ?>
 <span class="topo__lancar"><?= $this->element('botao', ['texto' => 'Lançar', 'icone' => 'plus', 'url' => $lancar]) ?></span>
+<?php endif; ?>
 <a class="topo__perfil" href="<?= h($this->Url->build($trocarPerfil)) ?>" aria-label="Trocar perfil: <?= h($perfil['nome']) ?>"<?= $abrePopup ?>>
     <?= $this->element('Financeiro.bolinha_perfil', $bolinha) ?>
 </a>

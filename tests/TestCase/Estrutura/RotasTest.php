@@ -88,7 +88,9 @@ class RotasTest extends TestCase
             'investimentos/novo', 'investimentos/{id}/editar', 'investimentos/{id}/arquivar',
             'investimentos/{id}/reativar', 'investimentos/{id}/excluir', 'investimentos/{id}/restaurar',
             // Os detalhes de uma aplicação (HU-22).
-            'investimentos/{id}'];
+            'investimentos/{id}',
+            // Atualizar o saldo e excluir o último saldo informado (HU-23).
+            'investimentos/saldo', 'investimentos/{id}/saldo', 'investimentos/{id}/saldo/{lancamento}/excluir'];
 
         return array_merge(
             ['/pessoal', '/vr'],

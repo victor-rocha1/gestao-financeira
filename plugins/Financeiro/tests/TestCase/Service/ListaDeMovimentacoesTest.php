@@ -136,6 +136,34 @@ class ListaDeMovimentacoesTest extends TestCase
         $this->assertSame('Mãe', $itens[$this->lancamentos['deposito']]['marca']);
     }
 
+    public function testRendimentoDeInvestimentoNaoEReceita(): void
+    {
+        $antes = $this->listar()['resumo'];
+        $conta = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Aplicação de exemplo']);
+        $outra = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Outra aplicação']);
+        $categoria = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'grupo' => 'rendimento', 'nome' => 'Rendimentos']);
+        $id = $this->gravar->criar([
+            'chave_envio' => self::chave($this->envio++),
+            'tipo' => 'rendimento',
+            'data' => '2027-05-13',
+            'valor_total_centavos' => 2300,
+            'linhas' => [
+                ['conta_id' => $conta, 'valor_centavos' => -2000],
+                ['conta_id' => $outra, 'valor_centavos' => -300],
+                ['categoria_id' => $categoria, 'valor_centavos' => 2300, 'competencia' => '2027-05-01'],
+            ],
+        ])->id;
+
+        $resultado = $this->listar();
+        $rendimento = array_column($resultado['itens'], null, 'id')[$id];
+
+        $this->assertSame(
+            ['Rendimento', 'Saldo atualizado', 'Aplicação de exemplo, Outra aplicação', -2300, 'trend-up', 'verde'],
+            [$rendimento['titulo'], $rendimento['detalhe'], $rendimento['conta'], $rendimento['valor'], $rendimento['icone'], $rendimento['cor']],
+        );
+        $this->assertSame($antes, $resultado['resumo']);
+    }
+
     public function testResumoSeparaRetiradaDeGasto(): void
     {
         $this->assertSame(

@@ -7,6 +7,7 @@ use Cake\I18n\Date;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Cake\ORM\Query\SelectQuery;
 use Financeiro\Enum\Banco;
+use Financeiro\Enum\TipoInvestimento;
 use Financeiro\Enum\TipoLancamento;
 use Financeiro\Model\Entity\Investimento;
 
@@ -54,6 +55,79 @@ final class ListaDeInvestimentos
     public function arquivados(): array
     {
         return array_map(fn(array $item): array => $this->numeros($item['investimento'], $item['linhas']), $this->carregar(true));
+    }
+
+    /**
+     * As categorias do Atualizar saldo (HU-23): as aplicações ativas com dinheiro, juntas pelo
+     * tipo (Casa ou carro, Viagens...) e pelo banco, como o aplicativo do banco mostra o saldo.
+     * Cada uma tem o nome (o tipo; com o banco quando o tipo está em mais de um), o saldo somado,
+     * desde quando conta o rendimento (o último saldo informado ou, sem nenhum, o primeiro
+     * registro), o saldo e o nome de cada aplicação. Na ordem dos tipos e dos bancos.
+     *
+     * @return array<string, array{nome: string, saldo: int, desde: \Cake\I18n\Date, aplicacoes: array<int, int>, nomes: list<string>}> Por "tipo.banco".
+     */
+    public function atualizaveis(): array
+    {
+        $grupos = [];
+        foreach ($this->carregar(false) as $item) {
+            $linhas = $item['linhas'];
+            $saldo = array_sum(array_column($linhas, 'valor'));
+            if ($saldo <= 0) {
+                continue;
+            }
+            $investimento = $item['investimento'];
+            $tipo = TipoInvestimento::tryFrom($investimento->tipo) ?? TipoInvestimento::Outro;
+            $banco = Banco::tryFrom((string)$investimento->conta?->banco);
+            $chave = self::categoriaDe($investimento);
+            $grupos[$chave] ??= ['tipo' => $tipo, 'banco' => $banco, 'saldo' => 0, 'ultimo' => null, 'primeiro' => null, 'aplicacoes' => [], 'nomes' => []];
+            $grupo = &$grupos[$chave];
+            $grupo['saldo'] += $saldo;
+            $grupo['aplicacoes'][$investimento->id] = $saldo;
+            $grupo['nomes'][] = (string)$investimento->conta?->nome;
+            $ultimo = $this->ultimoSaldo($linhas);
+            if ($ultimo !== null && ($grupo['ultimo'] === null || $ultimo->greaterThan($grupo['ultimo']))) {
+                $grupo['ultimo'] = $ultimo;
+            }
+            if ($grupo['primeiro'] === null || $linhas[0]['data']->lessThan($grupo['primeiro'])) {
+                $grupo['primeiro'] = $linhas[0]['data'];
+            }
+            unset($grupo);
+        }
+
+        $bancosDoTipo = array_count_values(array_map(fn(array $grupo): string => $grupo['tipo']->value, $grupos));
+        $ordemDosTipos = array_flip(array_map(fn(TipoInvestimento $tipo): string => $tipo->value, TipoInvestimento::cases()));
+        $ordemDosBancos = array_flip([...array_map(fn(Banco $banco): string => $banco->value, Banco::cases()), 'outro']);
+        uksort($grupos, function (string $a, string $b) use ($ordemDosTipos, $ordemDosBancos): int {
+            [$tipoA, $bancoA] = explode('.', $a);
+            [$tipoB, $bancoB] = explode('.', $b);
+
+            return [$ordemDosTipos[$tipoA], $ordemDosBancos[$bancoA]] <=> [$ordemDosTipos[$tipoB], $ordemDosBancos[$bancoB]];
+        });
+
+        return array_map(function (array $grupo) use ($bancosDoTipo): array {
+            $nome = $grupo['tipo']->rotulo();
+            if ($bancosDoTipo[$grupo['tipo']->value] > 1) {
+                $nome .= ' (' . ($grupo['banco']?->rotulo() ?? 'outro banco') . ')';
+            }
+
+            return [
+                'nome' => $nome,
+                'saldo' => $grupo['saldo'],
+                'desde' => $grupo['ultimo'] ?? $grupo['primeiro'],
+                'aplicacoes' => $grupo['aplicacoes'],
+                'nomes' => $grupo['nomes'],
+            ];
+        }, $grupos);
+    }
+
+    /**
+     * A categoria do Atualizar saldo de uma aplicação ("tipo.banco"), a mesma de atualizaveis().
+     */
+    public static function categoriaDe(Investimento $investimento): string
+    {
+        $tipo = TipoInvestimento::tryFrom($investimento->tipo) ?? TipoInvestimento::Outro;
+
+        return $tipo->value . '.' . (Banco::tryFrom((string)$investimento->conta?->banco)?->value ?? 'outro');
     }
 
     /**

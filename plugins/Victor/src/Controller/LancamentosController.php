@@ -8,6 +8,7 @@ use App\Apoio\Formatador;
 use Cake\Http\Response;
 use Cake\I18n\Date;
 use Cake\Utility\Text;
+use Financeiro\Action\AtualizarSaldoDoInvestimento;
 use Financeiro\Action\Exception\EnvioRepetidoException;
 use Financeiro\Action\Exception\LancamentoDesatualizadoException;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
@@ -15,6 +16,7 @@ use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\LancarCompraNoCartao;
 use Financeiro\Action\LancarGasto;
 use Financeiro\Form\GastoForm;
+use Financeiro\Model\Entity\Lancamento;
 use Financeiro\Service\FaturasDoCartao;
 use Financeiro\Service\ListaDeCartoes;
 use Financeiro\Service\ListaDeCategorias;
@@ -150,7 +152,7 @@ class LancamentosController extends AppController
         $this->request->allowMethod('post');
         $lancamento = $this->fetchTable('Financeiro.Lancamentos')->get((int)$id);
         try {
-            (new GravarLancamento(Date::today(), $this->usuarioId()))->excluir($lancamento->id, $lancamento->versao);
+            $this->gravarParaDesfazer($lancamento)->excluir($lancamento->id, $lancamento->versao);
             $this->Flash->sucesso('Lançamento desfeito.');
         } catch (LancamentoRecusadoException | LancamentoDesatualizadoException $erro) {
             $this->Flash->erro($erro->getMessage());
@@ -184,13 +186,25 @@ class LancamentosController extends AppController
         $this->request->allowMethod('post');
         $lancamento = $this->fetchTable('Financeiro.Lancamentos')->get((int)$id);
         try {
-            (new GravarLancamento(Date::today(), $this->usuarioId()))->{$operacao}($lancamento->id, $lancamento->versao);
+            $this->gravarParaDesfazer($lancamento)->{$operacao}($lancamento->id, $lancamento->versao);
             $this->Flash->sucesso($mensagem);
         } catch (LancamentoRecusadoException | LancamentoDesatualizadoException $erro) {
             $this->Flash->erro($erro->getMessage());
         }
 
         return $this->redirect($this->caminhoDoPerfil($this->referer(self::INICIO, true)) ?? self::INICIO);
+    }
+
+    /**
+     * A GravarLancamento, depois de conferir que o saldo de investimento (HU-23) ainda se desfaz.
+     */
+    private function gravarParaDesfazer(Lancamento $lancamento): GravarLancamento
+    {
+        $hoje = Date::today();
+        $gravar = new GravarLancamento($hoje, $this->usuarioId());
+        (new AtualizarSaldoDoInvestimento($gravar, $hoje))->conferirDesfazer($lancamento);
+
+        return $gravar;
     }
 
     /**

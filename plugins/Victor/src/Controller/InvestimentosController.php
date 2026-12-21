@@ -5,7 +5,9 @@ namespace Victor\Controller;
 
 use Cake\Http\Response;
 use Cake\I18n\Date;
+use App\Apoio\Formatador;
 use Cake\Utility\Text;
+use Financeiro\Action\AtualizarSaldoDoInvestimento;
 use Financeiro\Action\CadastrarInvestimento;
 use Financeiro\Action\Exception\EnvioRepetidoException;
 use Financeiro\Action\Exception\InvestimentoRecusadoException;
@@ -15,13 +17,15 @@ use Financeiro\Action\GravarLancamento;
 use Financeiro\Enum\Banco;
 use Financeiro\Enum\ResgateInvestimento;
 use Financeiro\Enum\TipoInvestimento;
+use Financeiro\Form\SaldoDoInvestimentoForm;
 use Financeiro\Model\Entity\Investimento;
 use Financeiro\Service\ListaDeInvestimentos;
 
 /**
  * Investimentos do perfil Pessoal: o cadastro, a edição, o arquivamento e a exclusão com
- * Desfazer (HU-21); a lista por banco e os detalhes (HU-22). Recebe e responde; quem grava é a
- * Action CadastrarInvestimento e quem calcula é a ListaDeInvestimentos.
+ * Desfazer (HU-21); a lista por banco e os detalhes (HU-22); o Atualizar saldo e a exclusão do
+ * último saldo, com Desfazer (HU-23). Recebe e responde; quem grava são as Actions
+ * CadastrarInvestimento e AtualizarSaldoDoInvestimento e quem calcula é a ListaDeInvestimentos.
  */
 class InvestimentosController extends AppController
 {
@@ -32,13 +36,7 @@ class InvestimentosController extends AppController
      */
     public function index(): void
     {
-        $lista = new ListaDeInvestimentos();
-        $this->set([
-            'titulo' => 'Investimentos',
-            'secao' => 'investimentos',
-            'resumo' => $lista->resumo(Date::today()),
-            'arquivados' => $lista->arquivados(),
-        ]);
+        $this->lista(null, Text::uuid());
     }
 
     /**
@@ -49,18 +47,89 @@ class InvestimentosController extends AppController
      */
     public function ver(string $id): void
     {
-        $detalhe = (new ListaDeInvestimentos())->detalhe((int)$id, Date::today());
-        /** @var \Financeiro\Model\Entity\Investimento $investimento */
-        $investimento = $detalhe['investimento'];
-        $banco = Banco::tryFrom((string)$investimento->conta?->banco);
-        $tipo = TipoInvestimento::tryFrom($investimento->tipo) ?? TipoInvestimento::Outro;
-        $this->set([
-            'titulo' => (string)$investimento->conta?->nome,
-            'subtitulo' => ($banco === null ? '' : 'Banco ' . $banco->rotulo() . ', ') . $tipo->rotulo(),
-            'secao' => 'investimentos',
-            'voltar' => self::LISTA,
-            'detalhe' => $detalhe,
-        ]);
+        $this->detalhes((int)$id, null, Text::uuid());
+    }
+
+    /**
+     * Atualizar saldo (HU-23, POST do modal), por categoria: a diferença entra como rendimento.
+     * Dos detalhes (com o id), a categoria é a da aplicação e volta para eles; da lista, ela vem
+     * escolhida no formulário e volta para a lista. Com erro de validação, a tela volta com o
+     * modal aberto e o que foi digitado.
+     *
+     * @param string|null $id
+     * @return \Cake\Http\Response|null
+     */
+    public function atualizarSaldo(?string $id = null): ?Response
+    {
+        $categorias = $this->categorias();
+        $dados = (array)$this->request->getData();
+        if ($id !== null) {
+            // Excluída ou de outro perfil: 404, como nos detalhes.
+            $investimento = (new ListaDeInvestimentos())->detalhe((int)$id, Date::today())['investimento'];
+            $dados['categoria'] = ListaDeInvestimentos::categoriaDe($investimento);
+            $categorias = $this->categoriasDa($investimento);
+            if ($categorias === []) {
+                $this->Flash->erro($investimento->conta?->arquivada_em === null
+                    ? 'Esta aplicação não tem dinheiro: lance a aplicação antes de atualizar o saldo.'
+                    : 'Reative a aplicação antes de atualizar o saldo.');
+
+                return $this->redirect(self::LISTA . '/' . (int)$id);
+            }
+        }
+        $volta = $id === null ? self::LISTA : self::LISTA . '/' . (int)$id;
+        $chave = $this->chave($dados['chave_envio'] ?? null) ?? Text::uuid();
+        if ($this->atualizar()->jaSalvo($chave)) {
+            $this->Flash->info('Este saldo já foi salvo.');
+
+            return $this->redirect($volta);
+        }
+        $form = $this->formDoSaldo($categorias);
+        if (!$form->validate($dados)) {
+            $erros = count($form->getErrors());
+            $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+            $form->setData($dados);
+            if ($id === null) {
+                $this->lista($form, $chave);
+
+                return $this->render('index');
+            }
+            $this->detalhes((int)$id, $form, $chave);
+
+            return $this->render('ver');
+        }
+        try {
+            $lancamento = $this->atualizar()->atualizar((string)$dados['categoria'], SaldoDoInvestimentoForm::centavos($dados), $chave);
+            $this->Flash->sucesso('Saldo atualizado', [
+                'params' => ['desfazer' => '/pessoal/lancamentos/' . $lancamento->id . '/desfazer'],
+            ]);
+        } catch (EnvioRepetidoException) {
+            $this->Flash->info('Este saldo já foi salvo.');
+        } catch (InvestimentoRecusadoException | LancamentoRecusadoException $recusado) {
+            $this->Flash->erro($recusado->getMessage());
+        }
+
+        return $this->redirect($volta);
+    }
+
+    /**
+     * Exclui o último saldo informado (HU-23), com Desfazer.
+     *
+     * @param string $id
+     * @param string $lancamento
+     * @return \Cake\Http\Response
+     */
+    public function excluirSaldo(string $id, string $lancamento): Response
+    {
+        try {
+            $excluido = $this->atualizar()->excluir((int)$id, (int)$lancamento);
+            $this->Flash->sucesso('Saldo excluído.', [
+                'params' => ['desfazer' => '/pessoal/lancamentos/' . $excluido->id . '/restaurar'],
+            ]);
+        } catch (InvestimentoRecusadoException | LancamentoRecusadoException | LancamentoDesatualizadoException $recusado) {
+            $this->Flash->erro($recusado->getMessage());
+        }
+
+        return $this->redirect(self::LISTA . '/' . (int)$id);
     }
 
     /**
@@ -183,6 +252,99 @@ class InvestimentosController extends AppController
         }
 
         return $this->redirect(self::LISTA);
+    }
+
+    /**
+     * A tela Investimentos (HU-22), com o modal Atualizar saldo (HU-23): aberto quando vem o
+     * formulário com erro.
+     */
+    private function lista(?SaldoDoInvestimentoForm $form, string $chave): void
+    {
+        $lista = new ListaDeInvestimentos();
+        $categorias = $this->categorias();
+        $this->set([
+            'titulo' => 'Investimentos',
+            'secao' => 'investimentos',
+            'resumo' => $lista->resumo(Date::today()),
+            'arquivados' => $lista->arquivados(),
+            'hoje' => Date::today(),
+            'categorias' => $categorias,
+            'formDoSaldo' => $form ?? $this->formDoSaldo($categorias),
+            'abrirSaldo' => $form !== null,
+            'chave' => $chave,
+        ]);
+    }
+
+    /**
+     * Os detalhes de uma aplicação (HU-22), com o modal Atualizar saldo (HU-23): aberto quando
+     * vem o formulário com erro.
+     */
+    private function detalhes(int $id, ?SaldoDoInvestimentoForm $form, string $chave): void
+    {
+        $detalhe = (new ListaDeInvestimentos())->detalhe($id, Date::today());
+        /** @var \Financeiro\Model\Entity\Investimento $investimento */
+        $investimento = $detalhe['investimento'];
+        $banco = Banco::tryFrom((string)$investimento->conta?->banco);
+        $tipo = TipoInvestimento::tryFrom($investimento->tipo) ?? TipoInvestimento::Outro;
+        $categorias = $this->categoriasDa($investimento);
+        $this->set([
+            'titulo' => (string)$investimento->conta?->nome,
+            'subtitulo' => ($banco === null ? '' : 'Banco ' . $banco->rotulo() . ', ') . $tipo->rotulo(),
+            'secao' => 'investimentos',
+            'voltar' => self::LISTA,
+            'detalhe' => $detalhe,
+            'hoje' => Date::today(),
+            'categorias' => $categorias,
+            'ultimoSaldo' => AtualizarSaldoDoInvestimento::ultimoSaldo($detalhe['registros']),
+            'formDoSaldo' => $form ?? $this->formDoSaldo($categorias),
+            'abrirSaldo' => $form !== null,
+            'chave' => $chave,
+        ]);
+    }
+
+    /**
+     * As categorias do Atualizar saldo, com a data já escrita ("10 de maio").
+     *
+     * @return array<string, array{nome: string, saldo: int, desde: string, aplicacoes: array<int, int>, nomes: list<string>}>
+     */
+    private function categorias(): array
+    {
+        return array_map(
+            fn(array $item): array => ['desde' => Formatador::formatarData($item['desde'])] + $item,
+            (new ListaDeInvestimentos())->atualizaveis(),
+        );
+    }
+
+    /**
+     * A categoria de uma aplicação, se ela entra na conta: arquivada ou sem dinheiro, vazio
+     * (mesmo que outra aplicação da mesma categoria se atualize).
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function categoriasDa(Investimento $investimento): array
+    {
+        return array_filter(
+            $this->categorias(),
+            fn(array $item): bool => isset($item['aplicacoes'][$investimento->id]),
+        );
+    }
+
+    /**
+     * @param array<string, array{nome: string, saldo: int, desde: string, aplicacoes: array<int, int>, nomes: list<string>}> $categorias
+     */
+    private function formDoSaldo(array $categorias): SaldoDoInvestimentoForm
+    {
+        return new SaldoDoInvestimentoForm(array_map(
+            fn(array $item): array => ['saldo' => $item['saldo'], 'desde' => $item['desde']],
+            $categorias,
+        ));
+    }
+
+    private function atualizar(): AtualizarSaldoDoInvestimento
+    {
+        $hoje = Date::today();
+
+        return new AtualizarSaldoDoInvestimento(new GravarLancamento($hoje, $this->usuarioId()), $hoje);
     }
 
     private function cadastrar(): CadastrarInvestimento
