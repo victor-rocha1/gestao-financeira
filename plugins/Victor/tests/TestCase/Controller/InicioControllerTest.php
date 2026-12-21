@@ -50,6 +50,8 @@ class InicioControllerTest extends TestCase
         $html = $view->render('index', false);
 
         // O título e o nome do perfil vêm do layout `perfil` e do menu (MenuControllerTest).
-        $this->assertStringContainsString('Nada lançado ainda', $html);
+        // Sem contas fixas, o Início chama para o cadastro do checklist (HU-31).
+        $this->assertStringContainsString('Nenhuma conta fixa ainda', $html);
+        $this->assertStringContainsString('href="/pessoal/contas-fixas/nova"', $html);
     }
 }

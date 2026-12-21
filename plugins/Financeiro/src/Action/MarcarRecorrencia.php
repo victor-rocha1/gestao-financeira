@@ -1,0 +1,98 @@
+<?php
+declare(strict_types=1);
+
+namespace Financeiro\Action;
+
+use App\Apoio\Formatador;
+use Cake\I18n\Date;
+use Cake\ORM\Locator\LocatorAwareTrait;
+use Financeiro\Action\Exception\MarcaRecusadaException;
+use Financeiro\Enum\TipoRecorrencia;
+use Financeiro\Service\ChecklistDoMes;
+
+/**
+ * A marca feita à mão no checklist do mês de hoje (HU-31), para a conta paga por fora do
+ * sistema. Vale só para o mês. A assinatura não se marca; o item que o lançamento já marcou
+ * não se marca nem se desmarca à mão (o registro é o lançamento).
+ */
+final class MarcarRecorrencia
+{
+    use LocatorAwareTrait;
+
+    /**
+     * @param \Cake\I18n\Date $hoje
+     */
+    public function __construct(private readonly Date $hoje)
+    {
+    }
+
+    /**
+     * @param int $id
+     * @return void
+     * @throws \Financeiro\Action\Exception\MarcaRecusadaException
+     * @throws \Cake\Datasource\Exception\RecordNotFoundException Fora do checklist do mês.
+     */
+    public function marcar(int $id): void
+    {
+        $item = $this->conferir($id);
+        if ($item['origem'] === 'mao') {
+            return;
+        }
+        $marcas = $this->fetchTable('Financeiro.RecorrenciasMarcadas');
+        $marca = $marcas->newEntity(['recorrencia_id' => $id, 'competencia' => $this->mes()]);
+        $marcas->getConnection()->transactional(fn(): bool => (bool)$marcas->saveOrFail($marca));
+    }
+
+    /**
+     * @param int $id
+     * @return void
+     * @throws \Financeiro\Action\Exception\MarcaRecusadaException
+     */
+    public function desmarcar(int $id): void
+    {
+        $this->conferir($id);
+        $marcas = $this->fetchTable('Financeiro.RecorrenciasMarcadas');
+        $marca = $marcas->find()->where(['RecorrenciasMarcadas.recorrencia_id' => $id, 'RecorrenciasMarcadas.competencia' => $this->mes()])->first();
+        if ($marca !== null) {
+            $marcas->getConnection()->transactional(fn(): bool => $marcas->deleteOrFail($marca));
+        }
+    }
+
+    /**
+     * O item no checklist do mês, se ele aceita a marca à mão.
+     *
+     * @return array<string, mixed>
+     */
+    private function conferir(int $id): array
+    {
+        $this->fetchTable('Financeiro.Recorrencias')->get($id);
+        $checklist = (new ChecklistDoMes($this->hoje))->ler($this->mes());
+        foreach ([...$checklist['contas'], ...$checklist['assinaturas']] as $item) {
+            if ($item['id'] !== $id) {
+                continue;
+            }
+            if ($item['tipo'] === TipoRecorrencia::Assinatura) {
+                throw new MarcaRecusadaException('A assinatura não se marca: ela aparece como cobrada quando o lançamento existe.');
+            }
+            if ($item['origem'] === 'lancamento') {
+                throw new MarcaRecusadaException(sprintf('%s já está marcada pelo lançamento de %s.', $item['nome'], Formatador::formatarData($item['quando'])));
+            }
+            if ($item['origem'] === 'nada') {
+                throw new MarcaRecusadaException(sprintf('%s não tem compras neste mês: não há o que pagar.', $item['nome']));
+            }
+
+            return $item;
+        }
+        throw new MarcaRecusadaException('Esta conta não está no checklist deste mês.');
+    }
+
+    /**
+     * O mês da marca: o de hoje, ou janeiro de 2027 antes do sistema começar.
+     *
+     * @return \Cake\I18n\Date
+     */
+    private function mes(): Date
+    {
+        return DefinirLimite::primeiroMes($this->hoje);
+    }
+}

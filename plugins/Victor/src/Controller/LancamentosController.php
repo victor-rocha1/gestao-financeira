@@ -21,6 +21,7 @@ use Financeiro\Model\Entity\Lancamento;
 use Financeiro\Service\FaturasDoCartao;
 use Financeiro\Service\ListaDeCartoes;
 use Financeiro\Service\ListaDeCategorias;
+use Financeiro\Service\PreenchimentoDaRecorrencia;
 use Financeiro\Service\SaldosDasContas;
 use Financeiro\Service\SugestoesDeGasto;
 
@@ -71,7 +72,9 @@ class LancamentosController extends AppController
                 $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
             }
         } else {
-            $form->setData(['data' => $hoje->format('Y-m-d'), 'pagar_com' => GastoForm::CONTA, 'parcelas' => 1]);
+            // Do checklist do Início (HU-31): já com o valor, a categoria e a conta da conta fixa.
+            $doChecklist = (new PreenchimentoDaRecorrencia($hoje))->dados($this->request->getQuery('recorrencia')) ?? [];
+            $form->setData($doChecklist + ['data' => $hoje->format('Y-m-d'), 'pagar_com' => GastoForm::CONTA, 'parcelas' => 1]);
         }
 
         $sugestoes = new SugestoesDeGasto();

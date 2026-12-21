@@ -41,14 +41,15 @@ class ConfiguracoesControllerTest extends TestCase
         return (string)$this->_response->getBody();
     }
 
-    public function testAbreComOsQuatroBlocos(): void
+    public function testAbreComOsBlocosEAsContasDoMesPrimeiro(): void
     {
         $this->get('/pessoal/configuracoes');
 
         $this->assertResponseOk();
         $this->assertSame(['Configurações'], $this->textos($this->pagina(), '//h1'));
+        // As contas do mês (HU-31) só existem no Pessoal; o VR continua com os quatro blocos.
         $this->assertSame(
-            ['Preferências', 'Pessoas', 'Dados', 'Segurança'],
+            ['Contas do mês', 'Preferências', 'Pessoas', 'Dados', 'Segurança'],
             $this->textos($this->pagina(), "//section[contains(@class,'secao')]/h2"),
         );
     }

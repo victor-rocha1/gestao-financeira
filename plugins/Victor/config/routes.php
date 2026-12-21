@@ -148,6 +148,22 @@ return function (RouteBuilder $routes): void {
                 ->setPass(['id']);
         }
 
+        // Contas fixas e assinaturas do checklist do mês (HU-31): o cadastro, em Configurações,
+        // e a marca à mão, do Início. As ações, só por POST.
+        $contasFixas = ['controller' => 'ContasFixas', 'perfil' => 'pessoal'];
+        $rotas->get('/contas-fixas', $contasFixas + ['action' => 'index']);
+        $rotas->connect('/contas-fixas/nova', $contasFixas + ['action' => 'novo'], ['_method' => ['GET', 'POST']]);
+        $rotas->connect('/contas-fixas/{id}/editar', $contasFixas + ['action' => 'editar'], [
+            '_method' => ['GET', 'POST'],
+            'id' => '[0-9]+',
+            'pass' => ['id'],
+        ]);
+        foreach (['arquivar', 'marcar', 'desmarcar'] as $acao) {
+            $rotas->post('/contas-fixas/{id}/' . $acao, $contasFixas + ['action' => $acao])
+                ->setPatterns(['id' => '[0-9]+'])
+                ->setPass(['id']);
+        }
+
         // Movimentações (HU-11): a lista com os filtros por GET.
         $movimentacoes = ['controller' => 'Movimentacoes', 'perfil' => 'pessoal'];
         $rotas->get('/movimentacoes', $movimentacoes + ['action' => 'index']);

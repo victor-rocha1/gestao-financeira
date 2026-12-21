@@ -7,6 +7,8 @@
  * formulários POST com o token do CSRF, que o FormHelper põe sozinho.
  *
  * @var \App\View\AppView $this
+ * @var string|null $contasFixas Endereço do cadastro das contas fixas e assinaturas (HU-31), no
+ *   perfil que tem o checklist. Sem ele, o bloco não aparece.
  */
 $emBreve = '<p class="configuracoes__em-breve">Chega numa próxima etapa.</p>';
 $bloco = fn(string $id, string $titulo, string $conteudo): string => $this->element('secao', [
@@ -72,6 +74,14 @@ $confirmar = '<p class="modal__texto">Todos os aparelhos, inclusive este, vão p
 ?>
 <div class="configuracoes">
     <div class="configuracoes__coluna">
+        <?php if (!empty($contasFixas)) : ?>
+        <?= $bloco('contas-do-mes', 'Contas do mês', $linha([
+            'titulo' => 'Contas fixas e assinaturas',
+            'descricao' => 'O checklist do Início',
+            'icone' => 'list-checks',
+            'url' => $contasFixas,
+        ])) ?>
+        <?php endif; ?>
         <?= $bloco('preferencias', 'Preferências', $emBreve) ?>
         <?= $bloco('pessoas', 'Pessoas', $emBreve) ?>
     </div>

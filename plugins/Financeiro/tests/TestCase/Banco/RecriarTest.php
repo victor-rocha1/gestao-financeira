@@ -23,7 +23,7 @@ class RecriarTest extends TestCase
 
         $this->assertTrue($migrations->migrate());
         $this->assertTrue($migrations->migrate(['plugin' => 'Financeiro']));
-        $this->assertCount(15, $this->tabelas());
+        $this->assertCount(16, $this->tabelas());
     }
 
     /**

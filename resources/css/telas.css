@@ -1885,3 +1885,296 @@ a.passos__titulo:hover {
 .relatorio__parte {
     color: var(--cor-texto-secundario);
 }
+
+/* Checklist do mês no Início (HU-31; protótipo em docs/prototipos/HU-31): contas fixas com a
+   caixa de marcar e as assinaturas ao lado (embaixo, no celular). */
+.checklist {
+    display: grid;
+    gap: 18px;
+    align-items: start;
+}
+
+@media (min-width: 1024px) {
+    .checklist {
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    }
+}
+
+.checklist__painel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 22px;
+    border-radius: 16px;
+    background: var(--cor-painel);
+}
+
+@media (max-width: 767.98px) {
+    .checklist {
+        gap: 14px;
+    }
+
+    .checklist__painel {
+        padding: 16px;
+    }
+
+    .checklist__longo {
+        display: none;
+    }
+}
+
+.checklist__cabecalho {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.checklist__titulo {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 24px;
+}
+
+.checklist__sub {
+    margin: 2px 0 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--cor-texto-secundario);
+}
+
+.checklist__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    color: var(--cor-principal);
+    text-decoration: none;
+}
+
+.checklist__progresso {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.checklist__numeros {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--cor-texto-secundario);
+}
+
+.checklist__numeros strong,
+.checklist__rodape strong {
+    font-weight: 600;
+    color: var(--cor-texto);
+}
+
+.checklist__grupo {
+    margin: 6px 0 -6px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--cor-texto-secundario);
+}
+
+.checklist__lista {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.checklist__item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 60px;
+    border-top: 1px solid var(--cor-borda);
+}
+
+.checklist__item:first-child {
+    border-top: 0;
+}
+
+.checklist__form {
+    display: contents;
+}
+
+.checklist__marca {
+    display: grid;
+    flex: 0 0 44px;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -10px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--cor-sobre-principal);
+}
+
+button.checklist__marca {
+    cursor: pointer;
+}
+
+.checklist__marca:focus-visible {
+    outline: 3px solid var(--cor-principal);
+    outline-offset: -4px;
+}
+
+.checklist__caixa {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--cor-borda-controle);
+    border-radius: 6px;
+    font-size: 16px;
+}
+
+.checklist__item--paga .checklist__caixa {
+    border-color: var(--cor-sucesso);
+    background: var(--cor-sucesso);
+}
+
+.checklist__abrir {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 60px;
+    color: inherit;
+    text-decoration: none;
+}
+
+a.checklist__abrir:focus-visible {
+    outline: 3px solid var(--cor-principal);
+    outline-offset: 2px;
+    border-radius: 8px;
+}
+
+a.checklist__abrir > i {
+    width: 20px;
+    font-size: 16px;
+    color: var(--cor-texto-secundario);
+}
+
+.checklist__texto {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.checklist__nome {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+}
+
+.checklist__desc {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--cor-texto-secundario);
+}
+
+.checklist__desc--atrasada {
+    color: var(--cor-erro);
+}
+
+.checklist__desc--auto {
+    color: var(--cor-sucesso);
+}
+
+.checklist__valor {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+    white-space: nowrap;
+}
+
+.checklist__item--paga .checklist__nome,
+.checklist__item--paga .checklist__valor {
+    font-weight: 400;
+    color: var(--cor-texto-secundario);
+}
+
+.checklist__lado {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+}
+
+.checklist__rodape {
+    display: flex;
+    justify-content: space-between;
+    margin: 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--cor-borda);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--cor-texto-secundario);
+}
+
+/* Cadastro das contas fixas e assinaturas (HU-31), em Configurações. */
+.contas-fixas {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    max-width: 700px;
+}
+
+.contas-fixas__tipos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.contas-fixas__tipo {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--cor-borda-controle);
+    border-radius: 12px;
+    background: var(--cor-painel);
+    color: var(--cor-texto);
+    text-decoration: none;
+}
+
+.contas-fixas__tipo strong {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.contas-fixas__tipo span {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--cor-texto-secundario);
+}
+
+.contas-fixas__tipo--ativo {
+    border: 2px solid var(--cor-principal);
+    background: var(--cor-principal-suave);
+}
+
+a.contas-fixas__tipo:focus-visible {
+    outline: 3px solid var(--cor-principal);
+    outline-offset: 2px;
+}

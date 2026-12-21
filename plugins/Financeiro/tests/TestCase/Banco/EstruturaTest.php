@@ -16,6 +16,8 @@ class EstruturaTest extends TestCase
     private const TABELAS = [
         'users', 'perfis', 'contas', 'reservas', 'cartoes', 'faturas', 'categorias', 'investimentos',
         'lancamentos', 'linhas_lancamento', 'recorrencias', 'contas_a_pagar', 'orcamentos', 'historico_alteracoes',
+        // A marca à mão do checklist do mês (HU-31).
+        'recorrencias_marcadas',
     ];
 
     private function conexao(): Connection
@@ -41,7 +43,7 @@ class EstruturaTest extends TestCase
             'Lancamentos', 'LinhasLancamento', 'Recorrencias', 'ContasAPagar', 'Orcamentos', 'HistoricoAlteracoes'];
 
         // Depois das 14 que criam as tabelas, cada mudança é uma migration nova (nunca editar as antigas).
-        $novas = ['GuardadoNaContaDaPessoa', 'InvestimentoExcluido', 'ParteDePessoaNoInvestimento'];
+        $novas = ['GuardadoNaContaDaPessoa', 'InvestimentoExcluido', 'ParteDePessoaNoInvestimento', 'ChecklistDoMes'];
         $this->assertSame(
             [...array_map(fn($nome) => 'Criar' . $nome, $esperado), ...$novas],
             array_column($migrations, 'migration_name'),
@@ -90,8 +92,8 @@ class EstruturaTest extends TestCase
         }
 
         // 33 do SQL de referência, a de onde fica o dinheiro da pessoa (HU-07) e a da pessoa com
-        // parte num investimento (HU-25).
-        $this->assertCount(35, $chaves, 'São 35 chaves estrangeiras.');
+        // parte num investimento (HU-25), e as três do checklist do mês (HU-31).
+        $this->assertCount(38, $chaves, 'São 38 chaves estrangeiras.');
         foreach ($chaves as $nome => $chave) {
             if (in_array($chave['destino'], ['perfis', 'users'], true)) {
                 $this->assertCount(1, $chave['colunas'], $nome);
@@ -114,8 +116,9 @@ class EstruturaTest extends TestCase
             'categorias_perfil_id_unico', 'contas_a_pagar_perfil_id_lancamento_id_unico',
             'contas_a_pagar_recorrencia_id_competencia_unico', 'contas_perfil_id_nome_unico', 'contas_perfil_id_unico',
             'faturas_cartao_id_mes_unico', 'faturas_perfil_id_unico', 'investimentos_perfil_id_conta_id_unico',
+            'investimentos_perfil_id_unico',
             'lancamentos_perfil_id_chave_envio_unico', 'lancamentos_perfil_id_unico', 'orcamentos_categoria_id_a_partir_de_unico',
-            'perfis_user_id_codigo_unico', 'recorrencias_perfil_id_unico', 'users_email_unico', 'users_google_id_unico',
+            'perfis_user_id_codigo_unico', 'recorrencias_marcadas_recorrencia_mes_unico', 'recorrencias_perfil_id_unico', 'users_email_unico', 'users_google_id_unico',
         ];
 
         $this->assertSame($esperado, $nomes);
@@ -149,6 +152,7 @@ class EstruturaTest extends TestCase
             'linhas_lancamento_competencia_dia_1', 'linhas_lancamento_competencia_na_categoria',
             'linhas_lancamento_conta_ou_categoria', 'linhas_lancamento_valor_nao_zero', 'orcamentos_mes_dia_1',
             'recorrencias_dia_valido', 'recorrencias_inicia_em_dia_1', 'recorrencias_intervalo_valido',
+            'recorrencias_marcadas_competencia_dia_1',
         ];
 
         foreach ($esperado as $nome) {

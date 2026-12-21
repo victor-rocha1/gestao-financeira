@@ -65,6 +65,9 @@ class RotasTest extends TestCase
             'categorias/{id}/limite',
             // O relatório do ano (HU-30).
             'relatorios/ano',
+            // Contas fixas e assinaturas do checklist do mês (HU-31).
+            'contas-fixas', 'contas-fixas/nova', 'contas-fixas/{id}/editar', 'contas-fixas/{id}/arquivar',
+            'contas-fixas/{id}/marcar', 'contas-fixas/{id}/desmarcar',
             // Lançar gasto (HU-09): o Desfazer do aviso.
             'lancamentos/{id}/desfazer',
             // Movimentar conta (HU-10): uma aba por endereço.
