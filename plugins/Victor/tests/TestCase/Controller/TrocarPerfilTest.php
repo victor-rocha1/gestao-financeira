@@ -30,7 +30,7 @@ class TrocarPerfilTest extends TestCase
         $conexao->insert('users', ['name' => 'Pessoa de teste', 'email' => 'pessoa@exemplo.invalido']);
         $usuario = (int)$conexao->getDriver()->lastInsertId();
         $conexao->insert('perfis', ['user_id' => $usuario, 'codigo' => 'pessoal']);
-        $conexao->insert('perfis', ['user_id' => $usuario, 'codigo' => 'vr']);
+        $conexao->insert('perfis', ['user_id' => $usuario, 'codigo' => 'vr', 'abertura_concluida_em' => '2026-12-31 12:00:00']);
         $this->session(['Auth' => ['id' => $usuario, 'versao_sessao' => 1]]);
     }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace Victor\Controller;
 
 use App\Controller\AppController as BaseController;
+use Financeiro\Action\GravarLancamento;
+use Financeiro\Action\MovimentarSocio;
 
 /**
  * Base dos controllers do plugin Victor.
@@ -22,20 +24,18 @@ class AppController extends BaseController
     }
 
     /**
-     * A chave de envio que veio do formulário, se for um UUID (barra o mesmo envio duas vezes).
+     * O endereço do perfil, para as telas comuns do Financeiro.
      */
-    protected function chave(mixed $valor): ?string
+    protected function enderecoDoPerfil(): string
     {
-        return is_string($valor) && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $valor) ? $valor : null;
+        return '/pessoal';
     }
 
     /**
-     * Quem está logado, para o histórico das gravações.
+     * A retirada e o aporte se mudam pela tela da empresa, que muda os dois perfis.
      */
-    protected function usuarioId(): ?int
+    protected function movimentarSocio(GravarLancamento $gravar): ?MovimentarSocio
     {
-        $id = $this->Authentication->getIdentity()?->getIdentifier();
-
-        return $id === null ? null : (int)$id;
+        return null;
     }
 }

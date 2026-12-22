@@ -8,7 +8,8 @@
  *
  * Com cartão cadastrado (HU-16; Figma: Co-lanc-ar-compra-parcelada): "Pagar com" troca entre
  * a conta e o cartão; no cartão, as parcelas e "Como ficam as faturas", que vem de
- * /pessoal/lancar/faturas. O Editar (HU-12) não passa cartões: lá é só conta.
+ * `previaDasFaturas` (no Pessoal, /pessoal/lancar/faturas). O Editar (HU-12) não passa cartões:
+ * lá é só conta. Nos dois perfis (HU-33): quem chama passa os endereços.
  *
  * Editar compra no cartão (HU-20; Figma: Co-compra-parcelada-editar): com `compra`, o valor
  * vira o total, o cartão e a data aparecem só para ler e as parcelas começam depois das que
@@ -27,6 +28,9 @@
  * @var \Financeiro\Service\ListaDeCategorias $categorias
  * @var list<array{conta: \Financeiro\Model\Entity\Conta, saldo: int}> $contas
  * @var list<\Financeiro\Model\Entity\Cartao> $cartoes Cartões ativos; vazio, só conta.
+ * @var string|null $previaDasFaturas Endereço do "Como ficam as faturas" (só com cartão).
+ * @var string|null $cabecalho HTML pronto no topo do formulário, como as abas do Lançar da empresa.
+ * @var string|null $rodape HTML pronto antes dos botões, como o Livre depois de salvar da empresa.
  * @var array{cartao: string, data: string, parcelas: array<int, string>|null, travadas: int, valor_travado: int, aviso: array{titulo: string, texto: string}|null}|null $compra
  */
 use App\Apoio\Formatador;
@@ -76,6 +80,7 @@ foreach ($contas as $item) {
     <?php foreach ($ocultos as $nome => $valor) : ?>
         <?= $this->Form->hidden($nome, ['value' => $valor]) ?>
     <?php endforeach; ?>
+    <?= $cabecalho ?? '' ?>
 
     <div class="aviso aviso--atencao lancar__sem-internet" role="status" hidden data-sem-internet>
         <?= $this->element('icone', ['nome' => 'wifi-slash', 'preenchido' => true]) ?>
@@ -236,7 +241,7 @@ foreach ($contas as $item) {
         ]) ?>
 
         <?php if ($cartoes !== []) : ?>
-            <section class="lancar__previa" data-previa data-endereco="<?= h($this->Url->build('/pessoal/lancar/faturas')) ?>" aria-live="polite" hidden>
+            <section class="lancar__previa" data-previa data-endereco="<?= h($this->Url->build((string)($previaDasFaturas ?? ''))) ?>" aria-live="polite" hidden>
                 <h3 class="lancar__previa-titulo">Como ficam as faturas</h3>
                 <ul class="lancar__previa-lista" data-previa-lista></ul>
                 <p class="lancar__previa-fim" data-previa-fim></p>
@@ -244,6 +249,8 @@ foreach ($contas as $item) {
         <?php endif; ?>
         <?php endif; ?>
     </div>
+
+    <?= $rodape ?? '' ?>
 
     <div class="lancar__acoes">
         <a class="botao botao--secundario" href="<?= h($this->Url->build($voltar)) ?>">Cancelar</a>

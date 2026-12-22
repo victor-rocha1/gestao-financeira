@@ -112,6 +112,22 @@ class ContasTable extends Table
     }
 
     /**
+     * A conta do sócio (HU-33): criada pela retirada ou pelo aporte, nunca pela tela de contas.
+     *
+     * @param \Cake\Validation\Validator $validator
+     * @return \Cake\Validation\Validator
+     */
+    public function validationSocio(Validator $validator): Validator
+    {
+        $validator = $this->validationDefault($validator);
+        $validator->remove('tipo');
+
+        return $validator
+            ->requirePresence('tipo', 'create')
+            ->equals('tipo', TipoConta::Socio->value, 'A conta do sócio é do tipo sócio.');
+    }
+
+    /**
      * Nome único no perfil (a consulta passa pelo filtro do perfil aberto) e, na pessoa, onde o
      * dinheiro dela está: um banco ou a carteira ativos do mesmo perfil.
      *

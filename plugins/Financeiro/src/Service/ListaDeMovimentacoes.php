@@ -650,6 +650,35 @@ final class ListaDeMovimentacoes
                     'cor' => 'rosa',
                     'grupo' => 'retirada',
                 ] + $item;
+            case TipoLancamento::RetiradaSocio->value:
+            case TipoLancamento::AporteSocio->value:
+                // Retirada e aporte do sócio (HU-33): cada perfil vê o seu lado. A conta que aparece
+                // é a do banco (a outra é a do sócio). Não é gasto nem receita da empresa; no
+                // Pessoal, a retirada entra como a entrada da categoria "Retirada da ...".
+                $comSaldo = array_map(fn(TipoConta $tipo): string => $tipo->value, TipoConta::comSaldo());
+                $banco = current(array_filter($contas, fn($linha): bool => in_array($this->contas[$linha->conta_id]->tipo ?? null, $comSaldo, true))) ?: null;
+                $entrouNoBanco = $banco !== null && $banco->valor_centavos > 0;
+                $retirada = $lancamento->tipo === TipoLancamento::RetiradaSocio->value;
+                if ($retirada && $categoria !== null) {
+                    return [
+                        'titulo' => $categoria->nome,
+                        'detalhe' => $comDescricao('Entrada'),
+                        'conta' => $banco === null ? $item['conta'] : $nomeDa($banco),
+                        'icone' => 'arrow-down-left',
+                        'cor' => 'petroleo',
+                        'grupo' => 'receita',
+                    ] + $item;
+                }
+
+                return [
+                    'titulo' => $retirada ? 'Retirada do sócio' : 'Aporte do sócio',
+                    'detalhe' => $comDescricao($retirada ? 'Retirada' : 'Aporte'),
+                    'conta' => $banco === null ? $item['conta'] : $nomeDa($banco),
+                    'valor' => $entrouNoBanco ? $total : -$total,
+                    'icone' => $entrouNoBanco ? 'arrow-down-left' : 'arrow-up-right',
+                    'cor' => $entrouNoBanco ? 'petroleo' : 'rosa',
+                    'grupo' => $retirada ? 'retirada' : null,
+                ] + $item;
             case TipoLancamento::Transferencia->value:
                 return [
                     'titulo' => $descricao ?? 'Entre suas contas',

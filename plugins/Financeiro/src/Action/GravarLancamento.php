@@ -60,6 +60,11 @@ final class GravarLancamento
 
     private static int $operacoesAbertas = 0;
 
+    /**
+     * Retirada e aporte do sócio (HU-33 F3) só mudam pela MovimentarSocio, que muda os dois lados.
+     */
+    private static int $peloSocio = 0;
+
     private readonly DateTime $agora;
 
     /**
@@ -109,6 +114,10 @@ final class GravarLancamento
      */
     public function criar(array $dados): Lancamento
     {
+        // Retirada e aporte do sócio nascem só pela MovimentarSocio, com os dois lados juntos.
+        if (MovimentarSocio::doSocio((string)($dados['tipo'] ?? '')) && self::$peloSocio === 0) {
+            $this->recusar('Retirada e aporte do sócio se lançam pela tela da empresa, que grava os dois perfis.');
+        }
         $limpos = $this->conferir($dados, true, ($dados['da_abertura'] ?? false) === true);
 
         return $this->naPorta(function () use ($limpos): Lancamento {
@@ -574,6 +583,23 @@ final class GravarLancamento
     }
 
     /**
+     * Roda uma operação nos lançamentos do sócio (só a MovimentarSocio chama).
+     *
+     * @template T
+     * @param callable(): T $operacao
+     * @return T
+     */
+    public static function peloSocio(callable $operacao): mixed
+    {
+        self::$peloSocio++;
+        try {
+            return $operacao();
+        } finally {
+            self::$peloSocio--;
+        }
+    }
+
+    /**
      * Compra no cartão feita antes de 2027, que só a Abertura informa (HU-32).
      */
     private static function compraAntiga(string $tipo, ?Date $data): bool
@@ -591,6 +617,9 @@ final class GravarLancamento
     {
         if ($lancamento === null) {
             return;
+        }
+        if (MovimentarSocio::doSocio($lancamento->tipo) && self::$peloSocio === 0) {
+            $this->recusar('Esta retirada ou aporte também está no outro perfil: mude pela tela da empresa, que muda os dois.');
         }
         $daAbertura = $lancamento->tipo === TipoLancamento::Abertura->value
             || self::compraAntiga($lancamento->tipo, $lancamento->data);

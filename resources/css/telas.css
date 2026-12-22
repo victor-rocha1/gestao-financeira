@@ -2231,3 +2231,147 @@ a.contas-fixas__tipo:focus-visible {
     outline: 3px solid var(--cor-principal);
     outline-offset: 2px;
 }
+
+/* Saldo inicial da VR (HU-33 F1; Figma: Co-vr-saldo-inicial): usa o desenho da Abertura. */
+.saldo-inicial__livre {
+    color: var(--cor-principal);
+}
+
+.saldo-inicial__aviso {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+/* Livre no caixa da empresa no Lançar (HU-33; Figma: Co-vr-lanc-ar-entrada e Co-vr-lanc-ar-retirada). */
+.livre-depois {
+    display: grid;
+    gap: 2px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: var(--cor-principal-suave);
+}
+
+.livre-depois__rotulo {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--cor-texto-secundario);
+}
+
+.livre-depois__valor {
+    font-size: 24px;
+    line-height: 30px;
+    font-weight: 700;
+    color: var(--cor-principal);
+}
+
+.livre-depois__agora {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--cor-texto-secundario);
+}
+
+/* Pagamentos da empresa (HU-33 F6; Figma: Co-vr-pagamentos e Co-vr-pagar-contabilidade). */
+.pagamentos {
+    display: grid;
+    gap: 18px;
+}
+
+.pagamentos__impostos,
+.pagar__valor {
+    font-size: 24px;
+    line-height: 30px;
+    font-weight: 700;
+    color: var(--cor-texto);
+}
+
+.pagamentos__impostos {
+    color: var(--cor-categoria-roxo);
+}
+
+.pagamentos__ajuda,
+.pagar__ajuda {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--cor-texto-secundario);
+}
+
+.pagamentos__separar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+/* Início da empresa (HU-33 F4; Figma: Co-vr-ini-cio). */
+.inicio-vr {
+    display: grid;
+    gap: 18px;
+}
+
+.inicio-vr__livre {
+    font-size: 40px;
+    line-height: 48px;
+    font-weight: 700;
+    color: var(--cor-principal);
+}
+
+.inicio-vr__livre--negativo {
+    color: var(--cor-erro);
+}
+
+.inicio-vr__ajuda,
+.inicio-vr__rotulo {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--cor-texto-secundario);
+}
+
+.inicio-vr__ajuda {
+    font-size: 16px;
+    line-height: 24px;
+    margin-bottom: 10px;
+}
+
+.inicio-vr__legenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin-top: 10px;
+}
+
+.inicio-vr__mes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 56px;
+}
+
+.inicio-vr__valor {
+    font-size: 24px;
+    line-height: 30px;
+    font-weight: 700;
+    color: var(--cor-texto);
+}
+
+.inicio-vr__valor--entrou {
+    color: var(--cor-sucesso);
+}
+
+.inicio-vr__valor--ficou {
+    color: var(--cor-principal);
+}
+
+.inicio-vr__categorias {
+    display: grid;
+    gap: 8px;
+}
+
+.inicio-vr__categorias li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    line-height: 20px;
+}
+

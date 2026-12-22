@@ -16,7 +16,6 @@ use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\LancarCompraNoCartao;
 use Financeiro\Action\PagarFatura;
-use Financeiro\Enum\Banco;
 use Financeiro\Form\GastoForm;
 use Financeiro\Form\PagarFaturaForm;
 use Financeiro\Model\Entity\Cartao;
@@ -24,6 +23,7 @@ use Financeiro\Service\FaturasDoCartao;
 use Financeiro\Service\ListaDeCartoes;
 use Financeiro\Service\ListaDeCategorias;
 use Financeiro\Service\ListaDeParceladas;
+use Financeiro\Service\OpcoesDoCartao;
 use Financeiro\Service\SugestoesDeGasto;
 
 /**
@@ -579,23 +579,11 @@ class CartoesController extends AppController
      */
     private function formulario(Cartao $cartao, string $titulo): void
     {
-        $bancos = [];
-        foreach (Banco::cases() as $banco) {
-            $bancos[$banco->value] = $banco->rotulo();
-        }
-        $dias = array_combine(range(1, 31), array_map('strval', range(1, 31)));
-
         $this->set([
             'titulo' => $titulo,
             'secao' => 'cartoes',
             'cartao' => $cartao,
-            'bancos' => $bancos,
-            'dias' => $dias,
-            'contasPagamento' => $this->fetchTable('Financeiro.Contas')->find('comSaldo')
-                ->find('list', valueField: 'nome')
-                ->orderBy(['Contas.id' => 'ASC'])
-                ->toArray(),
-        ]);
+        ] + (new OpcoesDoCartao())->ler());
         $this->viewBuilder()->setTemplate('formulario');
     }
 }

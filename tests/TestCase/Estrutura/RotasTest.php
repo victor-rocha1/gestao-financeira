@@ -53,7 +53,26 @@ class RotasTest extends TestCase
     {
         $pessoal = ['menu', 'movimentacoes', 'cartoes', 'contas-a-pagar', 'contas-bancarias', 'investimentos',
             'orcamento', 'relatorios', 'configuracoes', 'categorias', 'lancar'];
-        $vr = ['menu', 'movimentacoes', 'pagamentos', 'faturas', 'relatorios', 'configuracoes', 'categorias', 'lancar'];
+        $vr = ['menu', 'movimentacoes', 'pagamentos', 'faturas', 'relatorios', 'configuracoes', 'categorias', 'lancar',
+            // Saldo inicial da empresa (HU-33 F1).
+            'saldo-inicial',
+            // Faturas da empresa e o cadastro de cartão (HU-33 F8).
+            'faturas/novo',
+            // Categorias da empresa (HU-33 F8).
+            'categorias/{id}', 'categorias/{id}/subcategorias', 'categorias/{id}/arquivar',
+            'categorias/{id}/reativar', 'categorias/{id}/apagar',
+            // Lançar da empresa (HU-33 F2 e F3).
+            'lancar/faturas', 'lancar/entrada', 'lancar/retirada',
+            'lancamentos/{id}/desfazer', 'lancamentos/{id}/restaurar', 'lancamentos/{id}/desfazer-edicao',
+            // Movimentações da empresa (HU-33 F5).
+            'movimentacoes/{id}', 'movimentacoes/{id}/editar', 'movimentacoes/{id}/excluir',
+            // Pagamentos da empresa (HU-33 F6).
+            'pagamentos/{id}/pagar', 'pagamentos/impostos',
+            // Relatórios da empresa (HU-33 F7).
+            'relatorios/ano',
+            // Contas fixas da empresa (HU-33 F6).
+            'contas-fixas', 'contas-fixas/nova', 'contas-fixas/{id}/editar', 'contas-fixas/{id}/arquivar',
+            'contas-fixas/{id}/marcar', 'contas-fixas/{id}/desmarcar'];
 
         // Contas bancárias (HU-07): lista, cadastro e as ações de cada conta.
         $contas = ['contas-bancarias/nova', 'contas-bancarias/{id}/editar', 'contas-bancarias/{id}/arquivar',

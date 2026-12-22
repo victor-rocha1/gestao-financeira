@@ -27,7 +27,7 @@ class MenuControllerTest extends TestCase
         $conexao->begin();
         $conexao->insert('users', ['name' => 'Pessoa de teste', 'email' => 'pessoa@exemplo.invalido']);
         $usuario = (int)$conexao->getDriver()->lastInsertId();
-        $conexao->insert('perfis', ['user_id' => $usuario, 'codigo' => 'vr']);
+        $conexao->insert('perfis', ['user_id' => $usuario, 'codigo' => 'vr', 'abertura_concluida_em' => '2026-12-31 12:00:00']);
         $this->session(['Auth' => ['id' => $usuario, 'versao_sessao' => 1]]);
     }
 
@@ -80,33 +80,39 @@ class MenuControllerTest extends TestCase
         return [
             'movimentações' => ['/vr/movimentacoes', 'Movimentações', 'Movimentos'],
             'pagamentos' => ['/vr/pagamentos', 'Pagamentos', 'Pagamentos'],
-            'faturas' => ['/vr/faturas', 'Faturas', 'Menu'],
             'relatórios' => ['/vr/relatorios', 'Relatórios', 'Menu'],
         ];
     }
 
     #[DataProvider('secoes')]
-    public function testSecaoFuturaMostraEmBreve(string $endereco, string $titulo, string $aba): void
+    public function testSecaoAcendeOItemDoMenu(string $endereco, string $titulo, string $aba): void
     {
         $this->get($endereco);
 
         $this->assertResponseOk();
+        // Desde a HU-33, nenhuma seção da empresa mostra "Em breve".
+        $this->assertResponseNotContains('Em breve');
         $this->assertSame([$titulo], $this->textos($this->pagina(), '//h1'));
-        $this->assertResponseContains('Em breve');
         $this->assertSame([$titulo], $this->textos($this->pagina(), MenuTest::LATERAL . "[@aria-current='page']"));
         $this->assertSame([$aba], $this->textos($this->pagina(), MenuTest::BARRA . "[@aria-current='page']"));
     }
 
-    public function testCategoriasELancarTambemMostramEmBreve(): void
+    public function testFaturasJaExisteEAcendeOItemDoMenu(): void
     {
-        $this->get('/vr/categorias');
-        $this->assertResponseOk();
-        $this->assertSame(['Categorias'], $this->textos($this->pagina(), '//h1'));
+        $this->get('/vr/faturas');
 
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('Em breve');
+        $this->assertSame(['Faturas'], $this->textos($this->pagina(), MenuTest::LATERAL . "[@aria-current='page']"));
+        $this->assertSame(['Menu'], $this->textos($this->pagina(), MenuTest::BARRA . "[@aria-current='page']"));
+    }
+
+    public function testLancarJaExisteEAcendeOBotao(): void
+    {
         $this->get('/vr/lancar');
         $this->assertResponseOk();
-        $this->assertSame(['Lançar'], $this->textos($this->pagina(), '//h1'));
-        $this->assertResponseContains('Em breve');
+        $this->assertSame(['Lançar gasto'], $this->textos($this->pagina(), '//h1'));
+        $this->assertResponseNotContains('Em breve');
     }
 
     public function testTelaMenuListaOsDemais(): void
@@ -130,10 +136,12 @@ class MenuControllerTest extends TestCase
         $this->assertRedirectContains('/entrar?redirect=%2Fvr%2Fpagamentos');
     }
 
-    public function testInicioSemValores(): void
+    public function testInicioSoComValoresDoBanco(): void
     {
         $this->get('/vr');
 
-        $this->assertResponseNotContains('R$');
+        // Sem lançamento, o livre é zero (HU-33): nenhum número do protótipo.
+        $this->assertResponseContains('R$ 0,00');
+        $this->assertResponseNotContains('5.153');
     }
 }

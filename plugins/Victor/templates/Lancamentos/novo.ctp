@@ -38,7 +38,8 @@ if ($contas === []) {
     return;
 }
 
-echo $this->element('Victor.formulario_gasto', [
+echo $this->element('Financeiro.formulario_gasto', [
+    'previaDasFaturas' => '/pessoal/lancar/faturas',
     'acao' => '/pessoal/lancar',
     'ocultos' => ['chave_envio' => $chave, 'voltar' => $voltar],
     'botao' => 'Salvar despesa',

@@ -10,6 +10,7 @@ use Cake\ORM\Query\SelectQuery;
 use Financeiro\Enum\Banco;
 use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoLancamento;
+use Financeiro\Model\Entity\Lancamento;
 
 /**
  * Relatórios do perfil aberto: o mês (HU-29) e o ano (HU-30). Receitas: os lançamentos do tipo receita, pela data.
@@ -150,17 +151,17 @@ final class Relatorio
         }
         $receitas = [];
         $lancamentos = $this->fetchTable('Financeiro.Lancamentos')->find()
-            ->select(['data', 'valor_total_centavos'])
+            ->contain(['Linhas'])
             ->where([
                 'Lancamentos.deleted_at IS' => null,
-                'Lancamentos.tipo' => TipoLancamento::Receita->value,
+                'Lancamentos.tipo IN' => [TipoLancamento::Receita->value, TipoLancamento::RetiradaSocio->value],
                 'Lancamentos.data >=' => $inicio,
                 'Lancamentos.data <=' => $fim,
             ])
             ->all();
         foreach ($lancamentos as $lancamento) {
             $mes = $lancamento->data->format('Y-m');
-            $receitas[$mes] = ($receitas[$mes] ?? 0) + $lancamento->valor_total_centavos;
+            $receitas[$mes] = ($receitas[$mes] ?? 0) + self::entrada($lancamento);
         }
 
         $meses = [];
@@ -171,6 +172,67 @@ final class Relatorio
         }
 
         return $meses;
+    }
+
+    /**
+     * "De onde veio o dinheiro?" (HU-33 F7; Figma: Co-vr-relato-rios): as receitas do mês por
+     * categoria de entrada, da maior para a menor.
+     *
+     * @return list<array{nome: string, valor: int}>
+     */
+    public function entradasDoMes(Date $mes): array
+    {
+        $mes = $mes->firstOfMonth();
+        $lancamentos = $this->fetchTable('Financeiro.Lancamentos')->find()
+            ->contain(['Linhas'])
+            ->where([
+                'Lancamentos.deleted_at IS' => null,
+                'Lancamentos.tipo IN' => [TipoLancamento::Receita->value, TipoLancamento::RetiradaSocio->value],
+                'Lancamentos.data >=' => $mes,
+                'Lancamentos.data <=' => $mes->lastOfMonth(),
+            ])
+            ->all();
+        $porCategoria = [];
+        foreach ($lancamentos as $lancamento) {
+            foreach ($lancamento->linhas as $linha) {
+                if ($linha->categoria_id !== null) {
+                    $porCategoria[(int)$linha->categoria_id] = ($porCategoria[(int)$linha->categoria_id] ?? 0) - (int)$linha->valor_centavos;
+                }
+            }
+        }
+        if ($porCategoria === []) {
+            return [];
+        }
+        $nomes = $this->fetchTable('Financeiro.Categorias')->find('list', valueField: 'nome')
+            ->where(['Categorias.id IN' => array_keys($porCategoria)])
+            ->toArray();
+        $itens = [];
+        foreach ($porCategoria as $id => $valor) {
+            $itens[] = ['nome' => (string)($nomes[$id] ?? ''), 'valor' => $valor];
+        }
+        usort($itens, fn(array $a, array $b): int => $b['valor'] <=> $a['valor']);
+
+        return $itens;
+    }
+
+    /**
+     * Quanto o lançamento trouxe de receita: a receita inteira; a retirada do sócio, só no perfil
+     * que a recebe (o Pessoal, com a linha da categoria "Retirada da ..."). Na empresa ela não
+     * tem categoria e não conta.
+     */
+    private static function entrada(Lancamento $lancamento): int
+    {
+        if ($lancamento->tipo === TipoLancamento::Receita->value) {
+            return (int)$lancamento->valor_total_centavos;
+        }
+        $valor = 0;
+        foreach ($lancamento->linhas as $linha) {
+            if ($linha->categoria_id !== null) {
+                $valor -= (int)$linha->valor_centavos;
+            }
+        }
+
+        return $valor;
     }
 
     /**

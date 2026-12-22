@@ -10,11 +10,14 @@
  */
 use Cake\Core\Configure;
 
+// Antes do saldo inicial (HU-33 F1), só a bolinha de trocar de perfil: sem itens e sem Lançar.
+$semMenu = (bool)$this->get('semMenu');
+
 echo $this->element('Financeiro.menu', [
     'perfil' => ['nome' => Configure::read('identidade.empresa.nome'), 'imagem' => Configure::read('identidade.empresa.logo')],
     'trocarPerfil' => $trocarPerfil,
     'escolherPerfil' => $escolherPerfil,
-    'lateral' => [
+    'lateral' => $semMenu ? [] : [
         ['texto' => 'Início', 'icone' => 'house', 'url' => '/vr', 'secao' => 'inicio'],
         ['texto' => 'Movimentações', 'icone' => 'list-bullets', 'url' => '/vr/movimentacoes', 'secao' => 'movimentacoes'],
         ['texto' => 'Pagamentos', 'icone' => 'hand-coins', 'url' => '/vr/pagamentos', 'secao' => 'pagamentos'],
@@ -23,12 +26,12 @@ echo $this->element('Financeiro.menu', [
         // Configurações também na empresa, para sair de qualquer perfil (HU-05).
         ['texto' => 'Configurações', 'icone' => 'gear', 'url' => '/vr/configuracoes', 'secao' => 'configuracoes'],
     ],
-    'barra' => [
+    'barra' => $semMenu ? [] : [
         ['texto' => 'Início', 'icone' => 'house', 'url' => '/vr', 'secao' => 'inicio'],
         ['texto' => 'Movimentos', 'icone' => 'list-bullets', 'url' => '/vr/movimentacoes', 'secao' => 'movimentacoes'],
         ['texto' => 'Pagamentos', 'icone' => 'hand-coins', 'url' => '/vr/pagamentos', 'secao' => 'pagamentos'],
     ],
     'menu' => '/vr/menu',
-    'lancar' => '/vr/lancar',
+    'lancar' => $semMenu ? null : '/vr/lancar',
     'secao' => $secao ?? '',
 ]);

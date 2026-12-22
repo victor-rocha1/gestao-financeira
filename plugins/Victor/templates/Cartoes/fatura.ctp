@@ -142,7 +142,8 @@ $conferir = $this->Form->create(null, ['url' => $endereco . $mes . '/conferir', 
         'id' => 'editar-compra',
         'titulo' => 'Editar compra',
         'fechar' => $edicao['endereco'],
-        'conteudo' => $this->element('Victor.formulario_gasto', [
+        'conteudo' => $this->element('Financeiro.formulario_gasto', [
+    'previaDasFaturas' => '/pessoal/lancar/faturas',
             'form' => $edicao['form'],
             'hoje' => $edicao['hoje'],
             'acao' => $edicao['endereco'] . '/editar',

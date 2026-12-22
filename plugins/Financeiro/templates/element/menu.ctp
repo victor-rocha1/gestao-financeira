@@ -18,10 +18,12 @@
  * @var array<array{texto: string, icone: string, url: string, secao: string}> $lateral
  * @var array<array{texto: string, icone: string, url: string, secao: string}> $barra Itens da barra; o "Menu" entra no fim
  * @var string $menu Link da tela "Menu" do celular
- * @var string $lancar Link do botão Lançar
+ * @var string|null $lancar Link do botão Lançar. Vazio: sem Lançar e sem a barra do celular (o perfil
+ *   que ainda não começou, HU-33); a bolinha continua.
  * @var string $secao Seção aberta
  */
 $secao ??= '';
+$lancar ??= null;
 // Na barra, o "Menu" fica aceso na própria tela e nas seções que só estão nele.
 $secoesDaBarra = array_column($barra, 'secao');
 $menuAtivo = $secao === 'menu' || ($secao !== 'lancar' && !in_array($secao, $secoesDaBarra, true));
@@ -52,6 +54,7 @@ $abrePopup = ' aria-haspopup="dialog" x-data="modal" data-modal="' . h($escolher
     </nav>
 </aside>
 
+<?php if ($lancar !== null) : ?>
 <div class="barra-inferior" x-data="barra">
     <nav class="barra vidro-barra" aria-label="Menu">
         <?php foreach ($abas as $aba) :
@@ -67,9 +70,10 @@ $abrePopup = ' aria-haspopup="dialog" x-data="modal" data-modal="' . h($escolher
         <?= $this->element('icone', ['nome' => 'plus']) ?>
     </a>
 </div>
+<?php endif; ?>
 
 <?php $this->start('topo'); ?>
-<?php if ($this->get('lancarNoTopo', true) !== false) : ?>
+<?php if ($lancar !== null && $this->get('lancarNoTopo', true) !== false) : ?>
 <span class="topo__lancar"><?= $this->element('botao', ['texto' => 'Lançar', 'icone' => 'plus', 'url' => $lancar]) ?></span>
 <?php endif; ?>
 <a class="topo__perfil" href="<?= h($this->Url->build($trocarPerfil)) ?>" aria-label="Trocar perfil: <?= h($perfil['nome']) ?>"<?= $abrePopup ?>>
