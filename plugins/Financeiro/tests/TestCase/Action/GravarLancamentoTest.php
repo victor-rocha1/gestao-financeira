@@ -125,6 +125,68 @@ class GravarLancamentoTest extends TestCase
         $this->assertSame(1, $this->contar('lancamentos'));
     }
 
+    /**
+     * Compra parcelada feita antes de 2027 (HU-32, passo 4): só as parcelas que faltam, a
+     * partir de janeiro/2027.
+     *
+     * @return array<string, mixed>
+     */
+    private function compraAntiga(string $competencia = '2027-01-01'): array
+    {
+        $cartao = $this->ids['conta_cartao'] ??= $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'cartao', 'nome' => 'Cartão de teste']);
+
+        return [
+            'chave_envio' => self::chave(7),
+            'tipo' => 'compra_cartao',
+            'data' => '2026-10-25',
+            'descricao' => 'Geladeira',
+            'parcelas' => 12,
+            'valor_total_centavos' => 288000,
+            'linhas' => [
+                ['categoria_id' => $this->ids['categoria_refeicao'], 'valor_centavos' => 24000, 'competencia' => $competencia, 'parcela' => 12],
+                ['conta_id' => $cartao, 'valor_centavos' => -24000, 'parcela' => 12],
+            ],
+        ];
+    }
+
+    public function testCompraAntigaSoComAMarcaDaAbertura(): void
+    {
+        $this->assertRecusa('Antes de 01/01/2027, só pela Abertura.', $this->compraAntiga());
+        $this->assertRecusa('Antes de 01/01/2027, só pela Abertura.', ['data' => '2026-12-31', 'da_abertura' => true] + $this->despesa());
+
+        $compra = $this->gravar->criar(['da_abertura' => true] + $this->compraAntiga());
+
+        $this->assertSame('2026-10-25', $compra->data->format('Y-m-d'));
+        $this->assertSame(12, $compra->parcelas);
+    }
+
+    public function testParcelaAntigaContaSoDeJaneiroEmDiante(): void
+    {
+        $this->assertRecusa('As parcelas que faltam contam a partir de janeiro de 2027.', ['da_abertura' => true] + $this->compraAntiga('2026-12-01'));
+    }
+
+    public function testCompraAntigaDepoisDaAberturaNaoTemMarca(): void
+    {
+        $dados = ['da_abertura' => true, 'data' => '2027-01-10'] + $this->compraAntiga();
+
+        $this->assertSame('2027-01-10', $this->gravar->criar($dados)->data->format('Y-m-d'));
+    }
+
+    public function testCompraAntigaSeEditaMantendoAData(): void
+    {
+        $compra = $this->gravar->criar(['da_abertura' => true] + $this->compraAntiga());
+        $dados = $this->compraAntiga();
+        unset($dados['chave_envio']);
+        $dados['descricao'] = 'Geladeira nova';
+
+        $editada = $this->gravar->editar($compra->id, $compra->versao, $dados);
+
+        $this->assertSame('Geladeira nova', $editada->descricao);
+        $this->assertSame('2026-10-25', $editada->data->format('Y-m-d'));
+        $desfeita = $this->gravar->desfazerEdicao($editada->id, $editada->versao);
+        $this->assertSame('Geladeira', $desfeita->descricao);
+    }
+
     public function testAberturaSoAte31DeDezembro(): void
     {
         $this->assertRecusa('A Abertura vai até 31/12/2026.', [

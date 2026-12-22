@@ -54,18 +54,7 @@ class GastoForm extends Form
     {
         $this->regraDoValor($validator, 'valor', 'Informe um valor maior que zero.');
 
-        $validator
-            ->requirePresence('categoria_id', true, self::SEM_CATEGORIA)
-            ->notEmptyString('categoria_id', self::SEM_CATEGORIA)
-            ->add('categoria_id', 'deGasto', [
-                'rule' => fn($id): bool => $this->categoria($id) !== null,
-                'message' => self::SEM_CATEGORIA,
-                'last' => true,
-            ])
-            ->add('categoria_id', 'folha', [
-                'rule' => fn($id): bool => !$this->temSubcategoria((int)$id),
-                'message' => 'Escolha a subcategoria.',
-            ]);
+        $this->regraDaCategoriaDeGasto($validator, self::SEM_CATEGORIA);
 
         $validator
             ->allowEmptyString('pagar_com')
@@ -138,52 +127,5 @@ class GastoForm extends Form
     public static function noCartao(array $dados): bool
     {
         return ($dados['pagar_com'] ?? self::CONTA) === self::CARTAO;
-    }
-
-    /**
-     * Cartão do perfil aberto com a conta ativa.
-     */
-    private function cartaoAtivo(mixed $id): bool
-    {
-        if (!is_numeric($id)) {
-            return false;
-        }
-        $tabela = $this->fetchTable('Financeiro.Cartoes');
-
-        return $tabela->find()->contain(['Contas'])->where([
-            $tabela->aliasField('id') => (int)$id,
-            'Contas.arquivada_em IS' => null,
-        ])->count() === 1;
-    }
-
-    /**
-     * Categoria de gasto ativa do perfil aberto, com a principal também ativa.
-     */
-    private function categoria(mixed $id): ?object
-    {
-        if (!is_numeric($id)) {
-            return null;
-        }
-        $tabela = $this->fetchTable('Financeiro.Categorias');
-        $categoria = $tabela->find()->where([
-            $tabela->aliasField('id') => (int)$id,
-            $tabela->aliasField('grupo') => 'gasto',
-            $tabela->aliasField('arquivada_em') . ' IS' => null,
-        ])->first();
-        if ($categoria === null || $categoria->get('categoria_pai_id') === null) {
-            return $categoria;
-        }
-
-        return $this->categoria($categoria->get('categoria_pai_id'));
-    }
-
-    private function temSubcategoria(int $id): bool
-    {
-        $tabela = $this->fetchTable('Financeiro.Categorias');
-
-        return $tabela->find()->where([
-            $tabela->aliasField('categoria_pai_id') => $id,
-            $tabela->aliasField('arquivada_em') . ' IS' => null,
-        ])->count() > 0;
     }
 }

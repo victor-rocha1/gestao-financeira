@@ -77,8 +77,8 @@ class RotasTest extends TestCase
             // Ver, editar e excluir uma movimentação e desfazer (HU-12).
             'movimentacoes/{id}', 'movimentacoes/{id}/editar', 'movimentacoes/{id}/excluir',
             'lancamentos/{id}/restaurar', 'lancamentos/{id}/desfazer-edicao',
-            // Abertura (HU-14).
-            'abertura', 'abertura/{passo}',
+            // Abertura (HU-14 e HU-32).
+            'abertura', 'abertura/{passo}', 'abertura/compras', 'abertura/compras/{id}/excluir', 'abertura/reabrir',
             // Cartões (HU-15): cadastro, edição, arquivar e reativar.
             'cartoes/novo', 'cartoes/{id}/editar', 'cartoes/{id}/arquivar', 'cartoes/{id}/reativar',
             'cartoes/{id}', 'cartoes/{id}/faturas/{mes}', 'cartoes/{id}/faturas/{mes}/conferir',

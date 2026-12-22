@@ -11,7 +11,7 @@ use Financeiro\Action\GravarLancamento;
 use Financeiro\Enum\TipoConta;
 
 /**
- * Regras que os formulários de lançamento repetem (HU-09 e HU-10): valor no formato brasileiro,
+ * Regras que os formulários de lançamento repetem (HU-09, HU-10 e HU-32): valor no formato brasileiro,
  * data entre 01/01/2027 e hoje, descrição de até 160 caracteres e conta ativa de um tipo.
  * Quem usa declara `$this->hoje`.
  */
@@ -56,6 +56,25 @@ trait RegrasDoLancamentoTrait
     }
 
     /**
+     * Categoria de gasto ativa; se for principal com subcategorias, pede a subcategoria.
+     */
+    private function regraDaCategoriaDeGasto(Validator $validator, string $mensagem): void
+    {
+        $validator
+            ->requirePresence('categoria_id', true, $mensagem)
+            ->notEmptyString('categoria_id', $mensagem)
+            ->add('categoria_id', 'deGasto', [
+                'rule' => fn($id): bool => $this->categoria($id) !== null,
+                'message' => $mensagem,
+                'last' => true,
+            ])
+            ->add('categoria_id', 'folha', [
+                'rule' => fn($id): bool => !$this->temSubcategoria((int)$id),
+                'message' => 'Escolha a subcategoria.',
+            ]);
+    }
+
+    /**
      * @param array<\Financeiro\Enum\TipoConta> $tipos
      */
     private function regraDaConta(Validator $validator, string $campo, string $mensagem, array $tipos): void
@@ -92,5 +111,52 @@ trait RegrasDoLancamentoTrait
     private function texto(mixed $valor): string
     {
         return is_scalar($valor) ? trim((string)$valor) : '';
+    }
+
+    /**
+     * Cartão do perfil aberto com a conta ativa.
+     */
+    private function cartaoAtivo(mixed $id): bool
+    {
+        if (!is_numeric($id)) {
+            return false;
+        }
+        $tabela = $this->fetchTable('Financeiro.Cartoes');
+
+        return $tabela->find()->contain(['Contas'])->where([
+            $tabela->aliasField('id') => (int)$id,
+            'Contas.arquivada_em IS' => null,
+        ])->count() === 1;
+    }
+
+    /**
+     * Categoria de gasto ativa do perfil aberto, com a principal também ativa.
+     */
+    private function categoria(mixed $id): ?object
+    {
+        if (!is_numeric($id)) {
+            return null;
+        }
+        $tabela = $this->fetchTable('Financeiro.Categorias');
+        $categoria = $tabela->find()->where([
+            $tabela->aliasField('id') => (int)$id,
+            $tabela->aliasField('grupo') => 'gasto',
+            $tabela->aliasField('arquivada_em') . ' IS' => null,
+        ])->first();
+        if ($categoria === null || $categoria->get('categoria_pai_id') === null) {
+            return $categoria;
+        }
+
+        return $this->categoria($categoria->get('categoria_pai_id'));
+    }
+
+    private function temSubcategoria(int $id): bool
+    {
+        $tabela = $this->fetchTable('Financeiro.Categorias');
+
+        return $tabela->find()->where([
+            $tabela->aliasField('categoria_pai_id') => $id,
+            $tabela->aliasField('arquivada_em') . ' IS' => null,
+        ])->count() > 0;
     }
 }

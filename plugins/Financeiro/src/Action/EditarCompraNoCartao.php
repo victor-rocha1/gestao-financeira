@@ -44,6 +44,10 @@ final class EditarCompraNoCartao
     public function editar(int $id, int $versao, array $dados): Lancamento
     {
         $compra = $this->compra($id);
+        // A compra de antes de 2027 tem só as parcelas que faltam: quem a corrige é a Abertura.
+        if ($compra['lancamento']->data->lessThan(new Date(GravarLancamento::INICIO))) {
+            throw new LancamentoRecusadoException('Esta compra veio da Abertura: corrija no passo 4 da Abertura.');
+        }
         $total = count($compra['parcelas']);
         $travadas = $compra['travadas'];
         $parcelas = $dados['parcelas'];

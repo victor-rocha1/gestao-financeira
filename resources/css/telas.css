@@ -857,6 +857,59 @@
     gap: 12px;
 }
 
+/* HU-32: a compra parcelada com o Tirar ao lado, a parte da pessoa e o que ficou em branco. */
+.abertura__compra {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.abertura__compra > :first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+.abertura__ajuda {
+    margin: 0;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+/* A aplicação que conta no dinheiro livre: caixa de 20 px dentro de uma linha de 44 px. */
+.abertura__opcao {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto);
+    cursor: pointer;
+}
+
+.abertura__opcao input {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--cor-principal);
+}
+
+.abertura__conferir {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.abertura__aviso {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--cor-atencao-suave);
+    color: var(--cor-atencao);
+    font: 500 14px/20px var(--font-sans);
+}
+
 .abertura__patrimonio {
     margin: 0;
     font: 700 24px/32px var(--font-sans);

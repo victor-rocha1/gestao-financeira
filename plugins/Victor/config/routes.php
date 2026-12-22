@@ -13,13 +13,19 @@ return function (RouteBuilder $routes): void {
         $rotas->get('/', ['controller' => 'Inicio', 'action' => 'index', 'perfil' => 'pessoal']);
         $rotas->get('/menu', ['controller' => 'Secoes', 'action' => 'menu', 'perfil' => 'pessoal']);
 
-        // Abertura (HU-14): só os passos 1 e 2 no MVP 1.
-        $rotas->get('/abertura', ['controller' => 'Abertura', 'action' => 'index', 'perfil' => 'pessoal']);
-        $rotas->connect('/abertura/{passo}', ['controller' => 'Abertura', 'action' => 'passo', 'perfil' => 'pessoal'], [
+        // Abertura (HU-14 e HU-32): os 7 passos, as compras parceladas do passo 4 e o Reabrir.
+        $abertura = ['controller' => 'Abertura', 'perfil' => 'pessoal'];
+        $rotas->get('/abertura', $abertura + ['action' => 'index']);
+        $rotas->connect('/abertura/{passo}', $abertura + ['action' => 'passo'], [
             '_method' => ['GET', 'POST'],
-            'passo' => '[12]',
+            'passo' => '[1-7]',
             'pass' => ['passo'],
         ]);
+        $rotas->post('/abertura/compras', $abertura + ['action' => 'compra']);
+        $rotas->post('/abertura/compras/{id}/excluir', $abertura + ['action' => 'excluirCompra'])
+            ->setPatterns(['id' => '[0-9]+'])
+            ->setPass(['id']);
+        $rotas->post('/abertura/reabrir', $abertura + ['action' => 'reabrir']);
         $rotas->get('/configuracoes', ['controller' => 'Configuracoes', 'action' => 'index', 'perfil' => 'pessoal']);
 
         // Contas bancárias (HU-07). Arquivar, reativar e apagar só por POST.

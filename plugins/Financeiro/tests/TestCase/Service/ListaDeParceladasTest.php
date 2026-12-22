@@ -77,6 +77,28 @@ class ListaDeParceladasTest extends TestCase
         $this->assertSame('2027-09-01', $parceladas['livreEm']->format('Y-m-d'));
     }
 
+    public function testCompraDaAberturaContaAsParcelasJaPagasAntesDe2027(): void
+    {
+        // Geladeira de 12 parcelas, comprada em 2026, com 10 faltando em 31/12 (HU-32).
+        $aberturas = new \Financeiro\Action\GravarAbertura(new GravarLancamento(new Date('2027-01-15')));
+        $aberturas->parcelada([
+            'chave_envio' => self::chave(99),
+            'cartao_id' => $this->cartao,
+            'descricao' => 'Geladeira',
+            'categoria_id' => $this->ids['categoria_refeicao'],
+            'data' => new Date('2026-10-25'),
+            'valor_parcela' => 24000,
+            'total' => 12,
+            'faltam' => 10,
+        ]);
+
+        $compra = (new ListaDeParceladas())->resumo(new Date('2027-01-15'))['compras'][0];
+
+        $this->assertSame(2, $compra['pagas']);
+        $this->assertSame(12, $compra['parcelas']);
+        $this->assertSame(240000, $compra['falta']);
+    }
+
     public function testSemParceladas(): void
     {
         $this->comprar(5000, 1, '2027-05-05', null);

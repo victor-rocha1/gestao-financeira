@@ -56,14 +56,16 @@ final class ListaDeParceladas
         $porCompra = [];
         foreach ($linhas as $linha) {
             $lancamento = $linha->get('lancamento');
-            $porCompra[$lancamento->id] ??= ['lancamento' => $lancamento, 'conta' => $linha->conta_id, 'parcelas' => []];
+            // A compra de antes de 2027 (HU-32) só tem as parcelas que faltavam em 31/12/2026: as
+            // de número menor já estavam pagas.
+            $porCompra[$lancamento->id] ??= ['lancamento' => $lancamento, 'conta' => $linha->conta_id, 'parcelas' => [], 'antes' => max(0, (int)$linha->parcela - 1)];
             $porCompra[$lancamento->id]['parcelas'][] = ['mes' => $linha->get('fatura')->get('mes'), 'valor' => -$linha->valor_centavos];
         }
 
         $categorias = $this->fetchTable('Financeiro.Categorias')->find()->all()->indexBy('id')->toArray();
         $lista = new ListaDeCategorias();
         foreach ($porCompra as $id => $compra) {
-            $pagas = 0;
+            $pagas = $compra['antes'];
             $falta = 0;
             $proxima = null;
             $ate = null;

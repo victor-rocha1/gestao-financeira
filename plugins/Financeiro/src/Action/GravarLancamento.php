@@ -29,6 +29,9 @@ use PDOException;
  * - `linhas`: cada uma com `conta_id` ou `categoria_id`, `valor_centavos` (inteiro, nunca zero)
  *   e, na categoria, `competencia` (Y-m-01). Opcionais: `fatura_id`, `parcela` e
  *   `guardado_em_conta_id`.
+ * - `da_abertura` (opcional): a compra parcelada feita antes de 2027 que a Abertura informa
+ *   (HU-32). Só ela pode ter data antes de 01/01/2027 sem ser do tipo abertura, e só com as
+ *   parcelas que faltam, a partir de janeiro/2027. Editar uma compra dessas mantém a data.
  */
 final class GravarLancamento
 {
@@ -73,6 +76,14 @@ final class GravarLancamento
     }
 
     /**
+     * Quem grava, para o histórico de quem usa esta porta (ex.: a trava da Abertura).
+     */
+    public function usuarioId(): ?int
+    {
+        return $this->usuarioId;
+    }
+
+    /**
      * Se há uma operação desta Action em andamento (as Tables conferem antes de gravar).
      */
     public static function portaAberta(): bool
@@ -98,7 +109,7 @@ final class GravarLancamento
      */
     public function criar(array $dados): Lancamento
     {
-        $limpos = $this->conferir($dados, true);
+        $limpos = $this->conferir($dados, true, ($dados['da_abertura'] ?? false) === true);
 
         return $this->naPorta(function () use ($limpos): Lancamento {
             $tabela = $this->fetchTable('Financeiro.Lancamentos');
@@ -130,7 +141,9 @@ final class GravarLancamento
      */
     public function editar(int $id, int $versao, array $dados): Lancamento
     {
-        $limpos = $this->conferir($dados, false);
+        $atual = $this->fetchTable('Financeiro.Lancamentos')->find()->where(['Lancamentos.id' => $id])->first();
+        $this->conferirTrava($atual);
+        $limpos = $this->conferir($dados, false, $atual !== null && self::compraAntiga($atual->tipo, $atual->data));
 
         return $this->naPorta(fn(): Lancamento => $this->aplicar($this->travar($id, $versao), $limpos, 'editou'));
     }
@@ -144,6 +157,7 @@ final class GravarLancamento
      */
     public function desfazerEdicao(int $id, int $versao): Lancamento
     {
+        $this->conferirTrava($this->fetchTable('Financeiro.Lancamentos')->find()->where(['Lancamentos.id' => $id])->first());
         $historico = $this->fetchTable('Financeiro.HistoricoAlteracoes');
         $edicao = $historico->find()
             ->where([
@@ -164,7 +178,7 @@ final class GravarLancamento
             'parcelas' => $antes['parcelas'],
             'valor_total_centavos' => $antes['valor_total_centavos'],
             'linhas' => $antes['linhas'],
-        ], false);
+        ], false, self::compraAntiga((string)$antes['tipo'], $this->data($antes['data'])));
 
         return $this->naPorta(function () use ($id, $versao, $edicao, $limpos): Lancamento {
             $lancamento = $this->travar($id, $versao);
@@ -280,6 +294,7 @@ final class GravarLancamento
         if ($lancamento === null || ($lancamento->deleted_at !== null) !== $excluido) {
             throw new LancamentoRecusadoException($excluido ? 'Este lançamento não está excluído.' : 'Lançamento não encontrado.');
         }
+        $this->conferirTrava($lancamento);
         if ($lancamento->versao !== $versao) {
             throw new LancamentoDesatualizadoException(
                 'Este lançamento foi alterado em outro aparelho. Atualize a página para ver a versão atual.',
@@ -369,7 +384,7 @@ final class GravarLancamento
      * @param array<string, mixed> $dados
      * @return array{lancamento: array<string, mixed>, linhas: array<int, array<string, mixed>>}
      */
-    private function conferir(array $dados, bool $novo): array
+    private function conferir(array $dados, bool $novo, bool $compraAntiga = false): array
     {
         $lancamento = [];
         if ($novo) {
@@ -396,7 +411,8 @@ final class GravarLancamento
         if ($data->greaterThan($this->hoje) && $tipo !== TipoLancamento::Abertura) {
             $this->recusar('Não é possível lançar com data futura.');
         }
-        if ($data->lessThan(new Date(self::INICIO)) && $tipo !== TipoLancamento::Abertura) {
+        $antiga = $data->lessThan(new Date(self::INICIO)) && $tipo !== TipoLancamento::Abertura;
+        if ($antiga && !($compraAntiga && $tipo === TipoLancamento::CompraCartao)) {
             $this->recusar('Antes de 01/01/2027, só pela Abertura.');
         }
         $lancamento['data'] = $data;
@@ -424,6 +440,11 @@ final class GravarLancamento
         $lancamento['parcelas'] = $parcelas;
 
         $linhas = $this->conferirLinhas($dados['linhas'] ?? null);
+        foreach ($antiga ? $linhas : [] as $linha) {
+            if ($linha['competencia'] !== null && $linha['competencia']->lessThan(new Date(self::INICIO))) {
+                $this->recusar('As parcelas que faltam contam a partir de janeiro de 2027.');
+            }
+        }
         // À vista, o total digitado é o que entrou numa ponta e saiu da outra. As linhas da
         // pessoa com "guardado em" só dizem de quem é o dinheiro e ficam fora (HU-10): o total é
         // o maior entre o que entrou e o que saiu nas outras. No parcelado, a conta entra com
@@ -550,6 +571,39 @@ final class GravarLancamento
         }
 
         return new Date($valor);
+    }
+
+    /**
+     * Compra no cartão feita antes de 2027, que só a Abertura informa (HU-32).
+     */
+    private static function compraAntiga(string $tipo, ?Date $data): bool
+    {
+        return $tipo === TipoLancamento::CompraCartao->value && $data !== null && $data->lessThan(new Date(self::INICIO));
+    }
+
+    /**
+     * Depois de travada (HU-32), a Abertura não muda por tela nenhuma: o saldo de abertura e a
+     * compra de antes de 2027 só mudam reabrindo.
+     *
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     */
+    private function conferirTrava(?Lancamento $lancamento): void
+    {
+        if ($lancamento === null) {
+            return;
+        }
+        $daAbertura = $lancamento->tipo === TipoLancamento::Abertura->value
+            || self::compraAntiga($lancamento->tipo, $lancamento->data);
+        if (!$daAbertura) {
+            return;
+        }
+        $travada = $this->fetchTable('Financeiro.Perfis')->find()
+            ->select(['abertura_concluida_em'])
+            ->where(['Perfis.id' => $lancamento->perfil_id])
+            ->first()?->get('abertura_concluida_em');
+        if ($travada !== null) {
+            $this->recusar('A Abertura está travada. Reabra para mudar.');
+        }
     }
 
     /**
