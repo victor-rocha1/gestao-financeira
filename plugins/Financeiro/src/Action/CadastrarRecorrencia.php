@@ -15,10 +15,18 @@ use Financeiro\Model\Table\RecorrenciasTable;
  * aplicação ou assinatura. O valor chega como texto ("99,90"). Cada tipo grava só os campos
  * dele; a fatura pega o dia do vencimento do cartão e não tem valor previsto (vem da fatura).
  * Arquivar põe o fim no mês de hoje: o item continua neste mês e some dos próximos.
+ * A conta fixa e a assinatura têm ainda "valor varia", a repetição (mensal ou anual) e o
+ * primeiro e o último mês (HU-34 C1), que chegam como `valor_varia`, `repeticao`, `primeiro_mes`
+ * e `ultimo_mes` (AAAA-MM). Na edição, o campo que não vier fica como está.
  */
 final class CadastrarRecorrencia
 {
     use LocatorAwareTrait;
+
+    /**
+     * Valor do campo `repeticao` para a conta que vence uma vez por ano.
+     */
+    public const ANUAL = 'anual';
 
     /**
      * @param \Cake\I18n\Date $hoje
@@ -34,7 +42,8 @@ final class CadastrarRecorrencia
     public function criar(array $dados): Recorrencia
     {
         $tipo = TipoRecorrencia::tryFrom((string)($dados['tipo'] ?? ''));
-        $campos = $this->preparar($tipo, $dados) + [
+        [$periodo, $erros] = $this->periodo($tipo, $dados);
+        $campos = $this->preparar($tipo, $dados) + $periodo + [
             'tipo' => $tipo?->value ?? '',
             'inicia_em' => DefinirLimite::primeiroMes($this->hoje),
             'intervalo_meses' => 1,
@@ -42,7 +51,7 @@ final class CadastrarRecorrencia
         /** @var \Financeiro\Model\Entity\Recorrencia $recorrencia */
         $recorrencia = $this->recorrencias()->newEntity($campos);
 
-        return $this->gravar($recorrencia, $dados);
+        return $this->gravar($this->conferirPeriodo($recorrencia, $erros, $dados), $dados);
     }
 
     /**
@@ -57,10 +66,11 @@ final class CadastrarRecorrencia
     {
         $recorrencia = $this->buscar($id);
         $tipo = TipoRecorrencia::from((string)$recorrencia->get('tipo'));
+        [$periodo, $erros] = $this->periodo($tipo, $dados);
         /** @var \Financeiro\Model\Entity\Recorrencia $recorrencia */
-        $recorrencia = $this->recorrencias()->patchEntity($recorrencia, $this->preparar($tipo, $dados) + ['tipo' => $tipo->value]);
+        $recorrencia = $this->recorrencias()->patchEntity($recorrencia, $this->preparar($tipo, $dados) + $periodo + ['tipo' => $tipo->value]);
 
-        return $this->gravar($recorrencia, $dados);
+        return $this->gravar($this->conferirPeriodo($recorrencia, $erros, $dados), $dados);
     }
 
     /**
@@ -130,6 +140,70 @@ final class CadastrarRecorrencia
         }
 
         return $campos;
+    }
+
+    /**
+     * "Valor varia", a repetição e o primeiro e o último mês da conta fixa e da assinatura. Só
+     * os que vieram; o mês fora do formato AAAA-MM vira erro do campo.
+     *
+     * @param \Financeiro\Enum\TipoRecorrencia|null $tipo
+     * @param array<string, mixed> $dados
+     * @return array{0: array<string, mixed>, 1: array<string, string>}
+     */
+    private function periodo(?TipoRecorrencia $tipo, array $dados): array
+    {
+        if (!in_array($tipo, [TipoRecorrencia::ContaFixa, TipoRecorrencia::Assinatura], true)) {
+            return [[], []];
+        }
+        $campos = [];
+        $erros = [];
+        if (array_key_exists('valor_varia', $dados)) {
+            $campos['valor_varia'] = in_array($dados['valor_varia'], ['1', 1, true, 'on'], true);
+        }
+        if (array_key_exists('repeticao', $dados)) {
+            $campos['intervalo_meses'] = $dados['repeticao'] === self::ANUAL ? 12 : 1;
+        }
+        $mes = function (string $campo, bool $vazioPode) use ($dados, &$campos, &$erros): void {
+            if (!array_key_exists($campo, $dados)) {
+                return;
+            }
+            $texto = is_string($dados[$campo]) ? trim($dados[$campo]) : '';
+            $coluna = $campo === 'primeiro_mes' ? 'inicia_em' : 'termina_em';
+            if ($texto === '' && $vazioPode) {
+                $campos[$coluna] = null;
+            } elseif (preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $texto) === 1) {
+                $campos[$coluna] = new Date($texto . '-01');
+            } elseif ($texto !== '') {
+                $erros[$campo] = 'Informe o mês como 2027-05.';
+            }
+        };
+        $mes('primeiro_mes', false);
+        $mes('ultimo_mes', true);
+
+        return [$campos, $erros];
+    }
+
+    /**
+     * Põe os erros do período na entidade e recusa o último mês antes do primeiro.
+     *
+     * @param \Financeiro\Model\Entity\Recorrencia $recorrencia
+     * @param array<string, string> $erros
+     * @param array<string, mixed> $dados
+     * @return \Financeiro\Model\Entity\Recorrencia
+     */
+    private function conferirPeriodo(Recorrencia $recorrencia, array $erros, array $dados): Recorrencia
+    {
+        $inicio = $recorrencia->get('inicia_em');
+        $fim = $recorrencia->get('termina_em');
+        if (!isset($erros['ultimo_mes']) && $inicio !== null && $fim !== null && $fim->lessThan($inicio) && array_key_exists('ultimo_mes', $dados)) {
+            $erros['ultimo_mes'] = 'O último mês vem depois do primeiro.';
+        }
+        foreach ($erros as $campo => $mensagem) {
+            $recorrencia->setError($campo, [$mensagem]);
+            $recorrencia->setInvalidField($campo, $dados[$campo] ?? '');
+        }
+
+        return $recorrencia;
     }
 
     /**

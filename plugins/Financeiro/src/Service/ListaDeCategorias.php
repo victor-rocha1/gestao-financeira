@@ -76,6 +76,26 @@ final class ListaDeCategorias
     }
 
     /**
+     * As categorias de gasto ativas para um select, agrupadas pela principal: a principal e as
+     * subcategorias como "Casa: Condomínio".
+     *
+     * @return array<string, array<int, string>>
+     */
+    public function opcoesDeGasto(): array
+    {
+        $opcoes = [];
+        foreach ($this->resumo()['gastos'] as $item) {
+            $grupo = [(int)$item['categoria']->id => (string)$item['categoria']->nome];
+            foreach ($item['subcategorias'] as $sub) {
+                $grupo[(int)$sub->id] = $item['categoria']->nome . ': ' . $sub->nome;
+            }
+            $opcoes[(string)$item['categoria']->nome] = $grupo;
+        }
+
+        return $opcoes;
+    }
+
+    /**
      * Subcategorias ativas de uma principal, na ordem.
      *
      * @return list<\Financeiro\Model\Entity\Categoria>

@@ -216,6 +216,52 @@ class CadastrarRecorrenciaTest extends TestCase
         $this->assertSame(0, $this->contar('recorrencias'));
     }
 
+    public function testValorVariaRepeticaoAnualEOPrimeiroEUltimoMes(): void
+    {
+        $item = $this->cadastrar()->criar($this->conta([
+            'nome' => 'IPTU',
+            'valor_varia' => '1',
+            'repeticao' => 'anual',
+            'primeiro_mes' => '2027-08',
+            'ultimo_mes' => '2030-08',
+        ]));
+
+        $this->assertSame([], $item->getErrors());
+        $salvo = $this->cadastrar()->buscar($item->id);
+        $this->assertTrue($salvo->get('valor_varia'));
+        $this->assertSame(12, $salvo->get('intervalo_meses'));
+        $this->assertSame('2027-08-01', $salvo->get('inicia_em')->format('Y-m-d'));
+        $this->assertSame('2030-08-01', $salvo->get('termina_em')->format('Y-m-d'));
+    }
+
+    public function testUltimoMesAntesDoPrimeiroRecusado(): void
+    {
+        $item = $this->cadastrar()->criar($this->conta(['primeiro_mes' => '2027-08', 'ultimo_mes' => '2027-06']));
+
+        $this->assertNotSame([], $item->getError('ultimo_mes'));
+        $this->assertSame(0, $this->contar('recorrencias'));
+    }
+
+    public function testMesInvalidoRecusado(): void
+    {
+        $item = $this->cadastrar()->criar($this->conta(['primeiro_mes' => 'maio']));
+
+        $this->assertNotSame([], $item->getError('primeiro_mes'));
+        $this->assertSame(0, $this->contar('recorrencias'));
+    }
+
+    public function testEditarSemOsCamposNovosMantemORepetirEOInicio(): void
+    {
+        $id = $this->cadastrar()->criar($this->conta(['repeticao' => 'anual', 'primeiro_mes' => '2027-08']))->id;
+
+        $this->cadastrar()->editar($id, $this->conta(['valor' => '129,90']));
+
+        $salvo = $this->cadastrar()->buscar($id);
+        $this->assertSame(12, $salvo->get('intervalo_meses'));
+        $this->assertSame('2027-08-01', $salvo->get('inicia_em')->format('Y-m-d'));
+        $this->assertFalse($salvo->get('valor_varia'));
+    }
+
     public function testDeOutroPerfilNaoEncontra(): void
     {
         $id = $this->inserir('recorrencias', [

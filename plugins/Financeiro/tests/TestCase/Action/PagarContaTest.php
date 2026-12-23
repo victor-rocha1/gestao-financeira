@@ -63,6 +63,7 @@ class PagarContaTest extends TestCase
             'dia_vencimento' => $dia,
             'intervalo_meses' => $intervalo,
             'inicia_em' => $inicio,
+            'created_at' => '2027-05-01 09:00:00',
         ]);
     }
 
@@ -124,6 +125,67 @@ class PagarContaTest extends TestCase
         $this->pagar(2);
         $this->assertSame(['Contabilidade'], array_column((new ContasAPagarDoMes())->ler($this->hoje)['pagas'], 'nome'));
         $this->assertSame(1, $this->contar('contas_a_pagar'));
+    }
+
+    public function testDia31EmMesCurtoVenceNoUltimoDia(): void
+    {
+        $id = $this->recorrencia('Aluguel', 100000, 31);
+        $recorrencia = $this->fetchTable('Financeiro.Recorrencias')->get($id);
+
+        $this->assertSame('2027-04-30', ContasAPagarDoMes::vencimento($recorrencia, new Date('2027-04-01'))->format('Y-m-d'));
+        $this->assertSame('2028-02-29', ContasAPagarDoMes::vencimento($recorrencia, new Date('2028-02-01'))->format('Y-m-d'));
+        $this->assertSame('2027-05-31', ContasAPagarDoMes::vencimento($recorrencia, new Date('2027-05-01'))->format('Y-m-d'));
+    }
+
+    public function testNadaAntesDoInicioNemDepoisDoFim(): void
+    {
+        $this->recorrencia('Começa em junho', 5000, 20, '2027-06-01');
+        $this->conexao->update('recorrencias', ['termina_em' => '2027-04-01'], ['id' => $this->recorrencia('Terminou em abril', 5000, 20)]);
+
+        $this->assertSame(['Contabilidade'], array_column((new ContasAPagarDoMes())->ler($this->hoje)['pendentes'], 'nome'));
+    }
+
+    public function testUmaContaPorRegraEMesNoBanco(): void
+    {
+        $linha = [
+            'perfil_id' => $this->ids['perfil_vr'],
+            'recorrencia_id' => $this->ids['fixa'],
+            'nome' => 'Contabilidade',
+            'categoria_id' => $this->ids['contabilidade'],
+            'valor_centavos' => 18000,
+            'competencia' => '2027-05-01',
+            'vence_em' => '2027-05-17',
+        ];
+        $this->inserir('contas_a_pagar', $linha);
+
+        $this->expectException(\Cake\Database\Exception\QueryException::class);
+        $this->inserir('contas_a_pagar', $linha);
+    }
+
+    public function testSeALinhaNaoGravaOGastoTambemNao(): void
+    {
+        // Uma linha cancelada do mês ocupa a chave única: a gravação da linha nova falha.
+        $this->inserir('contas_a_pagar', [
+            'perfil_id' => $this->ids['perfil_vr'],
+            'recorrencia_id' => $this->ids['fixa'],
+            'nome' => 'Contabilidade',
+            'categoria_id' => $this->ids['contabilidade'],
+            'valor_centavos' => 18000,
+            'competencia' => '2027-05-01',
+            'vence_em' => '2027-05-17',
+            'cancelada_em' => '2027-05-02 10:00:00',
+        ]);
+
+        $recusou = false;
+        try {
+            $this->pagar();
+        } catch (\Cake\Database\Exception\QueryException) {
+            $recusou = true;
+        }
+
+        $this->assertTrue($recusou);
+        $this->assertSame(0, (int)$this->conexao->execute("SELECT COUNT(*) FROM lancamentos WHERE tipo = 'gasto'")->fetchColumn(0));
+        $this->assertSame(100000, $this->saldo('vr'));
     }
 
     public function testGastoLancadoPeloLancarJaPagaAContaFixa(): void

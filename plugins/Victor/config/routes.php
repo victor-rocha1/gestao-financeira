@@ -6,7 +6,6 @@ declare(strict_types=1);
  * PerfilDoEnderecoMiddleware confere antes de abrir a tela.
  */
 use Cake\Routing\RouteBuilder;
-use Victor\Controller\SecoesController;
 
 return function (RouteBuilder $routes): void {
     $routes->plugin('Victor', ['path' => '/pessoal'], function (RouteBuilder $rotas): void {
@@ -206,9 +205,27 @@ return function (RouteBuilder $routes): void {
         // Relatório do ano (HU-30): o ano vai em ?ano=AAAA.
         $rotas->get('/relatorios/ano', ['controller' => 'Relatorios', 'action' => 'ano', 'perfil' => 'pessoal']);
 
-        // Seções que ainda mostram "Em breve": cada história troca a sua pela tela de verdade.
-        foreach (array_keys(SecoesController::SECOES) as $secao) {
-            $rotas->get('/' . $secao, ['controller' => 'Secoes', 'action' => 'emBreve', 'perfil' => 'pessoal', 'secao' => $secao]);
-        }
+        // Contas a pagar (HU-34): a lista do mês e a confirmação do "Já paguei".
+        $contasAPagar = ['controller' => 'ContasAPagar', 'perfil' => 'pessoal'];
+        $rotas->get('/contas-a-pagar', $contasAPagar + ['action' => 'index']);
+        $rotas->get('/contas-a-pagar/recorrentes', $contasAPagar + ['action' => 'recorrentes']);
+        $rotas->post('/contas-a-pagar/{id}/ja-estava-paga', $contasAPagar + ['action' => 'jaEstavaPaga'])
+            ->setPatterns(['id' => '[0-9]+'])
+            ->setPass(['id']);
+        // Conta avulsa (HU-34 C5): a nova, o "Já paguei" e o cancelar (só por POST).
+        $rotas->connect('/contas-a-pagar/nova', $contasAPagar + ['action' => 'novaConta'], ['_method' => ['GET', 'POST']]);
+        $rotas->connect('/contas-a-pagar/avulsas/{id}/pagar', $contasAPagar + ['action' => 'pagarAvulsa'], [
+            '_method' => ['GET', 'POST'],
+            'id' => '[0-9]+',
+            'pass' => ['id'],
+        ]);
+        $rotas->post('/contas-a-pagar/avulsas/{id}/cancelar', $contasAPagar + ['action' => 'cancelar'])
+            ->setPatterns(['id' => '[0-9]+'])
+            ->setPass(['id']);
+        $rotas->connect('/contas-a-pagar/{id}/pagar', $contasAPagar + ['action' => 'pagar'], [
+            '_method' => ['GET', 'POST'],
+            'id' => '[0-9]+',
+            'pass' => ['id'],
+        ]);
     });
 };

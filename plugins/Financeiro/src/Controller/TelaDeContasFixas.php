@@ -68,7 +68,7 @@ trait TelaDeContasFixas
         $pedido = $this->request->is('post') ? $this->request->getData('tipo') : $this->request->getQuery('tipo');
         $tipo = TipoRecorrencia::tryFrom(is_string($pedido) ? $pedido : '') ?? TipoRecorrencia::ContaFixa;
         /** @var \Financeiro\Model\Entity\Recorrencia $recorrencia */
-        $recorrencia = $this->fetchTable('Financeiro.Recorrencias')->newEntity(['tipo' => $tipo->value], ['validate' => false]);
+        $recorrencia = $this->fetchTable('Financeiro.Recorrencias')->newEntity(['tipo' => $tipo->value, 'inicia_em' => DefinirLimite::primeiroMes(Date::today())], ['validate' => false]);
         if ($this->request->is('post')) {
             $recorrencia = $this->cadastrar()->criar(['tipo' => $tipo->value] + (array)$this->request->getData());
             if (!$recorrencia->hasErrors()) {
@@ -170,7 +170,7 @@ trait TelaDeContasFixas
      */
     private function avisarErros(Recorrencia $recorrencia): void
     {
-        $erros = count(array_intersect_key($recorrencia->getErrors(), array_flip(['tipo', 'nome', 'valor', 'dia_vencimento', 'categoria_id', 'conta_id', 'investimento_id'])));
+        $erros = count(array_intersect_key($recorrencia->getErrors(), array_flip(['tipo', 'nome', 'valor', 'dia_vencimento', 'categoria_id', 'conta_id', 'investimento_id', 'primeiro_mes', 'ultimo_mes'])));
         $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', max(1, $erros), $erros > 1 ? 'campos' : 'campo'));
     }
 
@@ -180,14 +180,7 @@ trait TelaDeContasFixas
      */
     private function formulario(Recorrencia $recorrencia, TipoRecorrencia $tipo, string $titulo): void
     {
-        $categorias = [];
-        foreach ((new ListaDeCategorias())->resumo()['gastos'] as $item) {
-            $grupo = [(int)$item['categoria']->id => (string)$item['categoria']->nome];
-            foreach ($item['subcategorias'] as $sub) {
-                $grupo[(int)$sub->id] = $item['categoria']->nome . ': ' . $sub->nome;
-            }
-            $categorias[(string)$item['categoria']->nome] = $grupo;
-        }
+        $categorias = (new ListaDeCategorias())->opcoesDeGasto();
         $contas = $this->fetchTable('Financeiro.Contas')->find('list', valueField: 'nome')
             ->where(['Contas.tipo IN' => [TipoConta::Banco->value, TipoConta::Carteira->value], 'Contas.arquivada_em IS' => null])
             ->orderBy(['Contas.id' => 'ASC'])

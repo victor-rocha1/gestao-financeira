@@ -13,6 +13,7 @@
  */
 use App\Apoio\Formatador;
 use Cake\Core\Configure;
+use Financeiro\Service\ContasAPagarDoMes;
 
 $empresa = (string)Configure::read('identidade.empresa.nome');
 $moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
@@ -43,7 +44,7 @@ foreach ($pagamentos['pendentes'] as $item) {
         'descricao' => $quando($item),
         'icone' => 'calendar-blank',
         'valor' => $moeda($item['valor']),
-        'url' => $item['recorrencia_id'] !== null ? '/vr/pagamentos/' . $item['recorrencia_id'] . '/pagar' : null,
+        'url' => $item['recorrencia_id'] !== null ? ContasAPagarDoMes::caminhoDoPagar('/vr/pagamentos', $item, $hoje) : null,
     ]);
 }
 if ($aPagar === '') {
@@ -123,28 +124,4 @@ foreach ($pagamentos['pagas'] as $item) {
     ?>
 </div>
 
-<?php if ($pagando !== null) : ?>
-    <?php
-    $item = $pagando['item'];
-    $erro = fn(string $campo): string => isset($pagando['erros'][$campo]) ? '<p class="campo__erro">' . h($pagando['erros'][$campo]) . '</p>' : '';
-    $conteudo = '<p class="pagar__valor">' . h($moeda($item['valor'])) . '</p>'
-        . '<p class="pagar__ajuda">O sistema só registra. O pagamento é feito no aplicativo do banco.</p>'
-        . $this->Form->create(null, ['url' => '/vr/pagamentos/' . $item['recorrencia_id'] . '/pagar', 'class' => 'lancar', 'novalidate' => true])
-        . $this->Form->hidden('chave_envio', ['value' => $pagando['chave']])
-        . $this->Form->control('conta_id', ['type' => 'select', 'label' => 'Saiu de qual conta', 'options' => $contas, 'value' => $pagando['conta_id'], 'empty' => count($contas) > 1 ? 'Escolha a conta' : false, 'required' => false])
-        . $erro('conta_id')
-        . $this->Form->control('data', ['type' => 'date', 'label' => 'Data do pagamento', 'value' => $pagando['data'], 'max' => $hoje->format('Y-m-d'), 'required' => false])
-        . $erro('data')
-        . '<div class="aviso aviso--info" role="note">' . $this->element('icone', ['nome' => 'info', 'preenchido' => true])
-        . '<p class="aviso__mensagem"><strong>O livre da ' . h($empresa) . ' não muda.</strong> Este pagamento já estava descontado.</p></div>'
-        . '<div class="lancar__acoes"><a class="botao botao--secundario" href="/vr/pagamentos">Ainda não</a>'
-        . '<button type="submit" class="botao botao--principal">Já paguei</button></div>'
-        . $this->Form->end();
-    echo $this->element('gaveta', [
-        'id' => 'pagar',
-        'titulo' => $item['nome'] . ' já foi paga?',
-        'conteudo' => $conteudo,
-        'fechar' => '/vr/pagamentos',
-    ]);
-    ?>
-<?php endif; ?>
+<?= $pagando === null ? '' : $this->element('Financeiro.confirmar_pagamento', ['lista' => '/vr/pagamentos', 'livre' => 'O livre da ' . $empresa . ' não muda.']) ?>

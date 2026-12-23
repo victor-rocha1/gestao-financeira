@@ -13,7 +13,9 @@ use Financeiro\Service\ChecklistDoMes;
 /**
  * A marca feita à mão no checklist do mês de hoje (HU-31), para a conta paga por fora do
  * sistema. Vale só para o mês. A assinatura não se marca; o item que o lançamento já marcou
- * não se marca nem se desmarca à mão (o registro é o lançamento).
+ * não se marca nem se desmarca à mão (o registro é o lançamento). Em Contas a pagar (HU-34),
+ * a conta atrasada de um mês que passou também se marca ("Já estava paga": lançada em outro
+ * mês), inclusive a assinatura.
  */
 final class MarcarRecorrencia
 {
@@ -28,18 +30,24 @@ final class MarcarRecorrencia
 
     /**
      * @param int $id
+     * @param \Cake\I18n\Date|null $competencia Um mês que já passou; sem ele, o de hoje.
      * @return void
      * @throws \Financeiro\Action\Exception\MarcaRecusadaException
      * @throws \Cake\Datasource\Exception\RecordNotFoundException Fora do checklist do mês.
      */
-    public function marcar(int $id): void
+    public function marcar(int $id, ?Date $competencia = null): void
     {
-        $item = $this->conferir($id);
+        $mes = $this->mes();
+        if ($competencia !== null && !$competencia->firstOfMonth()->lessThan($mes)) {
+            throw new MarcaRecusadaException('Só um mês que já passou se marca assim.');
+        }
+        $mes = $competencia?->firstOfMonth() ?? $mes;
+        $item = $this->conferir($id, $mes, $competencia !== null);
         if ($item['origem'] === 'mao') {
             return;
         }
         $marcas = $this->fetchTable('Financeiro.RecorrenciasMarcadas');
-        $marca = $marcas->newEntity(['recorrencia_id' => $id, 'competencia' => $this->mes()]);
+        $marca = $marcas->newEntity(['recorrencia_id' => $id, 'competencia' => $mes]);
         $marcas->getConnection()->transactional(fn(): bool => (bool)$marcas->saveOrFail($marca));
     }
 
@@ -50,7 +58,7 @@ final class MarcarRecorrencia
      */
     public function desmarcar(int $id): void
     {
-        $this->conferir($id);
+        $this->conferir($id, $this->mes(), false);
         $marcas = $this->fetchTable('Financeiro.RecorrenciasMarcadas');
         $marca = $marcas->find()->where(['RecorrenciasMarcadas.recorrencia_id' => $id, 'RecorrenciasMarcadas.competencia' => $this->mes()])->first();
         if ($marca !== null) {
@@ -61,17 +69,18 @@ final class MarcarRecorrencia
     /**
      * O item no checklist do mês, se ele aceita a marca à mão.
      *
+     * @param bool $atrasada Mês que passou: a assinatura também se marca.
      * @return array<string, mixed>
      */
-    private function conferir(int $id): array
+    private function conferir(int $id, Date $mes, bool $atrasada): array
     {
         $this->fetchTable('Financeiro.Recorrencias')->get($id);
-        $checklist = (new ChecklistDoMes($this->hoje))->ler($this->mes());
+        $checklist = (new ChecklistDoMes($this->hoje))->ler($mes);
         foreach ([...$checklist['contas'], ...$checklist['assinaturas']] as $item) {
             if ($item['id'] !== $id) {
                 continue;
             }
-            if ($item['tipo'] === TipoRecorrencia::Assinatura) {
+            if ($item['tipo'] === TipoRecorrencia::Assinatura && !$atrasada) {
                 throw new MarcaRecusadaException('A assinatura não se marca: ela aparece como cobrada quando o lançamento existe.');
             }
             if ($item['origem'] === 'lancamento') {

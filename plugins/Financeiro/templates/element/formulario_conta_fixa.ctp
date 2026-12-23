@@ -14,6 +14,7 @@
  * @var array<int, string> $investimentos
  */
 use App\Apoio\Formatador;
+use Financeiro\Action\CadastrarRecorrencia;
 use Financeiro\Enum\TipoRecorrencia;
 
 $tipo = $escolhido;
@@ -100,6 +101,34 @@ if ($tipo === TipoRecorrencia::Fatura) {
             . '<p class="formulario__ajuda">Conta ou cartão; o lançamento já vem com ele. Com ele escolhido, só marca o gasto que saiu dele.</p>'
             . $this->Form->control('categoria_id', ['type' => 'select', 'label' => 'Categoria', 'options' => $categorias, 'empty' => 'Escolha a categoria'])
             . '<p class="formulario__ajuda">Marca sozinha quando há um gasto do mês nesta categoria.</p>';
+        // Repetição, período e "valor varia" (HU-34 C1). Os meses vão como AAAA-MM.
+        $mes = fn(string $campo, string $coluna): string => (string)($recorrencia->getInvalidField($campo)
+            ?? ($recorrencia->get($coluna) ? $recorrencia->get($coluna)->format('Y-m') : ''));
+        $anual = (int)$recorrencia->get('intervalo_meses') === 12;
+        $campos .= $this->Form->control('repeticao', [
+                'type' => 'select',
+                'label' => 'Repete',
+                'options' => ['mensal' => 'Todo mês', CadastrarRecorrencia::ANUAL => 'Todo ano, no primeiro mês'],
+                'value' => $anual ? CadastrarRecorrencia::ANUAL : 'mensal',
+            ])
+            . '<div class="formulario__dupla">'
+            . $this->Form->control('primeiro_mes', [
+                'type' => 'month',
+                'label' => 'Primeiro mês',
+                'value' => $mes('primeiro_mes', 'inicia_em'),
+                'required' => false,
+            ])
+            . $this->Form->control('ultimo_mes', [
+                'type' => 'month',
+                'label' => 'Último mês',
+                'value' => $mes('ultimo_mes', 'termina_em'),
+                'required' => false,
+            ])
+            . '</div>'
+            . '<p class="formulario__ajuda">Sem último mês, vale até você arquivar. Mudar a regra só muda as contas que ainda não foram pagas.</p>'
+            . '<input type="hidden" name="valor_varia" value="0">'
+            . '<label class="formulario__opcao"><input type="checkbox" name="valor_varia" value="1"' . ($recorrencia->get('valor_varia') ? ' checked' : '') . '>'
+            . '<span>O valor varia (como a conta de luz): o previsto é uma estimativa</span></label>';
     }
 }
 $campos .= '<div class="formulario__acoes">'

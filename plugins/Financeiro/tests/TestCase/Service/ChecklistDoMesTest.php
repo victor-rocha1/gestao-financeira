@@ -64,6 +64,41 @@ class ChecklistDoMesTest extends TestCase
         $this->assertSame('2027-05-05', $item['quando']->format('Y-m-d'));
     }
 
+    public function testContaAnualSoApareceNoMesDela(): void
+    {
+        $this->recorrencia('IPTU', 'conta_fixa', ['intervalo_meses' => 12, 'inicia_em' => '2027-02-01']);
+        $this->recorrencia('Seguro', 'conta_fixa', ['intervalo_meses' => 12, 'inicia_em' => '2027-05-01']);
+
+        $nomes = array_column($this->ler()['contas'], 'nome');
+
+        $this->assertContains('Seguro', $nomes);
+        $this->assertNotContains('IPTU', $nomes);
+    }
+
+    public function testGastoMenorQueOPrevistoNaoMarca(): void
+    {
+        $this->recorrencia('Aluguel', 'conta_fixa', ['categoria_id' => $this->internet, 'valor_centavos' => 180000]);
+        $this->gasto($this->internet, 3000, '2027-05-05');
+
+        $this->assertFalse($this->item('Aluguel')['paga']);
+    }
+
+    public function testContaQueVeioMaisBarataMarca(): void
+    {
+        $this->recorrencia('Condomínio', 'conta_fixa', ['categoria_id' => $this->internet, 'valor_centavos' => 50000]);
+        $this->gasto($this->internet, 48000, '2027-05-05');
+
+        $this->assertTrue($this->item('Condomínio')['paga']);
+    }
+
+    public function testComValorVariaQualquerValorMarca(): void
+    {
+        $this->recorrencia('Energia', 'conta_fixa', ['categoria_id' => $this->internet, 'valor_centavos' => 18000, 'valor_varia' => true]);
+        $this->gasto($this->internet, 12000, '2027-05-05');
+
+        $this->assertTrue($this->item('Energia')['paga']);
+    }
+
     public function testSubcategoriaMarcaAContaDaPrincipal(): void
     {
         $fibra = $this->categoria('Fibra', $this->internet);
@@ -93,7 +128,7 @@ class ChecklistDoMesTest extends TestCase
 
     public function testCompraNoCartaoMarcaQuemSaiDoCartao(): void
     {
-        $this->recorrencia('Academia', 'conta_fixa', ['categoria_id' => $this->internet, 'conta_id' => $this->contaDoCartao()]);
+        $this->recorrencia('Academia', 'conta_fixa', ['categoria_id' => $this->internet, 'conta_id' => $this->contaDoCartao(), 'valor_centavos' => 9990]);
         $this->compra($this->internet, 9990, '2027-05-03');
 
         $item = $this->item('Academia');
@@ -175,7 +210,7 @@ class ChecklistDoMesTest extends TestCase
         $casa = $this->categoria('Casa de exemplo');
         $fibra = $this->categoria('Fibra', $casa);
         $this->recorrencia('Aluguel', 'conta_fixa', ['categoria_id' => $casa, 'dia_vencimento' => 5]);
-        $this->recorrencia('Fibra', 'conta_fixa', ['categoria_id' => $fibra, 'dia_vencimento' => 10]);
+        $this->recorrencia('Fibra', 'conta_fixa', ['categoria_id' => $fibra, 'dia_vencimento' => 10, 'valor_centavos' => 9990]);
         $this->gasto($fibra, 9990, '2027-05-03');
 
         $this->assertTrue($this->item('Fibra')['paga'], 'O gasto da própria subcategoria marca a Fibra.');

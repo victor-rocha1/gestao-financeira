@@ -351,6 +351,37 @@ class ContasFixasControllerTest extends TestCase
         $this->assertCount(1, $this->nos($this->pagina(), "//select[@name='categoria_id']"));
     }
 
+    public function testNovaComRepeticaoAnualPeriodoEValorVaria(): void
+    {
+        $this->get(self::LISTA . '/nova?tipo=conta_fixa');
+        $this->assertCount(1, $this->nos($this->pagina(), "//input[@name='primeiro_mes'][@type='month'][@value='2027-05']"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//select[@name='repeticao']"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//input[@name='valor_varia'][@type='checkbox']"));
+
+        $this->post(self::LISTA . '/nova?tipo=conta_fixa', [
+            'tipo' => 'conta_fixa', 'nome' => 'IPVA', 'valor' => '900,00', 'dia_vencimento' => '20',
+            'categoria_id' => (string)$this->ids['categoria_refeicao'], 'conta_id' => '',
+            'repeticao' => 'anual', 'primeiro_mes' => '2028-01', 'ultimo_mes' => '', 'valor_varia' => '1',
+        ]);
+
+        $this->assertRedirect(self::LISTA);
+        $salvo = $this->conexao->execute('SELECT intervalo_meses, inicia_em, termina_em, valor_varia FROM recorrencias')->fetch('assoc');
+        $this->assertEquals(['intervalo_meses' => 12, 'inicia_em' => '2028-01-01', 'termina_em' => null, 'valor_varia' => 1], $salvo);
+    }
+
+    public function testUltimoMesAntesDoPrimeiroMostraOErro(): void
+    {
+        $this->post(self::LISTA . '/nova?tipo=conta_fixa', [
+            'tipo' => 'conta_fixa', 'nome' => 'IPVA', 'valor' => '900,00', 'dia_vencimento' => '20',
+            'categoria_id' => (string)$this->ids['categoria_refeicao'], 'primeiro_mes' => '2027-08', 'ultimo_mes' => '2027-06',
+        ]);
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('O último mês vem depois do primeiro.');
+        $this->assertCount(1, $this->nos($this->pagina(), "//input[@name='ultimo_mes'][@value='2027-06']"));
+        $this->assertSame(0, $this->contar('recorrencias'));
+    }
+
     public function testEditarEArquivar(): void
     {
         $id = $this->conta('Internet', ['valor_centavos' => 11990]);

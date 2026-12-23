@@ -874,6 +874,11 @@ button.linha {
     color: var(--cor-sucesso);
 }
 
+.linha__icone--erro {
+    background: var(--cor-erro-suave);
+    color: var(--cor-erro);
+}
+
 .linha__icone--roxo {
     background: var(--cor-categoria-roxo-suave);
     color: var(--cor-categoria-roxo);

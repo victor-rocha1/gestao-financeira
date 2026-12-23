@@ -83,13 +83,13 @@ class MenuControllerTest extends TestCase
     }
 
     #[DataProvider('secoes')]
-    public function testSecaoFuturaMostraEmBreve(string $endereco, string $titulo, string $aba): void
+    public function testSecaoAcendeOItemDoMenu(string $endereco, string $titulo, string $aba): void
     {
         $this->get($endereco);
 
         $this->assertResponseOk();
         $this->assertSame([$titulo], $this->textos($this->pagina(), '//h1'));
-        $this->assertResponseContains('Em breve');
+        $this->assertResponseNotContains('Em breve');
         $this->assertSame([$titulo], $this->textos($this->pagina(), MenuTest::LATERAL . "[@aria-current='page']"));
         $this->assertSame([$aba], $this->textos($this->pagina(), MenuTest::BARRA . "[@aria-current='page']"));
     }

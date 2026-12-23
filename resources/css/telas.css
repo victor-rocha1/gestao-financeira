@@ -876,7 +876,8 @@
 }
 
 /* A aplicação que conta no dinheiro livre: caixa de 20 px dentro de uma linha de 44 px. */
-.abertura__opcao {
+.abertura__opcao,
+.formulario__opcao {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -886,7 +887,8 @@
     cursor: pointer;
 }
 
-.abertura__opcao input {
+.abertura__opcao input,
+.formulario__opcao input {
     width: 20px;
     height: 20px;
     margin: 0;
@@ -2287,6 +2289,42 @@ a.contas-fixas__tipo:focus-visible {
 
 .pagamentos__impostos {
     color: var(--cor-categoria-roxo);
+}
+
+.pagamentos__partes {
+    display: grid;
+    gap: 8px;
+    margin: 8px 0;
+}
+
+.pagamentos__partes div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.pagamentos__partes dt {
+    color: var(--cor-texto-secundario);
+}
+
+.pagamentos__partes dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.pagamentos__atalhos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.pagar__cancelar {
+    display: grid;
+    gap: 4px;
+    justify-items: start;
+    margin-top: 16px;
 }
 
 .pagamentos__ajuda,

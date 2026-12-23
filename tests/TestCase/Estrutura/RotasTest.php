@@ -67,7 +67,7 @@ class RotasTest extends TestCase
             // Movimentações da empresa (HU-33 F5).
             'movimentacoes/{id}', 'movimentacoes/{id}/editar', 'movimentacoes/{id}/excluir',
             // Pagamentos da empresa (HU-33 F6).
-            'pagamentos/{id}/pagar', 'pagamentos/impostos',
+            'pagamentos/{id}/pagar', 'pagamentos/impostos', 'pagamentos/{id}/ja-estava-paga',
             // Relatórios da empresa (HU-33 F7).
             'relatorios/ano',
             // Contas fixas da empresa (HU-33 F6).
@@ -87,6 +87,9 @@ class RotasTest extends TestCase
             // Contas fixas e assinaturas do checklist do mês (HU-31).
             'contas-fixas', 'contas-fixas/nova', 'contas-fixas/{id}/editar', 'contas-fixas/{id}/arquivar',
             'contas-fixas/{id}/marcar', 'contas-fixas/{id}/desmarcar',
+            // Contas a pagar (HU-34): o "Já paguei" de cada conta.
+            'contas-a-pagar/{id}/pagar', 'contas-a-pagar/recorrentes', 'contas-a-pagar/nova',
+            'contas-a-pagar/avulsas/{id}/pagar', 'contas-a-pagar/avulsas/{id}/cancelar', 'contas-a-pagar/{id}/ja-estava-paga',
             // Lançar gasto (HU-09): o Desfazer do aviso.
             'lancamentos/{id}/desfazer',
             // Movimentar conta (HU-10): uma aba por endereço.

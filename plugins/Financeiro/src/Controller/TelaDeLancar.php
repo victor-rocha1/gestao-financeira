@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Financeiro\Controller;
 
+use App\Apoio\Datas;
 use App\Apoio\Dinheiro;
 use App\Apoio\Formatador;
 use Cake\Http\Response;
@@ -19,6 +20,7 @@ use Financeiro\Action\LancarGasto;
 use Financeiro\Action\MovimentarSocio;
 use Financeiro\Form\GastoForm;
 use Financeiro\Model\Entity\Lancamento;
+use Financeiro\Service\ContasAPagarDoMes;
 use Financeiro\Service\FaturasDoCartao;
 use Financeiro\Service\ListaDeCartoes;
 use Financeiro\Service\ListaDeCategorias;
@@ -75,6 +77,10 @@ trait TelaDeLancar
                         ? (new LancarCompraNoCartao($gravar))->executar($gasto + ['chave_envio' => $chave])
                         : (new LancarGasto($gravar))->executar($gasto + ['chave_envio' => $chave]);
                     $this->avisarSalvo($this->salvo($gasto), $lancamento);
+                    $parecida = (new ContasAPagarDoMes())->jaPagaParecida((int)$lancamento->id, $hoje);
+                    if ($parecida !== null) {
+                        $this->Flash->atencao($parecida);
+                    }
 
                     return $this->redirect($voltar);
                 } catch (EnvioRepetidoException $repetido) {
@@ -119,7 +125,7 @@ trait TelaDeLancar
     public function faturas(): Response
     {
         $consulta = $this->request->getQueryParams();
-        $data = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($consulta['data'] ?? '')) ? new Date((string)$consulta['data']) : null;
+        $data = Datas::deTexto($consulta['data'] ?? null);
         $valor = Dinheiro::deTexto((string)($consulta['valor'] ?? '')) ?? 0;
         $parcelas = (int)($consulta['parcelas'] ?? 0);
         $previa = null;

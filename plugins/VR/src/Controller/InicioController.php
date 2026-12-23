@@ -21,13 +21,16 @@ class InicioController extends AppController
     public function index(): void
     {
         $hoje = Date::today();
+        $contas = (new ContasAPagarDoMes())->ler($hoje);
+        // Os próximos vencimentos: de hoje em diante (as atrasadas já estão no livre).
+        $proximos = array_values(array_filter($contas['pendentes'], fn(array $item): bool => !$item['vence_em']->lessThan($hoje)));
         $this->set([
             'titulo' => 'Início',
             'secao' => 'inicio',
             'hoje' => $hoje,
-            'livre' => (new LivreNoCaixa())->ler($hoje),
+            'livre' => (new LivreNoCaixa())->ler($hoje, $contas),
             'mes' => (new ResumoDoMes($hoje))->ler(),
-            'proximos' => array_slice((new ContasAPagarDoMes())->ler($hoje)['pendentes'], 0, 3),
+            'proximos' => array_slice($proximos, 0, 3),
         ]);
     }
 }

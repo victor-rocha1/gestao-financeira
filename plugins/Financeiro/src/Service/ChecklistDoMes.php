@@ -31,6 +31,13 @@ final class ChecklistDoMes
     private ListaDeCategorias $categorias;
 
     /**
+     * A principal de cada categoria de gasto, lida uma vez (o `ler()` roda mês a mês).
+     *
+     * @var array<int, int|null>|null
+     */
+    private ?array $pais = null;
+
+    /**
      * @param \Cake\I18n\Date $hoje
      */
     public function __construct(private readonly Date $hoje)
@@ -40,18 +47,28 @@ final class ChecklistDoMes
 
     /**
      * @param \Cake\I18n\Date $mes Qualquer dia do mês.
+     * @param bool $soContas Só as contas fixas e as assinaturas (Contas a pagar, HU-34): sem as
+     *   faturas e as aplicações, que pedem mais consultas.
      * @return array{mes: \Cake\I18n\Date, contas: list<Item>, assinaturas: list<Item>, total: int, pagas: int, falta: int, mensal: int, cobrado: int}
      */
-    public function ler(Date $mes): array
+    public function ler(Date $mes, bool $soContas = false): array
     {
         $mes = $mes->firstOfMonth();
         $recorrencias = $this->recorrencias($mes);
+        if ($soContas) {
+            $recorrencias = array_values(array_filter($recorrencias, fn(Recorrencia $recorrencia): bool => in_array(
+                $recorrencia->get('tipo'),
+                [TipoRecorrencia::ContaFixa->value, TipoRecorrencia::Assinatura->value],
+                true,
+            )));
+        }
         $ate = $mes->lastOfMonth()->lessThan($this->hoje) ? $mes->lastOfMonth() : $this->hoje;
         $gastos = $ate->lessThan($mes) ? [] : $this->gastos($mes, $ate);
         $maos = $this->marcadas($mes);
 
+        // Pago pelo "Já paguei" (HU-34): vale para a conta e o mês dele, e o gasto não marca outra.
+        $doGasto = $this->pagasPelaLista($mes, $gastos);
         // Primeiro o gasto da própria categoria; só o que sobrar vale para a conta da principal.
-        $doGasto = [];
         foreach (['categorias', 'principais'] as $chave) {
             foreach ($recorrencias as $recorrencia) {
                 $tipo = TipoRecorrencia::from((string)$recorrencia->get('tipo'));
@@ -75,7 +92,8 @@ final class ChecklistDoMes
                 $item['paga'] = true;
             } elseif ($registro !== null) {
                 $item = ['paga' => true, 'origem' => 'lancamento', 'quando' => $registro] + $item;
-            } elseif ($tipo->temCaixa() && isset($maos[$item['id']])) {
+            } elseif (($tipo->temCaixa() || $mes->lessThan($this->hoje->firstOfMonth())) && isset($maos[$item['id']])) {
+                // A assinatura só se marca num mês que passou ("Já estava paga", HU-34).
                 $item = ['paga' => true, 'origem' => 'mao', 'quando' => $maos[$item['id']]] + $item;
             }
             $item['vencida'] = !$item['paga'] && $item['vence_em']->lessThan($this->hoje);
@@ -131,8 +149,8 @@ final class ChecklistDoMes
      */
     private function recorrencias(Date $mes): array
     {
-        /** @var list<\Financeiro\Model\Entity\Recorrencia> */
-        return $this->fetchTable('Financeiro.Recorrencias')->find()
+        /** @var list<\Financeiro\Model\Entity\Recorrencia> $recorrencias */
+        $recorrencias = $this->fetchTable('Financeiro.Recorrencias')->find()
             ->contain(['Categorias', 'Contas', 'Investimentos.Contas'])
             ->where([
                 'Recorrencias.tipo IN' => array_column(TipoRecorrencia::cases(), 'value'),
@@ -142,6 +160,9 @@ final class ChecklistDoMes
             ->orderBy(['Recorrencias.dia_vencimento' => 'ASC', 'Recorrencias.id' => 'ASC'])
             ->all()
             ->toList();
+
+        // A anual só entra no mês dela (HU-34 C1).
+        return array_values(array_filter($recorrencias, fn(Recorrencia $recorrencia): bool => ContasAPagarDoMes::venceNoMes($recorrencia, $mes)));
     }
 
     /**
@@ -185,11 +206,11 @@ final class ChecklistDoMes
      * de cada uma e as contas das linhas, na ordem da data. Juros no pagamento da fatura e os
      * outros tipos de lançamento não marcam conta fixa.
      *
-     * @return array<int, array{data: \Cake\I18n\Date, categorias: array<int, true>, principais: array<int, true>, contas: array<int, true>}>
+     * @return array<int, array{data: \Cake\I18n\Date, categorias: array<int, true>, principais: array<int, true>, contas: array<int, true>, valor: int}>
      */
     private function gastos(Date $mes, Date $ate): array
     {
-        $pais = $this->fetchTable('Financeiro.Categorias')->find()
+        $pais = $this->pais ??= $this->fetchTable('Financeiro.Categorias')->find()
             ->select(['id', 'categoria_pai_id'])
             ->where(['Categorias.grupo' => 'gasto'])
             ->disableHydration()
@@ -197,7 +218,7 @@ final class ChecklistDoMes
             ->combine('id', 'categoria_pai_id')
             ->toArray();
         $linhas = $this->fetchTable('Financeiro.LinhasLancamento')->find()
-            ->select(['LinhasLancamento.lancamento_id', 'LinhasLancamento.categoria_id', 'LinhasLancamento.conta_id', 'Lancamentos.data'])
+            ->select(['LinhasLancamento.lancamento_id', 'LinhasLancamento.categoria_id', 'LinhasLancamento.conta_id', 'LinhasLancamento.valor_centavos', 'Lancamentos.data'])
             ->innerJoinWith('Lancamentos', fn(SelectQuery $lancamentos) => $lancamentos->where([
                 'Lancamentos.deleted_at IS' => null,
                 'Lancamentos.tipo IN' => [TipoLancamento::Gasto->value, TipoLancamento::CompraCartao->value],
@@ -210,9 +231,10 @@ final class ChecklistDoMes
         $gastos = [];
         foreach ($linhas as $linha) {
             $id = (int)$linha['lancamento_id'];
-            $gastos[$id] ??= ['data' => $linha['_matchingData']['Lancamentos']['data'], 'categorias' => [], 'principais' => [], 'contas' => []];
+            $gastos[$id] ??= ['data' => $linha['_matchingData']['Lancamentos']['data'], 'categorias' => [], 'principais' => [], 'contas' => [], 'valor' => 0];
             $categoria = $linha['categoria_id'];
             if ($categoria !== null && array_key_exists((int)$categoria, $pais)) {
+                $gastos[$id]['valor'] += (int)$linha['valor_centavos'];
                 $gastos[$id]['categorias'][(int)$categoria] = true;
                 $gastos[$id]['principais'][(int)($pais[(int)$categoria] ?? $categoria)] = true;
             }
@@ -225,19 +247,51 @@ final class ChecklistDoMes
     }
 
     /**
+     * As contas do mês pagas pelo "Já paguei" (`contas_a_pagar` com o lançamento), pela
+     * recorrência. Tira da lista os gastos ligados a uma conta a pagar, de qualquer mês: pagar
+     * em maio a conta de abril não marca a de maio.
+     *
+     * @param array<int, array{data: \Cake\I18n\Date, categorias: array<int, true>, principais: array<int, true>, contas: array<int, true>, valor: int}> $gastos
+     * @return array<int, \Cake\I18n\Date>
+     */
+    private function pagasPelaLista(Date $mes, array &$gastos): array
+    {
+        $condicoes = [['ContasAPagar.competencia' => $mes, 'ContasAPagar.recorrencia_id IS NOT' => null]];
+        if ($gastos !== []) {
+            $condicoes[] = ['ContasAPagar.lancamento_id IN' => array_keys($gastos)];
+        }
+        $linhas = $this->fetchTable('Financeiro.ContasAPagar')->find()
+            ->contain(['Lancamentos' => fn(SelectQuery $consulta) => $consulta->where(['Lancamentos.deleted_at IS' => null])])
+            ->where(['ContasAPagar.lancamento_id IS NOT' => null, 'ContasAPagar.cancelada_em IS' => null, 'OR' => $condicoes])
+            ->all();
+        $pagas = [];
+        foreach ($linhas as $linha) {
+            unset($gastos[(int)$linha->lancamento_id]);
+            if ($linha->lancamento !== null && $linha->recorrencia_id !== null && $linha->competencia->equals($mes)) {
+                $pagas[(int)$linha->recorrencia_id] = $linha->lancamento->data;
+            }
+        }
+
+        return $pagas;
+    }
+
+    /**
      * O primeiro lançamento que serve para a recorrência, tirado da lista para não marcar outra.
      * Com `categorias`, só o gasto na própria categoria; com `principais`, também o de uma
-     * subcategoria dela.
+     * subcategoria dela. O gasto precisa ter pelo menos a metade do previsto (HU-34): uma compra
+     * de R$ 30 na categoria do aluguel não paga o aluguel, e o condomínio que veio R$ 20 mais
+     * barato continua pago. Com "valor varia", qualquer valor serve.
      *
-     * @param array<int, array{data: \Cake\I18n\Date, categorias: array<int, true>, principais: array<int, true>, contas: array<int, true>}> $gastos
+     * @param array<int, array{data: \Cake\I18n\Date, categorias: array<int, true>, principais: array<int, true>, contas: array<int, true>, valor: int}> $gastos
      * @param 'categorias'|'principais' $chave
      */
     private function usarGasto(Recorrencia $recorrencia, array &$gastos, string $chave): ?Date
     {
         $categoria = (int)$recorrencia->get('categoria_id');
         $conta = $recorrencia->get('conta_id');
+        $minimo = $recorrencia->get('valor_varia') ? 1 : intdiv((int)$recorrencia->get('valor_centavos') + 1, 2);
         foreach ($gastos as $id => $gasto) {
-            if (isset($gasto[$chave][$categoria]) && ($conta === null || isset($gasto['contas'][(int)$conta]))) {
+            if (isset($gasto[$chave][$categoria]) && $gasto['valor'] >= $minimo && ($conta === null || isset($gasto['contas'][(int)$conta]))) {
                 unset($gastos[$id]);
 
                 return $gasto['data'];

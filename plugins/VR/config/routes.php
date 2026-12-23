@@ -67,6 +67,10 @@ return function (RouteBuilder $routes): void {
             'pass' => ['id'],
         ]);
         $rotas->post('/pagamentos/impostos', $pagamentos + ['action' => 'impostos']);
+        // "Já estava paga" da conta atrasada de um mês que passou (HU-34).
+        $rotas->post('/pagamentos/{id}/ja-estava-paga', $pagamentos + ['action' => 'jaEstavaPaga'])
+            ->setPatterns(['id' => '[0-9]+'])
+            ->setPass(['id']);
         // Contas fixas da empresa (HU-33 F6), o cadastro dos Pagamentos, como no Pessoal.
         $contasFixas = ['controller' => 'ContasFixas', 'perfil' => 'vr'];
         $rotas->get('/contas-fixas', $contasFixas + ['action' => 'index']);

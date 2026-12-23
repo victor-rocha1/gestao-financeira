@@ -25,18 +25,44 @@ final class PagarConta
     }
 
     /**
-     * @param array{conta_id: int, data: \Cake\I18n\Date, chave_envio: string} $dados
+     * @param array{conta_id: int, data: \Cake\I18n\Date, chave_envio: string, competencia?: \Cake\I18n\Date|null, valor_centavos?: int} $dados
+     *   Sem `competencia`, a conta deste mês; com ela, a de um mês atrasado.
      */
     public function pagar(int $recorrencia, array $dados): Lancamento
     {
-        $item = (new ContasAPagarDoMes())->daRecorrencia($recorrencia, $this->hoje);
+        $item = (new ContasAPagarDoMes())->daRecorrencia($recorrencia, $this->hoje, $dados['competencia'] ?? null);
         if ($item === null) {
             throw new LancamentoRecusadoException('Esta conta já foi paga ou não vence neste mês.');
         }
 
+        return $this->gravarPagamento($item, $dados);
+    }
+
+    /**
+     * "Já paguei" da conta avulsa (HU-34 C5): o gasto e o lançamento na linha dela.
+     *
+     * @param array{conta_id: int, data: \Cake\I18n\Date, chave_envio: string, valor_centavos?: int} $dados
+     */
+    public function pagarAvulsa(int $id, array $dados): Lancamento
+    {
+        $item = (new ContasAPagarDoMes())->daAvulsa($id, $this->hoje);
+        if ($item === null) {
+            throw new LancamentoRecusadoException('Esta conta já foi paga ou foi cancelada.');
+        }
+
+        return $this->gravarPagamento($item, $dados);
+    }
+
+    /**
+     * @param array<string, mixed> $item Da ContasAPagarDoMes.
+     * @param array<string, mixed> $dados
+     */
+    private function gravarPagamento(array $item, array $dados): Lancamento
+    {
         return $this->fetchTable('Financeiro.Lancamentos')->getConnection()->transactional(function () use ($item, $dados): Lancamento {
             $lancamento = (new LancarGasto($this->gravar))->executar([
-                'valor_centavos' => $item['valor'],
+                // O valor pago (a conta de luz que veio maior); a linha guarda o previsto.
+                'valor_centavos' => $dados['valor_centavos'] ?? $item['valor'],
                 'categoria_id' => $item['categoria_id'],
                 'conta_id' => $dados['conta_id'],
                 'data' => $dados['data'],
@@ -47,7 +73,7 @@ final class PagarConta
             if ($item['id'] !== null) {
                 // O pagamento anterior foi desfeito: a linha do mês passa a apontar para o novo.
                 $linha = $contas->get($item['id']);
-                $linha->set(['lancamento_id' => $lancamento->id, 'conta_id' => $dados['conta_id']]);
+                $linha->patch(['lancamento_id' => $lancamento->id, 'conta_id' => $dados['conta_id']]);
                 $contas->saveOrFail($linha);
 
                 return $lancamento;
@@ -58,7 +84,7 @@ final class PagarConta
                 'categoria_id' => $item['categoria_id'],
                 'conta_id' => $dados['conta_id'],
                 'valor_centavos' => $item['valor'],
-                'competencia' => $this->hoje->firstOfMonth(),
+                'competencia' => $item['competencia'],
                 'vence_em' => $item['vence_em'],
                 'lancamento_id' => $lancamento->id,
             ], ['accessibleFields' => ['*' => true]]));

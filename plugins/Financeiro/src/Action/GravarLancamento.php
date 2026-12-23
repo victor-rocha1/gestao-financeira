@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Financeiro\Action;
 
+use App\Apoio\Datas;
 use App\Apoio\Dinheiro;
 use Cake\Database\Exception\QueryException;
 use Cake\I18n\Date;
@@ -569,17 +570,7 @@ final class GravarLancamento
      */
     private function data(mixed $valor): ?Date
     {
-        if ($valor instanceof Date) {
-            return $valor;
-        }
-        if (!is_string($valor) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $valor, $partes)) {
-            return null;
-        }
-        if (!checkdate((int)$partes[2], (int)$partes[3], (int)$partes[1])) {
-            return null;
-        }
-
-        return new Date($valor);
+        return Datas::deTexto($valor);
     }
 
     /**

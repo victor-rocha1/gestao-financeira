@@ -17,9 +17,10 @@ use Cake\I18n\Date;
 final class LivreNoCaixa
 {
     /**
+     * @param array<string, mixed>|null $contasAPagar O `ContasAPagarDoMes::ler()` já feito, para não ler de novo.
      * @return array{saldo: int, pagamentos: int, impostos: int, faturas: int, livre: int} Em centavos.
      */
-    public function ler(Date $hoje): array
+    public function ler(Date $hoje, ?array $contasAPagar = null): array
     {
         $saldos = new SaldosDasContas();
         $resumo = $saldos->resumo();
@@ -27,7 +28,7 @@ final class LivreNoCaixa
         $impostos = array_sum(array_map(fn(array $item): int => (int)$item['reserva']->valor_centavos, $resumo['reservas']));
 
         // As contas fixas do mês ainda não pagas e as avulsas abertas, inclusive as atrasadas.
-        $pagamentos = (new ContasAPagarDoMes())->ler($hoje)['total_pendente'];
+        $pagamentos = ($contasAPagar ?? (new ContasAPagarDoMes())->ler($hoje))['total_pendente'];
 
         $faturas = 0;
         foreach ((new ListaDeCartoes())->ativos() as $cartao) {

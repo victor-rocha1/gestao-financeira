@@ -21,7 +21,7 @@
  * @var array<string, string> $atributos Extras, como os do Alpine. Não trocam classe, tipo nem endereço.
  */
 $cor ??= 'principal';
-$cores = ['principal', 'sucesso', 'azul', 'verde', 'roxo', 'rosa', 'laranja', 'petroleo', 'cinza', 'inter', 'bradesco'];
+$cores = ['principal', 'sucesso', 'erro', 'azul', 'verde', 'roxo', 'rosa', 'laranja', 'petroleo', 'cinza', 'inter', 'bradesco'];
 if (!in_array($cor, $cores, true)) {
     throw new InvalidArgumentException("Cor de linha desconhecida: $cor");
 }

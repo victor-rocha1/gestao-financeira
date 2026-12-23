@@ -39,6 +39,8 @@ class InicioDaEmpresaTest extends TestCase
         $vr = $this->ids['perfil_vr'];
         $this->conexao->update('perfis', ['abertura_concluida_em' => '2026-12-31 12:00:00'], ['id' => $vr]);
         $this->ids['ferramentas'] = $this->inserir('categorias', ['perfil_id' => $vr, 'grupo' => 'gasto', 'nome' => 'Ferramentas e assinaturas']);
+        // A conta fixa fica numa categoria sem gasto no mês: um gasto na categoria dela a marcaria paga.
+        $this->ids['contabilidade'] = $this->inserir('categorias', ['perfil_id' => $vr, 'grupo' => 'gasto', 'nome' => 'Contabilidade']);
         $this->ids['projetos'] = $this->inserir('categorias', ['perfil_id' => $vr, 'grupo' => 'entrada', 'nome' => 'Projetos']);
         $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'grupo' => 'entrada', 'nome' => 'Retirada da ' . $this->empresa]);
         PerfilAberto::limpar();
@@ -93,12 +95,13 @@ class InicioDaEmpresaTest extends TestCase
             'perfil_id' => $vr,
             'nome' => 'Contabilidade',
             'tipo' => 'conta_fixa',
-            'categoria_id' => $this->ids['ferramentas'],
+            'categoria_id' => $this->ids['contabilidade'],
             'conta_id' => $this->ids['conta_vr'],
             'valor_centavos' => 18000,
             'dia_vencimento' => 17,
             'intervalo_meses' => 1,
             'inicia_em' => '2027-01-01',
+            'created_at' => '2027-05-01 09:00:00',
         ]);
         $this->inserir('reservas', ['perfil_id' => $vr, 'conta_id' => $this->ids['conta_vr'], 'nome' => 'Impostos', 'valor_centavos' => 5000]);
         PerfilAberto::limpar();

@@ -62,6 +62,7 @@ class PagamentosControllerTest extends TestCase
             'dia_vencimento' => 17,
             'intervalo_meses' => 1,
             'inicia_em' => '2027-01-01',
+            'created_at' => '2027-05-01 09:00:00',
         ]);
     }
 

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Financeiro\Action;
 
+use App\Apoio\Datas;
 use App\Apoio\Dinheiro;
 use Cake\I18n\Date;
 use Cake\I18n\DateTime;
@@ -365,12 +366,7 @@ final class CadastrarInvestimento
 
     private function data(mixed $texto): ?Date
     {
-        if (!is_string($texto) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $texto)) {
-            return null;
-        }
-        [$ano, $mes, $dia] = array_map('intval', explode('-', $texto));
-
-        return checkdate($mes, $dia, $ano) ? new Date($texto) : null;
+        return is_string($texto) ? Datas::deTexto($texto) : null;
     }
 
     /**
