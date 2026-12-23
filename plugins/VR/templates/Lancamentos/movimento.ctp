@@ -103,7 +103,7 @@ $opcoesDeEntrada[LancamentosController::APORTE] = 'Aporte do sócio';
         </div>
     <?php endif; ?>
 
-    <?= $this->element('livre_depois', ['livre' => $livre, 'sinal' => $aba === 'entrada' ? 1 : -1]) ?>
+    <?= $this->element('Financeiro.livre_depois', ['rotulo' => 'Livre na ' . $empresa . ' depois de salvar', 'livre' => $livre, 'sinal' => $aba === 'entrada' ? 1 : -1]) ?>
 
     <div class="lancar__acoes">
         <a class="botao botao--secundario" href="<?= h($this->Url->build($voltar)) ?>">Cancelar</a>

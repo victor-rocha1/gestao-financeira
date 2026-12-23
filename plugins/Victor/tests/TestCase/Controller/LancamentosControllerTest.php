@@ -174,15 +174,67 @@ class LancamentosControllerTest extends TestCase
         $this->assertSame('2027-05-14', $data->getAttribute('max'));
     }
 
-    public function testSemLivreDepoisDeSalvar(): void
+    public function testLivreDepoisDeSalvar(): void
     {
+        PerfilAberto::definir($this->ids['perfil_pessoal']);
+        (new GravarLancamento(new Date('2027-05-14')))->criar([
+            'chave_envio' => self::chave($this->chave++),
+            'tipo' => 'receita',
+            'data' => '2027-05-02',
+            'valor_total_centavos' => 100000,
+            'linhas' => [
+                ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => 100000],
+                ['categoria_id' => $this->ids['categoria_salario'], 'valor_centavos' => -100000, 'competencia' => '2027-05-01'],
+            ],
+        ]);
+
         $this->get(self::ENDERECO);
 
-        // "Quanto fica livre" é da etapa 9 e "De quem é", de outra história. "Pagar com" só
-        // aparece com um cartão cadastrado (HU-16).
-        $this->assertStringNotContainsString('Livre depois de salvar', $this->pagina());
+        // HU-35: o livre de agora vem do banco; o Alpine tira o valor digitado. "De quem é" é da
+        // HU-36. "Pagar com" só aparece com um cartão cadastrado (HU-16).
+        $this->assertSame(['Livre depois de salvar'], $this->textos($this->pagina(), "//p[@class='livre-depois__rotulo']"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//*[@x-data='livreDepois'][@data-livre='100000'][@data-sinal='-1']"));
+        $this->assertSame(['Agora são R$ 1.000,00'], $this->textos($this->pagina(), "//p[@class='livre-depois__agora']"));
         $this->assertStringNotContainsString('De quem é', $this->pagina());
         $this->assertStringNotContainsString('Pagar com', $this->pagina());
+    }
+
+    public function testVindoDoInicioAbreNaGavetaPorCimaDele(): void
+    {
+        $this->conexao->update('perfis', ['abertura_passo' => 8, 'abertura_concluida_em' => '2026-12-31 12:00:00'], ['id' => $this->ids['perfil_pessoal']]);
+        $this->configRequest(['headers' => ['Referer' => 'http://localhost/pessoal']]);
+
+        $this->get(self::ENDERECO);
+
+        $html = $this->pagina();
+        $this->assertResponseOk();
+        // O Início fica por baixo, com o título e o menu dele; o formulário vai na gaveta.
+        $this->assertSame(['Início'], $this->textos($html, '//h1'));
+        $this->assertSame(['Início'], array_values(array_unique($this->textos($html, "//*[@aria-current='page']"))));
+        $this->assertStringContainsString('Livre até o 5º dia útil de junho (7)', $html);
+        $this->assertSame(['Lançar despesa'], $this->textos($html, "//dialog[@id='lancar']//h2[@class='gaveta__titulo']"));
+        $this->assertCount(1, $this->nos($html, "//dialog[@id='lancar']//form[@action='/pessoal/lancar']"));
+        $this->assertCount(1, $this->nos($html, "//dialog[@id='lancar']//*[@x-data='livreDepois']"));
+        $this->assertSame('/pessoal', $this->nos($html, "//dialog[@id='lancar']//a[@aria-label='Fechar']")[0]->getAttribute('href'));
+
+        // Ao salvar, volta para o Início com o aviso e o Desfazer.
+        $this->post(self::ENDERECO, $this->envio(['voltar' => '/pessoal']));
+        $this->assertRedirect('/pessoal');
+        $this->assertFlashMessage('Lanches, R$ 32,50, salvo');
+        $this->assertNotNull($this->_requestSession->read('Flash.flash.0.params.desfazer'));
+    }
+
+    public function testDeOutraTelaOuSemAberturaNaoTemGaveta(): void
+    {
+        $this->configRequest(['headers' => ['Referer' => 'http://localhost/pessoal']]);
+        $this->get(self::ENDERECO);
+        $this->assertCount(0, $this->nos($this->pagina(), "//dialog[@id='lancar']"), 'Sem a Abertura, o Início não tem o que mostrar.');
+
+        $this->conexao->update('perfis', ['abertura_passo' => 8, 'abertura_concluida_em' => '2026-12-31 12:00:00'], ['id' => $this->ids['perfil_pessoal']]);
+        $this->configRequest(['headers' => ['Referer' => 'http://localhost/pessoal/categorias']]);
+        $this->get(self::ENDERECO);
+        $this->assertCount(0, $this->nos($this->pagina(), "//dialog[@id='lancar']"));
+        $this->assertSame(['Lançar gasto'], $this->textos($this->pagina(), '//h1'));
     }
 
     public function testSalvaTiraDaContaEAvisaComDesfazer(): void

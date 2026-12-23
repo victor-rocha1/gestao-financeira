@@ -118,10 +118,28 @@ class ChecklistDoMesTest extends TestCase
         $this->assertFalse($this->ler('2027-05-01', '2027-05-04')['contas'][0]['paga'] ?? true);
     }
 
-    public function testDeOutraContaNaoMarca(): void
+    public function testDeOutroBancoMarcaMasDoCartaoNao(): void
     {
+        // HU-35: cadastrada no Bradesco e paga pelo Inter continua paga (senão o livre desconta
+        // duas vezes). Cadastrada no Bradesco, a compra no cartão não paga.
         $this->recorrencia('Internet', 'conta_fixa', ['categoria_id' => $this->internet, 'conta_id' => $this->ids['conta_bradesco']]);
         $this->gasto($this->internet, 11990, '2027-05-05', 'inter');
+        $this->assertTrue($this->item('Internet')['paga']);
+    }
+
+    public function testCadastradaNoCartaoSoMarcaComOCartao(): void
+    {
+        $this->recorrencia('Academia', 'conta_fixa', ['categoria_id' => $this->internet, 'conta_id' => $this->contaDoCartao(), 'valor_centavos' => 9990]);
+        $this->gasto($this->internet, 9990, '2027-05-05', 'inter');
+
+        $this->assertFalse($this->item('Academia')['paga']);
+    }
+
+    public function testCadastradaNoBancoNaoMarcaComCompraNoCartao(): void
+    {
+        $this->recorrencia('Internet', 'conta_fixa', ['categoria_id' => $this->internet, 'conta_id' => $this->ids['conta_bradesco']]);
+        $this->contaDoCartao();
+        $this->compra($this->internet, 11990, '2027-05-03');
 
         $this->assertFalse($this->item('Internet')['paga']);
     }

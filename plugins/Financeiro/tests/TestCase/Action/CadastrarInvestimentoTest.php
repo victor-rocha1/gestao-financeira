@@ -226,6 +226,20 @@ class CadastrarInvestimentoTest extends TestCase
         $this->assertSame(1, $this->contar('lancamentos'));
     }
 
+    public function testDisponivelParaOLivreMarcaEDesmarcaSoQuandoVem(): void
+    {
+        $investimento = $this->cadastrar->criar($this->dados(['entra_no_livre' => '1']));
+        $this->assertSame(1, (int)$this->linha($investimento->id)['entra_no_livre']);
+
+        $semCampo = $this->dados();
+        unset($semCampo['valor']);
+        $this->cadastrar->editar($investimento->id, $semCampo);
+        $this->assertSame(1, (int)$this->linha($investimento->id)['entra_no_livre']);
+
+        $this->cadastrar->editar($investimento->id, ['entra_no_livre' => '0'] + $semCampo);
+        $this->assertSame(0, (int)$this->linha($investimento->id)['entra_no_livre']);
+    }
+
     public function testEditarComErroNaoGrava(): void
     {
         $investimento = $this->cadastrar->criar($this->dados());

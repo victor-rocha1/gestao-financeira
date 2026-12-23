@@ -72,7 +72,8 @@ class ContasFixasControllerTest extends TestCase
         $this->get('/pessoal');
 
         $this->assertResponseOk();
-        $this->assertSame(['Nenhuma conta fixa ainda'], $this->textos("//*[contains(@class,'estado-vazio__titulo')]"));
+        // Sem lançamentos no mês, o resumo também está vazio (HU-35); o checklist chama para o cadastro.
+        $this->assertSame(['Nada lançado em maio', 'Nenhuma conta fixa ainda'], $this->textos("//*[contains(@class,'estado-vazio__titulo')]"));
         $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/contas-fixas/nova'][contains(., 'Cadastrar contas fixas')]"));
     }
 

@@ -2413,3 +2413,394 @@ a.contas-fixas__tipo:focus-visible {
     line-height: 20px;
 }
 
+
+/*
+ * Início do Pessoal (HU-35; Figma: Co-dashboard). Computador: os blocos de 1124, os painéis dos
+ * cartões e bancos em duas colunas de 553 e os pares de blocos em 620 e 486. Celular: uma coluna.
+ */
+.inicio {
+    display: grid;
+    gap: 18px;
+}
+
+.inicio__livre {
+    font-size: 56px;
+    line-height: 64px;
+    font-weight: 700;
+    color: var(--cor-texto);
+    font-variant-numeric: tabular-nums;
+}
+
+.inicio__livre--negativo {
+    color: var(--cor-erro);
+}
+
+.inicio__moeda,
+.inicio__centavos {
+    font-size: 28px;
+    line-height: 32px;
+}
+
+.inicio__ajuda {
+    font-size: 16px;
+    line-height: 24px;
+    color: var(--cor-texto-secundario);
+}
+
+.inicio__rotulo {
+    display: block;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--cor-texto-secundario);
+}
+
+.inicio__rotulo--forte {
+    font-weight: 600;
+}
+
+.inicio__rotulo--erro {
+    color: var(--cor-erro);
+}
+
+.inicio__legenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 32px;
+}
+
+.inicio__parte,
+.inicio__resumo {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.inicio__resumo {
+    min-height: 44px;
+    cursor: pointer;
+    list-style: none;
+    border-radius: 8px;
+}
+
+.inicio__resumo::-webkit-details-marker {
+    display: none;
+}
+
+.inicio__resumo:focus-visible {
+    outline: 2px solid var(--cor-principal);
+    outline-offset: 2px;
+}
+
+.inicio__item {
+    display: grid;
+}
+
+.inicio__item strong {
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+    color: var(--cor-texto);
+}
+
+.inicio__chave {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    border-radius: 4px;
+    background: var(--cor-principal);
+}
+
+.inicio__chave--inter {
+    background: var(--cor-cartao-inter);
+}
+
+.inicio__chave--bradesco {
+    background: var(--cor-cartao-bradesco);
+}
+
+.inicio__chave--pendentes {
+    background: var(--cor-corte-pendentes);
+}
+
+.inicio__chave--reservas {
+    background: var(--cor-corte-reservas);
+}
+
+.inicio__chave--mae {
+    background: var(--cor-corte-mae);
+}
+
+.inicio__detalhe[open] .inicio__faturas {
+    margin-top: 8px;
+}
+
+.inicio__detalhe-titulo {
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.inicio__total {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+}
+
+.inicio__valor {
+    display: block;
+    font-size: 24px;
+    line-height: 30px;
+    font-weight: 700;
+    color: var(--cor-texto);
+}
+
+.inicio__composicao {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+}
+
+.inicio__componente {
+    display: flex;
+    gap: 12px;
+}
+
+.inicio__icone {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--cor-principal-suave);
+    color: var(--cor-principal);
+}
+
+.inicio__paineis,
+.inicio__duas {
+    display: grid;
+    gap: 18px;
+}
+
+.inicio__cabeca {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 44px;
+    color: inherit;
+    text-decoration: none;
+    border-radius: 12px;
+}
+
+.inicio__cabeca:focus-visible,
+.inicio__vencimento:focus-visible,
+.inicio__lista a:focus-visible {
+    outline: 2px solid var(--cor-principal);
+    outline-offset: 2px;
+}
+
+.inicio__direita {
+    margin-left: auto;
+    text-align: right;
+}
+
+.inicio__nome {
+    display: block;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 600;
+    color: var(--cor-texto);
+}
+
+.inicio__nome--parte {
+    font-size: 16px;
+}
+
+.inicio__lista {
+    display: grid;
+    gap: 8px;
+}
+
+.inicio__lista li,
+.inicio__lista a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 16px;
+    line-height: 24px;
+}
+
+.inicio__lista a {
+    flex: 1;
+    min-height: 44px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.inicio__lista--faturas .inicio__rotulo {
+    flex: 1;
+}
+
+.inicio__movimento {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 40px;
+}
+
+.inicio__movimento dd {
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+}
+
+.inicio__entrou {
+    color: var(--cor-sucesso);
+}
+
+.inicio__saiu {
+    color: var(--cor-erro);
+}
+
+.inicio__rendimento {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--cor-sucesso-suave);
+}
+
+.inicio__vencimentos,
+.inicio__categorias {
+    display: grid;
+    gap: 6px;
+}
+
+.inicio__vencimento {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 56px;
+    color: inherit;
+    text-decoration: none;
+    border-radius: 12px;
+}
+
+.inicio__data {
+    display: grid;
+    flex: 0 0 auto;
+    width: 44px;
+    padding: 4px 0;
+    border-radius: 10px;
+    background: var(--cor-rebaixada);
+    text-align: center;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--cor-texto-secundario);
+}
+
+.inicio__data strong {
+    font-size: 18px;
+    line-height: 22px;
+    color: var(--cor-texto);
+}
+
+.inicio__conta {
+    flex: 1;
+}
+
+.inicio__categoria {
+    display: grid;
+    gap: 6px;
+}
+
+.inicio__linha {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.inicio__linha > span:first-child {
+    flex: 1;
+}
+
+.inicio__chaves {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--cor-texto-secundario);
+}
+
+.inicio__chaves li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.inicio__chaves .inicio__chave {
+    margin-top: 0;
+}
+
+.inicio__adiante {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-around;
+    gap: 8px;
+    height: 200px;
+    border-bottom: 1px solid var(--cor-borda);
+}
+
+.inicio__mes {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    height: 100%;
+}
+
+.inicio__soma {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--cor-texto-secundario);
+}
+
+.inicio__coluna {
+    flex: 1;
+    width: 26px;
+}
+
+.inicio__coluna-contas {
+    fill: var(--cor-corte-pendentes);
+}
+
+.inicio__coluna-parcelas {
+    fill: var(--cor-cartao-inter);
+}
+
+@media (min-width: 1024px) {
+    .inicio__paineis {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .inicio__duas {
+        grid-template-columns: 620fr 486fr;
+        align-items: start;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .inicio__livre {
+        font-size: 44px;
+        line-height: 52px;
+    }
+
+    .inicio__moeda,
+    .inicio__centavos {
+        font-size: 22px;
+    }
+}

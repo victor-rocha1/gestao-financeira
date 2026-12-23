@@ -1,7 +1,10 @@
-// "Livre no caixa depois de salvar" no Lançar da empresa (HU-33; Figma: Co-vr-lanc-ar-entrada e
-// Co-vr-lanc-ar-retirada). Alpine CSP: só nomes registrados. data-livre traz o livre de agora
-// (centavos) e data-sinal diz se o valor soma (entrada, aporte) ou tira (gasto, retirada). Sem
-// JavaScript, fica só o "Agora são", que vem pronto do servidor.
+// "Livre depois de salvar" no Lançar dos dois perfis (HU-33 e HU-35; Figma: Co-vr-lanc-ar-entrada,
+// Co-vr-lanc-ar-retirada e Co-lanc-ar-despesa). Alpine CSP: só nomes registrados. data-livre traz
+// o livre de agora (centavos) e data-sinal diz se o valor soma (entrada, aporte) ou tira (gasto,
+// retirada). A compra parcelada no cartão tira só a primeira parcela, a da fatura em curso (as
+// outras vão para o "Comprometido adiante"). É uma prévia: a compra com data antiga, cujas
+// parcelas já caíram em faturas fechadas, e o pagamento de uma conta já prevista (que não muda o
+// livre) mudam diferente depois de salvar. Sem JavaScript, fica só o "Agora são".
 import { centavos, moeda } from './movimentar-conta.js';
 
 export default () => ({
@@ -19,11 +22,17 @@ export default () => ({
         if (!depois || !this.formulario) {
             return;
         }
-        const valor = centavos(this.formulario.elements.namedItem('valor')?.value ?? '');
+        let valor = centavos(this.formulario.elements.namedItem('valor')?.value ?? '');
         if (valor === null || valor <= 0) {
             depois.hidden = true;
 
             return;
+        }
+        const noCartao = this.formulario.querySelector('input[name="pagar_com"]:checked')?.value === 'cartao';
+        const parcelas = Number(this.formulario.elements.namedItem('parcelas')?.value || 1);
+        if (noCartao && parcelas > 1) {
+            // A sobra dos centavos vai para as primeiras parcelas (Arquitetura, Cartões).
+            valor = Math.floor(valor / parcelas) + (valor % parcelas > 0 ? 1 : 0);
         }
         const total = this.livre + this.sinal * valor;
         depois.textContent = `${total < 0 ? '− ' : ''}R$ ${moeda(Math.abs(total))}`;

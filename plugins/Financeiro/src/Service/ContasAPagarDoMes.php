@@ -124,6 +124,52 @@ final class ContasAPagarDoMes
         ];
     }
 
+    /**
+     * O que as contas fixas e as avulsas ainda abertas pedem nos meses seguintes ao de hoje
+     * (HU-35, "Comprometido adiante"). A conta fixa já paga adiantada não conta.
+     *
+     * @return array<string, int> "AAAA-MM" => centavos, do mês seguinte em diante.
+     */
+    public function adiante(Date $hoje, int $meses): array
+    {
+        $primeiro = $hoje->firstOfMonth()->addMonths(1);
+        $ultimo = $primeiro->addMonths($meses - 1);
+        $porMes = [];
+        $pagas = [];
+        $linhas = $this->fetchTable('Financeiro.ContasAPagar')->find()
+            ->contain(['Lancamentos' => fn($consulta) => $consulta->where(['Lancamentos.deleted_at IS' => null])])
+            ->where([
+                'ContasAPagar.cancelada_em IS' => null,
+                'ContasAPagar.competencia >=' => $primeiro,
+                'ContasAPagar.competencia <=' => $ultimo,
+            ])
+            ->all();
+        foreach ($linhas as $linha) {
+            $chave = $linha->competencia->format('Y-m');
+            if ($linha->recorrencia_id !== null) {
+                if ($linha->lancamento !== null) {
+                    $pagas[self::chave((int)$linha->recorrencia_id, $linha->competencia)] = true;
+                }
+            } elseif ($linha->lancamento === null) {
+                $porMes[$chave] = ($porMes[$chave] ?? 0) + (int)$linha->valor_centavos;
+            }
+        }
+        $recorrencias = $this->recorrencias($primeiro, $ultimo);
+        $resultado = [];
+        for ($mes = $primeiro; !$ultimo->lessThan($mes); $mes = $mes->addMonths(1)) {
+            $chave = $mes->format('Y-m');
+            $total = $porMes[$chave] ?? 0;
+            foreach ($recorrencias as $recorrencia) {
+                if (self::valeNoMes($recorrencia, $mes) && !isset($pagas[self::chave((int)$recorrencia->id, $mes)])) {
+                    $total += (int)$recorrencia->valor_centavos;
+                }
+            }
+            $resultado[$chave] = $total;
+        }
+
+        return $resultado;
+    }
+
     private static function chave(int $recorrencia, Date $competencia): string
     {
         return $recorrencia . '|' . $competencia->format('Y-m');
@@ -222,6 +268,7 @@ final class ContasAPagarDoMes
                 'valor' => (int)$fatura['falta'],
                 'vence_em' => $fatura['vence_em'],
                 'competencia' => $fatura['mes'],
+                'situacao' => $fatura['situacao'],
                 'pago_em' => null,
             ];
         }

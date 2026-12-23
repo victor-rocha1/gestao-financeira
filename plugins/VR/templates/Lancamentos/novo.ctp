@@ -16,5 +16,9 @@ echo $this->element('Financeiro.formulario_gasto', [
     'ocultos' => ['chave_envio' => $chave, 'voltar' => $voltar],
     'botao' => 'Salvar gasto',
     'cabecalho' => $this->element('abas_lancar', ['aba' => 'gasto']),
-    'rodape' => $this->element('livre_depois', ['livre' => $livre, 'sinal' => -1]),
+    'rodape' => $this->element('Financeiro.livre_depois', [
+        'rotulo' => 'Livre na ' . \Cake\Core\Configure::read('identidade.empresa.nome') . ' depois de salvar',
+        'livre' => $livre,
+        'sinal' => -1,
+    ]),
 ]);

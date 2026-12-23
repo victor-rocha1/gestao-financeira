@@ -6,6 +6,7 @@ namespace Financeiro\Service;
 use Cake\I18n\Date;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Cake\ORM\Query\SelectQuery;
+use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoLancamento;
 use Financeiro\Enum\TipoRecorrencia;
 use Financeiro\Model\Entity\Categoria;
@@ -36,6 +37,13 @@ final class ChecklistDoMes
      * @var array<int, int|null>|null
      */
     private ?array $pais = null;
+
+    /**
+     * Os bancos e a carteira do perfil, para o gasto pago de outra conta (HU-35).
+     *
+     * @var array<int, true>|null
+     */
+    private ?array $doDinheiro = null;
 
     /**
      * @param \Cake\I18n\Date $hoje
@@ -280,7 +288,10 @@ final class ChecklistDoMes
      * Com `categorias`, só o gasto na própria categoria; com `principais`, também o de uma
      * subcategoria dela. O gasto precisa ter pelo menos a metade do previsto (HU-34): uma compra
      * de R$ 30 na categoria do aluguel não paga o aluguel, e o condomínio que veio R$ 20 mais
-     * barato continua pago. Com "valor varia", qualquer valor serve.
+     * barato continua pago. Com "valor varia", qualquer valor serve. Cadastrada num banco ou
+     * na carteira, vale o gasto de qualquer banco ou da carteira (paguei a internet pelo
+     * Bradesco em vez do Inter: senão o livre descontaria duas vezes, HU-35); no cartão, só o
+     * gasto nele.
      *
      * @param array<int, array{data: \Cake\I18n\Date, categorias: array<int, true>, principais: array<int, true>, contas: array<int, true>, valor: int}> $gastos
      * @param 'categorias'|'principais' $chave
@@ -290,8 +301,21 @@ final class ChecklistDoMes
         $categoria = (int)$recorrencia->get('categoria_id');
         $conta = $recorrencia->get('conta_id');
         $minimo = $recorrencia->get('valor_varia') ? 1 : intdiv((int)$recorrencia->get('valor_centavos') + 1, 2);
+        $doDinheiro = $this->doDinheiro ??= $this->fetchTable('Financeiro.Contas')->find()
+            ->select(['Contas.id'])
+            ->where(['Contas.tipo IN' => [TipoConta::Banco->value, TipoConta::Carteira->value]])
+            ->all()
+            ->combine('id', fn(): bool => true)
+            ->toArray();
+        $serve = function (array $contas) use ($conta, $doDinheiro): bool {
+            if ($conta === null || isset($contas[(int)$conta])) {
+                return true;
+            }
+
+            return isset($doDinheiro[(int)$conta]) && array_intersect_key($contas, $doDinheiro) !== [];
+        };
         foreach ($gastos as $id => $gasto) {
-            if (isset($gasto[$chave][$categoria]) && $gasto['valor'] >= $minimo && ($conta === null || isset($gasto['contas'][(int)$conta]))) {
+            if (isset($gasto[$chave][$categoria]) && $gasto['valor'] >= $minimo && $serve($gasto['contas'])) {
                 unset($gastos[$id]);
 
                 return $gasto['data'];

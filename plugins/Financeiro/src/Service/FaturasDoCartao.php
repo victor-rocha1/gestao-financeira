@@ -104,6 +104,36 @@ final class FaturasDoCartao
     }
 
     /**
+     * O cartão no dinheiro livre (HU-35; Arquitetura, "Dinheiro livre"). `descontar`: as faturas
+     * até a aberta (as fechadas e a em curso) no que falta pagar. `adiante`: as seguintes, pelo
+     * que já está nelas (as parcelas), para o "Comprometido adiante". Da mais antiga à mais nova.
+     *
+     * @return array{aberta: \Cake\I18n\Date, descontar: list<array<string, mixed>>, adiante: list<array<string, mixed>>}
+     */
+    public function doLivre(Cartao $cartao, Date $hoje): array
+    {
+        $aberta = $this->ciclo($cartao)->faturaDaCompra($hoje);
+        $descontar = [];
+        $adiante = [];
+        foreach ($this->movimentos($cartao) as $chave => $fatura) {
+            $mes = new Date($chave);
+            $item = ['mes' => $mes] + $fatura + [
+                'falta' => self::falta($fatura),
+                'situacao' => self::situacao($mes, $fatura, $aberta, $hoje),
+            ];
+            if ($mes->greaterThan($aberta)) {
+                if ($item['falta'] > 0) {
+                    $adiante[] = $item;
+                }
+            } elseif ($item['falta'] > 0) {
+                $descontar[] = $item;
+            }
+        }
+
+        return ['aberta' => $aberta, 'descontar' => $descontar, 'adiante' => $adiante];
+    }
+
+    /**
      * A fatura que recebe as compras de hoje.
      */
     public function faturaAberta(Cartao $cartao, Date $hoje): Date

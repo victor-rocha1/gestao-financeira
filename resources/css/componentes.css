@@ -960,6 +960,10 @@ button.linha {
     fill: var(--cor-principal);
 }
 
+.barra-dividida__parte--pendentes {
+    fill: var(--cor-corte-pendentes);
+}
+
 .barra-dividida__parte--reservas {
     fill: var(--cor-corte-reservas);
 }

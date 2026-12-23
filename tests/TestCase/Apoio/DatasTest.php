@@ -43,4 +43,31 @@ class DatasTest extends TestCase
     {
         $this->assertNull(Datas::deTexto($valor));
     }
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function quintosDiasUteis(): array
+    {
+        return [
+            'junho de 2027, como no Figma' => ['2027-06-01', '2027-06-07'],
+            'novembro de 2027, com Finados numa terça' => ['2027-11-01', '2027-11-08'],
+            'setembro de 2027, com o 7 numa terça' => ['2027-09-01', '2027-09-08'],
+            'abril de 2026, com a Sexta-feira Santa no dia 3' => ['2026-04-01', '2026-04-08'],
+            'janeiro de 2028, começando num sábado' => ['2028-01-01', '2028-01-07'],
+        ];
+    }
+
+    #[DataProvider('quintosDiasUteis')]
+    public function testQuintoDiaUtil(string $mes, string $esperado): void
+    {
+        $this->assertSame($esperado, Datas::diaUtil(new Date($mes), 5)->format('Y-m-d'));
+    }
+
+    public function testPascoaDeVariosAnos(): void
+    {
+        foreach (['2027-03-26', '2028-04-14', '2029-03-30', '2030-04-19'] as $sexta) {
+            $this->assertTrue(Datas::feriado(new Date($sexta)), $sexta);
+        }
+        $this->assertFalse(Datas::feriado(new Date('2027-03-25')));
+    }
 }
