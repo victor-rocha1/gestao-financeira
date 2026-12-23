@@ -36,7 +36,7 @@ if ($contas === [] && $assinaturas === []) {
     return;
 }
 
-$linha = function ($item): string {
+$linha = function ($item) use ($enderecoDoPerfil): string {
     $tipo = TipoRecorrencia::from((string)$item->get('tipo'));
     $conta = $item->get('investimento')?->conta ?? $item->get('conta');
     $onde = ChecklistDoMes::onde($conta?->nome, $item->get('investimento') !== null ? 'investimento' : $conta?->tipo);

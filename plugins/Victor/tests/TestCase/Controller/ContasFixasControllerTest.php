@@ -301,6 +301,8 @@ class ContasFixasControllerTest extends TestCase
         );
         $this->assertResponseContains('Valor da fatura');
         $this->assertResponseNotContains('Antiga');
+        // Cada linha leva à edição, no endereço do perfil.
+        $this->assertCount(3, $this->nos($this->pagina(), "//main//a[starts-with(@href,'/pessoal/contas-fixas/')][contains(@href,'/editar')]"));
     }
 
     public function testListaVazia(): void
