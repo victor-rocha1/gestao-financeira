@@ -20,7 +20,10 @@ use Financeiro\Enum\TipoConta;
  * - conta_id: banco ou carteira ativos, quando paga com conta;
  * - cartao_id e parcelas: cartão ativo e de 1 a 48 parcelas, quando paga com cartão;
  * - data: até hoje e a partir de 01/01/2027;
- * - descricao: opcional, até 160 caracteres.
+ * - descricao: opcional, até 160 caracteres;
+ * - de_quem e parte (HU-36): "meu" (padrão) ou uma pessoa com quem o gasto foi dividido, e a
+ *   parte dela, maior que zero e menor que o valor. A parte vira o que ela deve (Arquitetura,
+ *   regra 8: compra de 300 em que 100 são da Ana).
  */
 class GastoForm extends Form
 {
@@ -31,6 +34,10 @@ class GastoForm extends Form
     public const CONTA = 'conta';
 
     public const CARTAO = 'cartao';
+
+    public const MEU = 'meu';
+
+    private const PARTE = 'Informe a parte dela, menor que o valor.';
 
     public function __construct(private readonly Date $hoje)
     {
@@ -47,7 +54,9 @@ class GastoForm extends Form
             ->addField('cartao_id', 'integer')
             ->addField('parcelas', 'integer')
             ->addField('data', 'date')
-            ->addField('descricao', 'string');
+            ->addField('descricao', 'string')
+            ->addField('de_quem', 'string')
+            ->addField('parte', 'string');
     }
 
     public function validationDefault(Validator $validator): Validator
@@ -93,6 +102,28 @@ class GastoForm extends Form
         $this->regraDaData($validator);
         $this->regraDaDescricao($validator);
 
+        $dividido = fn(array $contexto): bool => self::pessoa($contexto['data']) !== null;
+        $validator
+            ->allowEmptyString('de_quem')
+            ->add('de_quem', 'valido', [
+                'rule' => fn($valor): bool => $valor === self::MEU || $this->contaAtiva($valor, [TipoConta::Pessoa]),
+                'message' => 'Escolha de quem é.',
+            ]);
+        $validator
+            ->requirePresence('parte', $dividido, self::PARTE)
+            ->notEmptyString('parte', self::PARTE, $dividido)
+            ->add('parte', 'menorQueOValor', [
+                // O CakePHP só passa o contexto a um parâmetro chamado $context.
+                'rule' => function ($parte, array $context): bool {
+                    $centavos = is_string($parte) ? Dinheiro::deTexto($parte) : null;
+                    $valor = Dinheiro::deTexto((string)($context['data']['valor'] ?? '')) ?? 0;
+
+                    return $centavos !== null && $centavos > 0 && $centavos < $valor;
+                },
+                'message' => self::PARTE,
+                'on' => $dividido,
+            ]);
+
         return $validator;
     }
 
@@ -100,7 +131,7 @@ class GastoForm extends Form
      * Os dados limpos para a Action LancarGasto. Só depois de validar.
      *
      * @param array<string, mixed> $dados
-     * @return array{valor_centavos: int, categoria_id: int, pagar_com: string, conta_id: int|null, cartao_id: int|null, parcelas: int, data: \Cake\I18n\Date, descricao: string|null}
+     * @return array{valor_centavos: int, categoria_id: int, pagar_com: string, conta_id: int|null, cartao_id: int|null, parcelas: int, data: \Cake\I18n\Date, descricao: string|null, pessoa_id: int|null, parte_centavos: int}
      */
     public static function limpar(array $dados): array
     {
@@ -116,7 +147,21 @@ class GastoForm extends Form
             'parcelas' => $noCartao ? (int)$dados['parcelas'] : 1,
             'data' => new Date((string)$dados['data']),
             'descricao' => $descricao === '' ? null : $descricao,
+            'pessoa_id' => self::pessoa($dados),
+            'parte_centavos' => self::pessoa($dados) === null ? 0 : (int)Dinheiro::deTexto((string)$dados['parte']),
         ];
+    }
+
+    /**
+     * A pessoa com quem o gasto foi dividido. Vazio ou "meu": nenhuma.
+     *
+     * @param array<string, mixed> $dados
+     */
+    public static function pessoa(array $dados): ?int
+    {
+        $deQuem = $dados['de_quem'] ?? self::MEU;
+
+        return is_numeric($deQuem) && (int)$deQuem > 0 ? (int)$deQuem : null;
     }
 
     /**

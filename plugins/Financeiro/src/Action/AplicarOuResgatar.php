@@ -92,6 +92,111 @@ final class AplicarOuResgatar
     }
 
     /**
+     * Edita uma aplicação ou um resgate (HU-36) com as regras de lançar, contando sem ele. A
+     * aplicação não muda. Recusa se já tem um saldo informado depois (ele já contou com isto) ou
+     * se, com o valor novo, o saldo da aplicação ou o dinheiro da pessoa ficaria negativo depois.
+     *
+     * @param array<string, mixed> $dados `valor_centavos`, `data`, `descricao` e `conta_id`.
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     * @throws \Financeiro\Action\Exception\LancamentoDesatualizadoException
+     */
+    public function editar(int $id, int $versao, array $dados): Lancamento
+    {
+        /** @var \Financeiro\Model\Entity\Lancamento $lancamento */
+        $lancamento = $this->fetchTable('Financeiro.Lancamentos')->get($id);
+        $detalhe = $this->paraMudar($lancamento);
+        $investimento = $detalhe['investimento'];
+        $dados = ['chave_envio' => null, 'investimento_id' => $investimento->id] + $dados;
+        $resgate = $lancamento->tipo === TipoLancamento::Resgate->value;
+        $delaAntes = $this->dela($investimento);
+
+        return $this->gravar->substituir($id, $versao, function () use ($dados, $resgate, $investimento, $delaAntes): void {
+            $resgate ? $this->resgatar($dados) : $this->aplicar($dados);
+            $this->conferirDepois($investimento, $delaAntes);
+        });
+    }
+
+    /**
+     * Desfaz a edição de uma aplicação ou de um resgate com as mesmas conferências da edição.
+     *
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     * @throws \Financeiro\Action\Exception\LancamentoDesatualizadoException
+     */
+    public function desfazerEdicao(int $id, int $versao): Lancamento
+    {
+        /** @var \Financeiro\Model\Entity\Lancamento $lancamento */
+        $lancamento = $this->fetchTable('Financeiro.Lancamentos')->get($id);
+        $investimento = $this->paraMudar($lancamento)['investimento'];
+        $delaAntes = $this->dela($investimento);
+
+        return $this->fetchTable('Financeiro.Lancamentos')->getConnection()->transactional(
+            function () use ($id, $versao, $investimento, $delaAntes): Lancamento {
+                $desfeito = $this->gravar->desfazerEdicao($id, $versao);
+                // A data de antes também não pode ficar antes de um saldo informado.
+                $this->paraMudar($desfeito);
+                $this->conferirDepois($investimento, $delaAntes);
+
+                return $desfeito;
+            },
+        );
+    }
+
+    /**
+     * A aplicação de um aporte ou resgate que ainda muda: sem saldo informado depois dele.
+     *
+     * @return array<string, mixed> ListaDeInvestimentos::detalhe()
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     */
+    private function paraMudar(Lancamento $lancamento): array
+    {
+        $detalhe = $this->aplicacaoDo($lancamento);
+        if ($detalhe === null) {
+            throw new LancamentoRecusadoException('Esta movimentação não é uma aplicação nem um resgate.');
+        }
+        foreach ($detalhe['registros'] as $registro) {
+            if ($registro['tipo'] === TipoLancamento::Rendimento->value && self::depois($registro, $lancamento->data, $lancamento->id)) {
+                throw new LancamentoRecusadoException(sprintf(
+                    'Já tem um saldo informado depois, em %s: exclua esse saldo na tela do investimento antes.',
+                    Formatador::formatarData($registro['data']),
+                ));
+            }
+        }
+
+        return $detalhe;
+    }
+
+    /**
+     * O dinheiro da pessoa que tem parte na aplicação, por conta onde está guardado.
+     *
+     * @return array<int, int>
+     */
+    private function dela(Investimento $investimento): array
+    {
+        return $investimento->pessoa_conta_id === null ? [] : ((new SaldosDasContas())->guardado()[$investimento->pessoa_conta_id] ?? []);
+    }
+
+    /**
+     * Depois de mudar: o saldo da aplicação nunca fica negativo, e o dinheiro da pessoa não
+     * fica negativo onde antes não estava.
+     *
+     * @param array<int, int> $delaAntes self::dela() de antes da mudança.
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     */
+    private function conferirDepois(Investimento $investimento, array $delaAntes): void
+    {
+        foreach ((new ListaDeInvestimentos())->detalhe($investimento->id, $this->hoje)['registros'] as $registro) {
+            if ($registro['saldo'] < 0) {
+                throw new LancamentoRecusadoException('Com este valor, um resgate de depois fica maior que o saldo: mude ou exclua o resgate antes.');
+            }
+        }
+        foreach ($this->dela($investimento) as $onde => $valor) {
+            if ($valor < 0 && $valor < ($delaAntes[$onde] ?? 0)) {
+                throw new LancamentoRecusadoException(self::DELA_JA_USADO);
+            }
+        }
+    }
+
+    /**
      * Exclui uma aplicação ou um resgate; a GravarLancamento guarda o histórico para o Desfazer.
      *
      * @throws \Financeiro\Action\Exception\LancamentoRecusadoException

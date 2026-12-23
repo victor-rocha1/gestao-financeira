@@ -6,6 +6,7 @@ namespace Financeiro\Test\TestCase\Action;
 use Cake\I18n\Date;
 use Cake\TestSuite\TestCase;
 use Financeiro\Action\Exception\EnvioRepetidoException;
+use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\LancarGasto;
 
@@ -103,5 +104,39 @@ class LancarGastoTest extends TestCase
 
         $this->assertSame(0, $this->saldo('inter'));
         $this->assertSame(-3250, $this->saldo('carteira'));
+    }
+
+    /**
+     * HU-36 (A3): gasto de R$ 300,00 em que R$ 100,00 são da mãe. A categoria fica com a sua
+     * parte e a conta dela com o que ela deve; o banco perde o total.
+     */
+    public function testDivididoAParteDelaViraOQueElaDeve(): void
+    {
+        $lancamento = $this->acao()->executar(['valor_centavos' => 30000, 'pessoa_id' => $this->ids['conta_mae'], 'parte_centavos' => 10000] + $this->dados());
+
+        $this->assertSame(30000, $lancamento->valor_total_centavos);
+        $this->assertSame(-30000, $this->saldo('inter'));
+        $this->assertSame(10000, $this->saldo('mae'));
+        $this->assertSame('20000', (string)$this->conexao->execute(
+            'SELECT SUM(valor_centavos) FROM linhas_lancamento WHERE lancamento_id = ? AND categoria_id IS NOT NULL',
+            [$lancamento->id],
+        )->fetchColumn(0));
+    }
+
+    public function testDivisaoRecusada(): void
+    {
+        foreach ([
+            [$this->ids['conta_mae'], 30000, 'A parte dela precisa ser maior que zero e menor que o valor.'],
+            [$this->ids['conta_mae'], 0, 'A parte dela precisa ser maior que zero e menor que o valor.'],
+            [$this->ids['conta_bradesco'], 100, 'Escolha de quem é.'],
+        ] as $indice => [$pessoa, $parte, $mensagem]) {
+            try {
+                $this->acao()->executar(['valor_centavos' => 30000, 'pessoa_id' => $pessoa, 'parte_centavos' => $parte, 'chave_envio' => self::chave(70 + $indice)] + $this->dados());
+                $this->fail('Devia ser recusado.');
+            } catch (LancamentoRecusadoException $recusado) {
+                $this->assertSame($mensagem, $recusado->getMessage());
+            }
+        }
+        $this->assertSame(0, $this->contar('lancamentos'));
     }
 }

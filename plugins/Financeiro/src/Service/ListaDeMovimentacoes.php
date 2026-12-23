@@ -189,15 +189,100 @@ final class ListaDeMovimentacoes
             ->all();
         foreach ($registros as $registro) {
             $quando = $registro->get('criado_em')->setTimezone('America/Sao_Paulo');
-            $historico[] = [
-                'titulo' => $nomes[$registro->get('acao')] ?? (string)$registro->get('acao'),
-                'quando' => Formatador::formatarData(new Date($quando->format('Y-m-d'))) . ', ' . $quando->format('H:i'),
-            ];
+            $quando = Formatador::formatarData(new Date($quando->format('Y-m-d'))) . ', ' . $quando->format('H:i');
+            // A edição diz o que mudou, uma linha por mudança (HU-36).
+            $titulos = $registro->get('acao') === 'editou' && is_array($registro->get('antes')) && is_array($registro->get('depois'))
+                ? $this->mudancas($registro->get('antes'), $registro->get('depois'))
+                : [];
+            foreach ($titulos === [] ? [$nomes[$registro->get('acao')] ?? (string)$registro->get('acao')] : $titulos as $titulo) {
+                $historico[] = ['titulo' => $titulo, 'quando' => $quando];
+            }
         }
         $item = $this->item($lancamento);
         unset($item['grupo']);
 
         return ['lancamento' => $lancamento, 'item' => $item, 'categoria' => $categoria, 'efeitos' => $efeitos, 'historico' => $historico];
+    }
+
+    /**
+     * O que uma edição mudou, como no Figma (Co-movimentac-a-o-detalhes): "Valor alterado de
+     * R$ 82,00 para R$ 90,00", "Descrição adicionada". Usa os retratos do histórico.
+     *
+     * @param array<string, mixed> $antes
+     * @param array<string, mixed> $depois
+     * @return list<string>
+     */
+    private function mudancas(array $antes, array $depois): array
+    {
+        $moeda = fn(mixed $centavos): string => Formatador::formatarMoeda((int)$centavos);
+        $mudou = [];
+        if ($antes['valor_total_centavos'] !== $depois['valor_total_centavos']) {
+            $mudou[] = sprintf('Valor alterado de %s para %s', $moeda($antes['valor_total_centavos']), $moeda($depois['valor_total_centavos']));
+        }
+        if ($antes['data'] !== $depois['data']) {
+            $mudou[] = sprintf('Data alterada de %s para %s', Formatador::formatarData(new Date($antes['data'])), Formatador::formatarData(new Date($depois['data'])));
+        }
+        $mudou[] = match (true) {
+            $antes['descricao'] === $depois['descricao'] => null,
+            $antes['descricao'] === null => 'Descrição adicionada',
+            $depois['descricao'] === null => 'Descrição removida',
+            default => 'Descrição alterada',
+        };
+        if ($antes['parcelas'] !== $depois['parcelas']) {
+            $mudou[] = sprintf('Parcelas alteradas de %dx para %dx', $antes['parcelas'], $depois['parcelas']);
+        }
+        // Mover a compra (HU-36): as mesmas parcelas em outras faturas.
+        $faturas = fn(array $retrato): array => array_column(array_filter($retrato['linhas'], fn(array $linha): bool => ($linha['fatura_id'] ?? null) !== null), 'fatura_id', 'parcela');
+        if ($antes['parcelas'] === $depois['parcelas'] && $faturas($antes) !== $faturas($depois)) {
+            $mudou[] = 'Movida para outra fatura';
+        }
+        $nomeDaConta = fn(int $id): string => $this->contas[$id]->nome ?? 'Conta';
+        $nomeDaCategoria = fn(int $id): string => $this->categorias[$id]->nome ?? 'Categoria';
+        $daPessoa = fn(array $linha): bool => $linha['conta_id'] !== null
+            && ($this->contas[$linha['conta_id']]->tipo ?? null) === TipoConta::Pessoa->value;
+        $daConta = fn(int $sinal): callable => fn(array $linha): bool => $linha['conta_id'] !== null
+            && !$daPessoa($linha)
+            && $linha['valor_centavos'] * $sinal > 0;
+        // Com conta dos dois lados (a transferência, a aplicação), origem e destino.
+        $doisLados = array_filter($depois['linhas'], $daConta(-1)) !== [] && array_filter($depois['linhas'], $daConta(1)) !== [];
+        $partes = [
+            [$doisLados ? 'Origem alterada de %s para %s' : 'Conta alterada de %s para %s', $daConta(-1), 'conta_id', $nomeDaConta, null],
+            [$doisLados ? 'Destino alterado de %s para %s' : 'Conta alterada de %s para %s', $daConta(1), 'conta_id', $nomeDaConta, null],
+            ['Categoria alterada de %s para %s', fn(array $linha): bool => $linha['categoria_id'] !== null, 'categoria_id', $nomeDaCategoria, null],
+            ['De quem é alterado de %s para %s', $daPessoa, 'conta_id', $nomeDaConta, 'Meu'],
+        ];
+        foreach ($partes as [$frase, $filtro, $campo, $nome, $vazio]) {
+            $ids = fn(array $retrato): array => array_values(array_unique(array_map(
+                fn(array $linha): int => (int)$linha[$campo],
+                array_filter($retrato['linhas'], $filtro),
+            )));
+            $eram = $ids($antes);
+            $sao = $ids($depois);
+            sort($eram);
+            sort($sao);
+            if ($eram === $sao) {
+                continue;
+            }
+            $lista = fn(array $de): string => $de === [] ? (string)$vazio : implode(' e ', array_map($nome, $de));
+            if ($vazio === null && ($eram === [] || $sao === [])) {
+                continue;
+            }
+            $mudou[] = sprintf($frase, $lista($eram), $lista($sao));
+        }
+
+        // A parte da pessoa num gasto dividido (HU-36), quando só o valor dela mudou.
+        $parte = fn(array $retrato): array => array_reduce(
+            array_filter($retrato['linhas'], fn(array $linha): bool => $daPessoa($linha) && $linha['guardado_em_conta_id'] === null),
+            fn(array $soma, array $linha): array => [$linha['conta_id'] => ($soma[$linha['conta_id']] ?? 0) + $linha['valor_centavos']] + $soma,
+            [],
+        );
+        $eraDela = $parte($antes);
+        $eDela = $parte($depois);
+        if (count($eDela) === 1 && array_keys($eraDela) === array_keys($eDela) && $eraDela !== $eDela) {
+            $mudou[] = sprintf('Parte de %s alterada de %s para %s', $nomeDaConta((int)key($eDela)), $moeda(current($eraDela)), $moeda(current($eDela)));
+        }
+
+        return array_values(array_filter($mudou));
     }
 
     /**
@@ -611,14 +696,41 @@ final class ListaDeMovimentacoes
                 $aparencia = $principal ?? $categoria;
                 // Compra no cartão: a conta é o cartão; parcelada, o detalhe diz em quantas vezes.
                 $tipo = ($principal->nome ?? 'Gasto') . ($lancamento->parcelas > 1 ? ", em {$lancamento->parcelas}x" : '');
+                // Dividido com uma pessoa (HU-36): é seu, com a parte dela, que ela deve.
+                $dividido = $pessoa === null ? null : Formatador::formatarMoeda($delas[$pessoa->nome] ?? 0) . ' de ' . $pessoa->nome;
 
                 return [
+                    'marca' => null,
+                    'parte' => $dividido,
                     'titulo' => $categoria->nome ?? 'Gasto',
                     'detalhe' => $comDescricao($tipo),
                     'valor' => -$total,
                     'icone' => $aparencia?->icone ?? 'tag',
                     'cor' => (CorCategoria::tryFrom((string)$aparencia?->cor) ?? CorCategoria::Cinza)->value,
                     'grupo' => 'gasto',
+                ] + $item;
+            case TipoLancamento::Estorno->value:
+            case TipoLancamento::Reembolso->value:
+                // HU-36: o estorno e o reembolso de um gasto seu abatem a categoria (não são
+                // receita); o reembolso de uma pessoa abate o que ela deve.
+                $estorno = $lancamento->tipo === TipoLancamento::Estorno->value;
+                $nome = $estorno ? 'Estorno' : 'Reembolso';
+                if ($categoria !== null) {
+                    return [
+                        'titulo' => $descricao ?? $nome,
+                        'detalhe' => "$nome. " . $categoria->nome,
+                        'icone' => 'arrow-u-up-left',
+                        'cor' => 'petroleo',
+                        'grupo' => 'gasto',
+                    ] + $item;
+                }
+
+                return [
+                    'titulo' => $descricao ?? ($pessoa === null ? 'Reembolso' : "{$pessoa->nome} devolveu"),
+                    'detalhe' => 'Reembolso',
+                    'marca' => null,
+                    'icone' => 'arrow-u-up-left',
+                    'cor' => 'petroleo',
                 ] + $item;
             case TipoLancamento::Receita->value:
                 return [

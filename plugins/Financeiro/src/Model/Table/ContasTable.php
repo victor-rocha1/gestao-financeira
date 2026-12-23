@@ -160,6 +160,37 @@ class ContasTable extends Table
     }
 
     /**
+     * Se a conta existe no perfil aberto, é de uma pessoa e não está arquivada (HU-36: com quem
+     * se divide um gasto e quem devolve).
+     */
+    public function pessoaAtiva(mixed $id): bool
+    {
+        if (!is_numeric($id)) {
+            return false;
+        }
+
+        return $this->exists([
+            $this->aliasField('id') => (int)$id,
+            $this->aliasField('tipo') => TipoConta::Pessoa->value,
+            $this->aliasField('arquivada_em') . ' IS' => null,
+        ]);
+    }
+
+    /**
+     * As pessoas ativas, na ordem de cadastro: com quem se divide um gasto (HU-36).
+     *
+     * @param \Cake\ORM\Query\SelectQuery $query
+     * @return \Cake\ORM\Query\SelectQuery
+     */
+    public function findPessoas(SelectQuery $query): SelectQuery
+    {
+        return $query->where([
+            $this->aliasField('tipo') => TipoConta::Pessoa->value,
+            $this->aliasField('arquivada_em') . ' IS' => null,
+        ])->orderBy([$this->aliasField('id') => 'ASC']);
+    }
+
+    /**
      * Bancos e carteira ativos: as contas que aparecem na lista e guardam o dinheiro da pessoa.
      *
      * @param \Cake\ORM\Query\SelectQuery $query

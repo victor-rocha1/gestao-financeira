@@ -68,7 +68,7 @@ final class Relatorio
         return [
             'mes' => $mes,
             'anterior' => $anterior,
-            'vazio' => $doMes['receitas'] === 0 && $doMes['despesas'] === 0 && $ajuste === 0,
+            'vazio' => $doMes['receitas'] === 0 && $doMes['despesas'] === 0 && $ajuste === 0 && array_filter(array_column($itens, 'valor')) === [],
             'receitas' => $doMes['receitas'],
             'despesas' => $doMes['despesas'],
             'meses' => $meses,
@@ -115,15 +115,18 @@ final class Relatorio
         foreach ($gastos as $id => $porMes) {
             $valor = array_sum($porMes);
             if (isset($categorias[$id]) && $valor > 0) {
-                // Arredonda meio para cima, sem float.
-                $itens[] = ['categoria' => $categorias[$id], 'valor' => $valor, 'porcentagem' => intdiv(200 * $valor + $despesas, 2 * $despesas)];
+                $itens[] = ['categoria' => $categorias[$id], 'valor' => $valor];
             }
         }
+        // Sobre o que as categorias da lista somam: a que ficou negativa por um estorno (HU-36)
+        // não entra. Arredonda meio para cima, sem float.
+        $soma = array_sum(array_column($itens, 'valor'));
+        $itens = array_map(fn(array $item): array => $item + ['porcentagem' => intdiv(200 * $item['valor'] + $soma, 2 * $soma)], $itens);
         usort($itens, fn(array $a, array $b): int => $b['valor'] <=> $a['valor']);
 
         return [
             'ano' => $ano,
-            'vazio' => $receitas === 0 && $despesas === 0,
+            'vazio' => $receitas === 0 && $despesas === 0 && $gastos === [],
             'receitas' => $receitas,
             'despesas' => $despesas,
             'sobra' => $receitas - $despesas,

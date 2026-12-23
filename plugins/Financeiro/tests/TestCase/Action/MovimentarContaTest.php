@@ -245,4 +245,119 @@ class MovimentarContaTest extends TestCase
         $this->assertSame('Ajuste de saldo', $nome);
         $this->assertSame(500, $this->saldo('carteira'));
     }
+
+    /**
+     * HU-36 (A2): editar a transferência troca a conta de destino e o valor; o destino antigo
+     * recebe o valor de volta.
+     */
+    public function testEditarTransferenciaTrocaAContaEDevolveAAntiga(): void
+    {
+        $transferencia = $this->movimentar->transferir($this->base(20000, [
+            'origem_id' => $this->ids['conta_inter'],
+            'destino_id' => $this->ids['conta_bradesco'],
+        ]));
+
+        $editada = $this->movimentar->editar($transferencia->id, 1, 'transferir', [
+            'valor_centavos' => 25000,
+            'origem_id' => $this->ids['conta_inter'],
+            'destino_id' => $this->ids['conta_carteira'],
+            'data' => new Date('2027-05-13'),
+            'descricao' => 'Saque',
+        ]);
+
+        $this->assertSame($transferencia->id, $editada->id);
+        $this->assertSame(2, $editada->versao);
+        $this->assertSame(75000, $this->saldo('inter'));
+        $this->assertSame(30000, $this->saldo('bradesco'));
+        $this->assertSame(25000, $this->saldo('carteira'));
+        $this->assertSame('2027-05-13', $editada->data->format('Y-m-d'));
+        $this->assertSame(3, $this->contar('lancamentos'));
+    }
+
+    /**
+     * A retirada editada vai até o disponível contando sem ela: a mãe tinha R$ 300,00 no Bradesco.
+     */
+    public function testEditarRetiradaContaODisponivelSemEla(): void
+    {
+        $retirada = $this->movimentar->retirada($this->base(10000, [
+            'conta_id' => $this->ids['conta_bradesco'],
+            'destino_id' => $this->ids['conta_mae'],
+            'pessoa_id' => $this->ids['conta_mae'],
+        ]));
+        $dados = [
+            'conta_id' => $this->ids['conta_bradesco'],
+            'destino_id' => $this->ids['conta_mae'],
+            'pessoa_id' => $this->ids['conta_mae'],
+            'data' => new Date('2027-05-14'),
+            'descricao' => null,
+        ];
+
+        try {
+            $this->movimentar->editar($retirada->id, 1, 'retirada', ['valor_centavos' => 30001] + $dados);
+            $this->fail('Devia ser recusado.');
+        } catch (LancamentoRecusadoException $recusado) {
+            $this->assertSame('Maior que o disponível: R$ 300,00 dela nesta conta.', $recusado->getMessage());
+        }
+        // Recusado, nada mudou: a retirada continua com R$ 100,00 e à vista nos cálculos.
+        $this->assertSame(20000, $this->saldo('bradesco'));
+        $this->assertSame(1, (int)$this->conexao->execute('SELECT versao FROM lancamentos WHERE id = ? AND deleted_at IS NULL', [$retirada->id])->fetchColumn(0));
+
+        $this->movimentar->editar($retirada->id, 1, 'retirada', ['valor_centavos' => 30000] + $dados);
+        $this->assertSame(0, $this->saldo('bradesco'));
+    }
+
+    /**
+     * A entrada que era sua passa a ser da mãe: deixa de ser receita.
+     */
+    public function testEditarEntradaDeMinhaParaDaMae(): void
+    {
+        $entrada = $this->movimentar->entrada($this->base(5000, ['conta_id' => $this->ids['conta_inter'], 'categoria_id' => $this->ids['categoria_salario']]));
+
+        $this->movimentar->editar($entrada->id, 1, 'entrada', [
+            'valor_centavos' => 5000,
+            'conta_id' => $this->ids['conta_inter'],
+            'categoria_id' => null,
+            'pessoa_id' => $this->ids['conta_mae'],
+            'data' => new Date('2027-05-14'),
+            'descricao' => null,
+        ]);
+
+        $this->assertSame('movimento_terceiro', $this->tipo($entrada->id));
+        $this->assertSame(-100000, $this->categoria('salario'));
+        $this->assertSame(['total' => 135000, 'daPessoa' => 35000, 'seu' => 100000], $this->topo());
+    }
+
+    /**
+     * O ajuste editado refaz a diferença com o saldo do banco, contando sem ele.
+     */
+    public function testEditarAjusteRefazADiferenca(): void
+    {
+        $ajuste = $this->movimentar->ajustar([
+            'conta_id' => $this->ids['conta_inter'],
+            'saldo_centavos' => 110000,
+            'motivo' => 'Rendimento da conta',
+            'descricao' => null,
+            'data' => new Date('2027-05-14'),
+            'chave_envio' => self::chave(60),
+        ]);
+
+        $editado = $this->movimentar->editar($ajuste->id, 1, 'ajustar', [
+            'conta_id' => $this->ids['conta_inter'],
+            'saldo_centavos' => 115000,
+            'motivo' => 'Rendimento da conta de maio',
+            'descricao' => null,
+            'data' => new Date('2027-05-14'),
+        ]);
+
+        $this->assertSame(15000, $editado->valor_total_centavos);
+        $this->assertSame('Rendimento da conta de maio', $editado->descricao);
+        $this->assertSame(115000, $this->saldo('inter'));
+        $this->assertSame(-15000, $this->categoria('ajuste'));
+    }
+
+    public function testEditarComOperacaoDesconhecidaERecusado(): void
+    {
+        $this->expectException(LancamentoRecusadoException::class);
+        $this->movimentar->editar(1, 1, 'gastar', []);
+    }
 }

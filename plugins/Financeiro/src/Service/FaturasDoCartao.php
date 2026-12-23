@@ -134,6 +134,34 @@ final class FaturasDoCartao
     }
 
     /**
+     * Até onde vai a navegação das faturas (HU-36): da primeira fatura com movimento (sem
+     * nenhuma, a do mês do cadastro) até a última com parcela. A aberta hoje sempre entra.
+     *
+     * @return array{primeira: \Cake\I18n\Date, ultima: \Cake\I18n\Date}
+     */
+    public function limites(Cartao $cartao, Date $hoje): array
+    {
+        $aberta = $this->faturaAberta($cartao, $hoje);
+        $comMovimento = array_keys(array_filter(
+            $this->movimentos($cartao),
+            fn(array $fatura): bool => $fatura['total'] !== 0 || $fatura['pago'] !== 0 || $fatura['rolado'] !== 0,
+        ));
+        if ($comMovimento === []) {
+            $cadastro = $cartao->get('created_at');
+            $primeira = $cadastro === null ? $aberta : $this->ciclo($cartao)->faturaDaCompra(new Date($cadastro->format('Y-m-d')));
+
+            return ['primeira' => $primeira->lessThan($aberta) ? $primeira : $aberta, 'ultima' => $aberta];
+        }
+        $primeira = new Date($comMovimento[0]);
+        $ultima = new Date($comMovimento[count($comMovimento) - 1]);
+
+        return [
+            'primeira' => $primeira->lessThan($aberta) ? $primeira : $aberta,
+            'ultima' => $ultima->greaterThan($aberta) ? $ultima : $aberta,
+        ];
+    }
+
+    /**
      * A fatura que recebe as compras de hoje.
      */
     public function faturaAberta(Cartao $cartao, Date $hoje): Date

@@ -103,6 +103,10 @@ return function (RouteBuilder $routes): void {
         $rotas->post('/cartoes/{id}/faturas/{mes}/compras/{compra}/excluir', $cartoes + ['action' => 'excluirCompra'])
             ->setPatterns($compra)
             ->setPass(['id', 'mes', 'compra']);
+        // Mover a compra para outra fatura aberta (HU-36), só por POST.
+        $rotas->post('/cartoes/{id}/faturas/{mes}/compras/{compra}/mover', $cartoes + ['action' => 'moverCompra'])
+            ->setPatterns($compra)
+            ->setPass(['id', 'mes', 'compra']);
 
         // Investimentos (HU-21): a lista, o cadastro e a edição. As ações, só por POST.
         $investimentos = ['controller' => 'Investimentos', 'perfil' => 'pessoal'];
@@ -184,6 +188,12 @@ return function (RouteBuilder $routes): void {
         $rotas->post('/movimentacoes/{id}/excluir', $movimentacoes + ['action' => 'excluir'])
             ->setPatterns(['id' => '[0-9]+'])
             ->setPass(['id']);
+        // Recebi de volta (HU-36): o estorno, o reembolso e a parte devolvida de um gasto.
+        $rotas->connect('/movimentacoes/{id}/devolver', $movimentacoes + ['action' => 'devolver'], [
+            '_method' => ['GET', 'POST'],
+            'id' => '[0-9]+',
+            'pass' => ['id'],
+        ]);
 
         // Lançar gasto (HU-09) e o Desfazer do aviso, só por POST.
         $lancamentos = ['controller' => 'Lancamentos', 'perfil' => 'pessoal'];

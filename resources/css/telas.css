@@ -776,6 +776,17 @@
     color: var(--cor-texto);
 }
 
+/* Mover a compra para outra fatura (HU-36): a fatura e o botão na mesma linha */
+.compra__mover {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.compra__mover > .campo {
+    flex: 1 1 auto;
+}
+
 @media (max-width: 767.98px) {
     .gaveta {
         width: 100vw;

@@ -78,8 +78,8 @@ final class OrcamentoDoMes
      */
     private static function uso(int $gasto, int $limite): array
     {
-        // Arredonda meio para cima, sem float.
-        $porcentagem = intdiv(200 * $gasto + $limite, 2 * $limite);
+        // Arredonda meio para cima, sem float. Um estorno maior que o gasto do mês (HU-36) é 0%.
+        $porcentagem = intdiv(200 * max(0, $gasto) + $limite, 2 * $limite);
 
         return [
             'gasto' => $gasto,

@@ -12,6 +12,7 @@ use Financeiro\Action\CadastrarCartao;
 use Financeiro\Action\ConferirFatura;
 use Financeiro\Action\EditarCompraNoCartao;
 use Financeiro\Action\Exception\EnvioRepetidoException;
+use Financeiro\Action\Exception\LancamentoDesatualizadoException;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\LancarCompraNoCartao;
@@ -94,11 +95,25 @@ class CartoesController extends AppController
      *
      * @param string $id
      * @param string $mes AAAA-MM (a rota só aceita esse formato).
-     * @return void
+     * @return \Cake\Http\Response|null
      */
-    public function fatura(string $id, string $mes): void
+    public function fatura(string $id, string $mes): ?Response
     {
-        $this->set($this->dadosDaFatura($this->cartao($id), $mes));
+        $cartao = $this->cartao($id);
+        $limites = (new FaturasDoCartao())->limites($cartao, Date::today());
+        $data = new Date($mes . '-01');
+        // Fora da navegação (HU-36), vai para a fatura mais próxima dentro dela.
+        $perto = match (true) {
+            $data->lessThan($limites['primeira']) => $limites['primeira'],
+            $data->greaterThan($limites['ultima']) => $limites['ultima'],
+            default => null,
+        };
+        if ($perto !== null) {
+            return $this->redirect(self::LISTA . "/{$cartao->id}/faturas/" . $perto->format('Y-m'));
+        }
+        $this->set($this->dadosDaFatura($cartao, $mes));
+
+        return null;
     }
 
     /**
@@ -113,10 +128,50 @@ class CartoesController extends AppController
     public function compra(string $id, string $mes, string $compra): void
     {
         $cartao = $this->cartao($id);
+        $hoje = Date::today();
+        $detalhe = $this->compraDaFatura($cartao, $mes, $compra);
         $this->set(array_merge($this->dadosDaFatura($cartao, $mes), [
-            'detalhe' => $this->compraDaFatura($cartao, $mes, $compra),
+            'detalhe' => $detalhe + [
+                'destinos' => (new EditarCompraNoCartao(new GravarLancamento($hoje, $this->usuarioId()), $hoje))->destinos($detalhe['lancamento']->id),
+            ],
         ]));
         $this->render('fatura');
+    }
+
+    /**
+     * Move a compra para outra fatura aberta (HU-36: o banco atrasou o lançamento), com as
+     * parcelas que não estão travadas. Volta para a fatura de destino com o Desfazer.
+     *
+     * @param string $id
+     * @param string $mes AAAA-MM
+     * @param string $compra
+     * @return \Cake\Http\Response
+     */
+    public function moverCompra(string $id, string $mes, string $compra): Response
+    {
+        $this->request->allowMethod('post');
+        $cartao = $this->cartao($id);
+        $detalhe = $this->compraDaFatura($cartao, $mes, $compra);
+        $lancamento = $detalhe['lancamento'];
+        $hoje = Date::today();
+        $para = (string)$this->request->getData('para');
+        try {
+            if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $para) !== 1) {
+                throw new LancamentoRecusadoException(EditarCompraNoCartao::OUTRA_FATURA);
+            }
+            (new EditarCompraNoCartao(new GravarLancamento($hoje, $this->usuarioId()), $hoje))
+                ->mover($lancamento->id, (int)$this->request->getData('versao'), new Date($para . '-01'));
+        } catch (LancamentoRecusadoException | LancamentoDesatualizadoException $recusado) {
+            $this->Flash->erro($recusado->getMessage());
+
+            return $this->redirect($detalhe['endereco']);
+        }
+        $destino = new Date($para . '-01');
+        $this->Flash->sucesso('Compra movida para a fatura de ' . Formatador::nomeDoMes($destino) . '.', [
+            'params' => ['desfazer' => '/pessoal/lancamentos/' . $lancamento->id . '/desfazer-edicao'],
+        ]);
+
+        return $this->redirect(self::LISTA . "/{$cartao->id}/faturas/$para");
     }
 
     /**
@@ -260,6 +315,11 @@ class CartoesController extends AppController
     public function conferir(string $id, string $mes): Response
     {
         $cartao = $this->cartao($id);
+        $limites = (new FaturasDoCartao())->limites($cartao, Date::today());
+        $data = new Date($mes . '-01');
+        if ($data->lessThan($limites['primeira']) || $data->greaterThan($limites['ultima'])) {
+            throw new NotFoundException();
+        }
         try {
             (new ConferirFatura())->executar($cartao->id, new Date($mes . '-01'), (string)$this->request->getData('total'));
         } catch (LancamentoRecusadoException $recusado) {
@@ -458,7 +518,14 @@ class CartoesController extends AppController
     {
         $faturas = new FaturasDoCartao();
         $data = new Date($mes . '-01');
-        $linha = $faturas->linhaDoTempo($cartao, $data, Date::today());
+        $hoje = Date::today();
+        // Só os meses dentro da navegação (HU-36).
+        $limites = $faturas->limites($cartao, $hoje);
+        $linha = array_values(array_filter(
+            $faturas->linhaDoTempo($cartao, $data, $hoje),
+            fn(array $item): bool => !$item['mes']->lessThan($limites['primeira']) && !$item['mes']->greaterThan($limites['ultima']),
+        ));
+        $fatura = $faturas->fatura($cartao, $data, $hoje);
 
         return [
             'titulo' => 'Fatura de ' . Formatador::nomeDoMes($data),
@@ -468,7 +535,7 @@ class CartoesController extends AppController
             'cartao' => $cartao,
             'cartoes' => (new ListaDeCartoes())->ativos(),
             'linha' => $linha,
-            'fatura' => $linha[2],
+            'fatura' => $fatura,
             'compras' => $faturas->compras($cartao, $data),
             'detalhe' => null,
             'edicao' => null,

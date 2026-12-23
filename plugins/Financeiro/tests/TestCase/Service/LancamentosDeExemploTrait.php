@@ -71,6 +71,23 @@ trait LancamentosDeExemploTrait
         ])->id;
     }
 
+    /**
+     * O dinheiro de um gasto que voltou (HU-36): a categoria perde o valor no mês.
+     */
+    protected function estorno(int $categoria, int $centavos, string $data): int
+    {
+        return $this->gravar()->criar([
+            'chave_envio' => self::chave($this->envio++),
+            'tipo' => 'estorno',
+            'data' => $data,
+            'valor_total_centavos' => $centavos,
+            'linhas' => [
+                ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => $centavos],
+                ['categoria_id' => $categoria, 'valor_centavos' => -$centavos, 'competencia' => substr($data, 0, 8) . '01'],
+            ],
+        ])->id;
+    }
+
     protected function excluir(int $lancamento): void
     {
         $this->conexao->update('lancamentos', ['deleted_at' => '2027-05-14 10:00:00'], ['id' => $lancamento]);

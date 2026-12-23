@@ -8,7 +8,7 @@
  * @var \App\View\AppView $this
  * @var \Financeiro\Model\Entity\Cartao $cartao
  * @var array<\Financeiro\Model\Entity\Cartao> $cartoes Os cartões ativos, para as abas.
- * @var list<array<string, mixed>> $linha FaturasDoCartao::linhaDoTempo(), com a fatura no meio.
+ * @var list<array<string, mixed>> $linha FaturasDoCartao::linhaDoTempo() dentro dos limites (HU-36).
  * @var array<string, mixed> $fatura A fatura aberta na tela.
  * @var list<array<string, mixed>> $compras FaturasDoCartao::compras()
  * @var array<string, mixed>|null $detalhe A compra na gaveta (HU-20).
@@ -86,8 +86,8 @@ $conferir = $this->Form->create(null, ['url' => $endereco . $mes . '/conferir', 
 
     <nav class="faixa-faturas" aria-label="Faturas de outros meses">
         <ol class="faixa-faturas__lista">
-            <?php foreach ($linha as $posicao => $item) : ?>
-                <li class="faixa-faturas__item<?= in_array($posicao, [0, count($linha) - 1], true) ? ' faixa-faturas__item--longe' : '' ?>">
+            <?php foreach ($linha as $item) : ?>
+                <li class="faixa-faturas__item<?= abs($item['mes']->diffInMonths($fatura['mes'], false)) === 2 ? ' faixa-faturas__item--longe' : '' ?>">
                     <a class="faixa-faturas__mes" href="<?= h($this->Url->build($endereco . $item['mes']->format('Y-m'))) ?>"<?= $item['mes']->equals($fatura['mes']) ? ' aria-current="page"' : '' ?>>
                         <span class="faixa-faturas__nome"><?= h(mb_convert_case(Formatador::nomeDoMes($item['mes']), MB_CASE_TITLE)) ?></span>
                         <span class="faixa-faturas__valor"><?= h($moeda($item['total'])) ?></span>

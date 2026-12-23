@@ -2,21 +2,34 @@
 /**
  * Detalhe de uma movimentação na gaveta (HU-12; Figma: Co-movimentac-a-o-detalhes,
  * Ce-movimentac-a-o-detalhes e Co-excluir-movimentac-a-o): o valor, os dados, o histórico de
- * alterações, Editar (só o gasto simples) e Excluir, que pede confirmação mostrando o efeito
+ * alterações, Editar (o gasto simples e, desde a HU-36, os outros tipos que se editam aqui),
+ * Recebi de volta (o gasto e a compra, HU-36) e Excluir, que pede confirmação mostrando o efeito
  * no saldo antes.
  *
  * @var \App\View\AppView $this
  * @var array<string, mixed> $detalhe ListaDeMovimentacoes::detalhe()
- * @var bool $editavel
+ * @var string|null $editavel Como se edita (TelaDeMovimentacoes::forma()); nulo: não se edita.
  * @var array<string, string>|null $outraTela Saldo de investimento ou compra no cartão: sai pela tela dele.
  * @var string $lista
  */
 use App\Apoio\Formatador;
+use Financeiro\Enum\TipoLancamento;
 
 $lancamento = $detalhe['lancamento'];
 $item = $detalhe['item'];
 $endereco = $lista . '/' . $lancamento->id;
-$gasto = $editavel;
+$gasto = $editavel === 'gasto';
+// O gasto e a compra no cartão recebem de volta o estorno ou a parte da pessoa (HU-36).
+$devolve = in_array($lancamento->tipo, [TipoLancamento::Gasto->value, TipoLancamento::CompraCartao->value], true);
+$editar = [
+    'gasto' => 'Editar gasto',
+    'transferir' => 'Editar transferência',
+    'entrada' => 'Editar entrada',
+    'retirada' => 'Editar retirada',
+    'ajustar' => 'Editar ajuste',
+    'aplicar' => 'Editar aplicação',
+    'resgatar' => 'Editar resgate',
+];
 $botao = fn(array $dados): string => $this->element('botao', $dados + [
     'variacao' => 'principal',
     'icone' => null,
@@ -27,6 +40,9 @@ $botao = fn(array $dados): string => $this->element('botao', $dados + [
     'carregando' => false,
     'atributos' => [],
 ]);
+$recebiDeVolta = fn(): string => $devolve
+    ? $botao(['texto' => 'Recebi de volta', 'variacao' => 'secundario', 'icone' => 'arrow-u-up-left', 'url' => $endereco . '/devolver'])
+    : '';
 $linha = fn(array $dados): string => $this->element('linha', $dados + [
     'descricao' => null,
     'icone' => null,
@@ -71,11 +87,15 @@ ob_start();
     <?php if ($outraTela !== null) : ?>
         <p class="formulario__ajuda"><?= h($outraTela['ajuda']) ?></p>
         <div class="detalhe__acoes">
+            <?= $recebiDeVolta() ?>
             <?= $botao(['texto' => $outraTela['botao'], 'variacao' => 'secundario', 'icone' => $outraTela['icone'], 'url' => $outraTela['url']]) ?>
         </div>
     <?php else : ?>
-    <?php if (!$editavel) : ?>
+    <?php if ($editavel === null) : ?>
         <p class="formulario__ajuda">Para corrigir, exclua e lance de novo.</p>
+    <?php endif; ?>
+    <?php if ($devolve) : ?>
+        <div class="detalhe__acoes"><?= $recebiDeVolta() ?></div>
     <?php endif; ?>
 
     <div class="detalhe__acoes">
@@ -90,8 +110,8 @@ ob_start();
                 'x-on:click' => 'abrir',
             ],
         ]) ?>
-        <?php if ($editavel) : ?>
-            <?= $botao(['texto' => 'Editar gasto', 'icone' => 'pencil-simple', 'url' => $endereco . '/editar']) ?>
+        <?php if ($editavel !== null) : ?>
+            <?= $botao(['texto' => $editar[$editavel], 'icone' => 'pencil-simple', 'url' => $endereco . '/editar']) ?>
         <?php endif; ?>
     </div>
     <?php endif; ?>

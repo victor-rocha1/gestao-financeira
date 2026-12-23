@@ -169,4 +169,23 @@ class LancarCompraNoCartaoTest extends TestCase
         }
         $this->assertSame(0, $this->contar('lancamentos'));
     }
+
+    /**
+     * HU-36 (A3): compra de R$ 300,00 em 3x em que R$ 100,00 são da mãe. Cada parcela vai
+     * inteira para a fatura, a categoria fica só com a sua parte, e a mãe deve os R$ 100,00.
+     */
+    public function testParceladaDivididaComAMae(): void
+    {
+        $lancamento = $this->acao()->executar($this->compra([
+            'valor_centavos' => 30000,
+            'parcelas' => 3,
+            'pessoa_id' => $this->ids['conta_mae'],
+            'parte_centavos' => 10000,
+        ]));
+
+        $categoria = array_values(array_filter($this->linhas($lancamento->id), fn(array $linha): bool => $linha['categoria_id'] !== null));
+        $this->assertSame(['6666', '6667', '6667'], array_column($categoria, 'valor_centavos'));
+        $this->assertSame(10000, $this->saldo('mae'));
+        $this->assertSame('-30000', (string)$this->conexao->execute('SELECT SUM(valor_centavos) FROM linhas_lancamento WHERE conta_id = ?', [$this->contaDoCartao])->fetchColumn(0));
+    }
 }

@@ -18,6 +18,7 @@ use Financeiro\Model\Entity\Conta;
  * - Reservado: as reservas ativas na conta.
  * - Seu, sem destino: o saldo menos a parte da pessoa e o reservado.
  * - Topo: a soma dos bancos e da carteira ativos, a parte das pessoas neles e o que sobra.
+ * - O que a pessoa deve (HU-36): a parte dela nos gastos divididos, menos o que devolveu.
  */
 final class SaldosDasContas
 {
@@ -30,7 +31,7 @@ final class SaldosDasContas
      *     daPessoa: int,
      *     seu: int,
      *     reservas: list<array{reserva: \Financeiro\Model\Entity\Reserva, conta: \Financeiro\Model\Entity\Conta}>,
-     *     pessoas: list<array{conta: \Financeiro\Model\Entity\Conta, guardado: list<array{conta: \Financeiro\Model\Entity\Conta, valor: int}>, total: int}>,
+     *     pessoas: list<array{conta: \Financeiro\Model\Entity\Conta, guardado: list<array{conta: \Financeiro\Model\Entity\Conta, valor: int}>, total: int, deve: int}>,
      *     arquivadas: list<\Financeiro\Model\Entity\Conta>
      * }
      */
@@ -40,6 +41,7 @@ final class SaldosDasContas
         $todas = $this->fetchTable('Financeiro.Contas')->find()->orderBy(['Contas.id' => 'ASC'])->all()->indexBy('id')->toArray();
         $saldos = $this->saldos();
         $guardado = $this->guardado();
+        $devem = $this->devem();
         /** @var list<\Financeiro\Model\Entity\Reserva> $reservas */
         $reservas = $this->fetchTable('Financeiro.Reservas')->find()
             ->where(['Reservas.encerrada_em IS' => null])
@@ -85,7 +87,12 @@ final class SaldosDasContas
                     $onde[] = ['conta' => $todas[$id], 'valor' => $valor];
                 }
             }
-            $pessoas[] = ['conta' => $conta, 'guardado' => $onde, 'total' => array_sum(array_column($onde, 'valor'))];
+            $pessoas[] = [
+                'conta' => $conta,
+                'guardado' => $onde,
+                'total' => array_sum(array_column($onde, 'valor')),
+                'deve' => $devem[$conta->id] ?? 0,
+            ];
         }
 
         return [
@@ -197,6 +204,40 @@ final class SaldosDasContas
         }
 
         return $saldos;
+    }
+
+    /**
+     * O que uma pessoa te deve (HU-36): a parte dela nos gastos divididos, menos o que ela já
+     * devolveu. São as linhas da conta dela sem "guardado em"; as outras são o dinheiro dela
+     * guardado com você.
+     */
+    public function aReceber(int $pessoaId): int
+    {
+        return $this->devem()[$pessoaId] ?? 0;
+    }
+
+    /**
+     * O que cada pessoa te deve, pelas linhas da conta dela sem "guardado em".
+     *
+     * @return array<int, int> Conta da pessoa => centavos.
+     */
+    private function devem(): array
+    {
+        $query = $this->linhas()
+            ->innerJoinWith('Contas', fn(SelectQuery $contas) => $contas->where(['Contas.tipo' => TipoConta::Pessoa->value]))
+            ->where(['LinhasLancamento.guardado_em_conta_id IS' => null]);
+        $resultado = $query
+            ->select(['pessoa' => 'LinhasLancamento.conta_id', 'valor' => $query->func()->sum('LinhasLancamento.valor_centavos')])
+            ->groupBy(['LinhasLancamento.conta_id'])
+            ->disableHydration()
+            ->all();
+
+        $devem = [];
+        foreach ($resultado as $linha) {
+            $devem[(int)$linha['pessoa']] = (int)$linha['valor'];
+        }
+
+        return $devem;
     }
 
     /**

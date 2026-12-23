@@ -34,6 +34,7 @@ export default () => ({
         this.pagarCom = marcado ? marcado.value : 'conta';
         this.mostrar();
         this.mostrarPagamento();
+        this.mostrarParte();
         this.atualizarParcelas();
         this.atualizarPrevia();
         this.avisarSemInternet = () => this.mostrarSemInternet(!navigator.onLine);
@@ -63,6 +64,17 @@ export default () => ({
         if (['pagar_com', 'cartao_id', 'parcelas', 'data'].includes(evento.target.name)) {
             this.atualizarPrevia();
         }
+        if (evento.target.name === 'de_quem') {
+            this.mostrarParte();
+        }
+    },
+
+    // "A parte dela" só aparece com o gasto dividido (HU-36).
+    mostrarParte() {
+        const deQuem = this.$root.elements.namedItem('de_quem');
+        this.$root.querySelectorAll('[data-parte]').forEach((bloco) => {
+            bloco.hidden = !deQuem || deQuem.value === 'meu';
+        });
     },
 
     mostrarPagamento() {

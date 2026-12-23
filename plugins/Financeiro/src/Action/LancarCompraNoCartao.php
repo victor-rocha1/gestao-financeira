@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Financeiro\Action;
 
 use App\Apoio\Dinheiro;
+use Cake\I18n\Date;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Enum\TipoLancamento;
@@ -44,6 +45,16 @@ final class LancarCompraNoCartao
             throw new LancamentoRecusadoException('Cada parcela precisa de pelo menos um centavo.');
         }
         $cartao = $this->cartao($compra['cartao_id']);
+        $pessoa = $compra['pessoa_id'] ?? null;
+        if ($pessoa !== null) {
+            $parte = (int)($compra['parte_centavos'] ?? 0);
+            if ($parte <= 0 || $parte >= $compra['valor_centavos']) {
+                throw new LancamentoRecusadoException('A parte dela precisa ser maior que zero e menor que o valor.');
+            }
+            if (!$this->fetchTable('Financeiro.Contas')->pessoaAtiva($pessoa)) {
+                throw new LancamentoRecusadoException('Escolha de quem é.');
+            }
+        }
 
         /** @var \Financeiro\Model\Entity\Lancamento */
         return $this->fetchTable('Financeiro.Faturas')->getConnection()->transactional(
@@ -92,20 +103,50 @@ final class LancarCompraNoCartao
         $meses = $ciclo->faturasDasParcelas($data, $compra['parcelas']);
         /** @var \Financeiro\Model\Table\FaturasTable $faturas */
         $faturas = $this->fetchTable('Financeiro.Faturas');
-        $linhas = [];
-        foreach (Dinheiro::dividir($compra['valor_centavos'], $compra['parcelas']) as $indice => $valor) {
-            $parcela = $parcelado ? $indice + 1 : null;
-            $linhas[] = [
-                'categoria_id' => $compra['categoria_id'],
-                'valor_centavos' => $valor,
-                'competencia' => $data->firstOfMonth()->addMonths($indice),
-                'parcela' => $parcela,
-            ];
+        $valores = Dinheiro::dividir($compra['valor_centavos'], $compra['parcelas']);
+        $pessoa = $compra['pessoa_id'] ?? null;
+        $parte = $pessoa === null ? 0 : (int)$compra['parte_centavos'];
+        $linhas = self::linhasDaCategoria($compra['categoria_id'], $data, $valores, $parte, $parcelado);
+        foreach ($valores as $indice => $valor) {
             $linhas[] = [
                 'conta_id' => $cartao->conta_id,
                 'valor_centavos' => -$valor,
                 'fatura_id' => $faturas->garantir($cartao, $meses[$indice])->id,
-                'parcela' => $parcela,
+                'parcela' => $parcelado ? $indice + 1 : null,
+            ];
+        }
+        // A parte da pessoa (HU-36) é o que ela deve, de uma vez, fora das parcelas.
+        if ($pessoa !== null) {
+            $linhas[] = ['conta_id' => $pessoa, 'valor_centavos' => $parte];
+        }
+
+        return $linhas;
+    }
+
+    /**
+     * As linhas da categoria, uma por parcela no mês dela. Com parte de outra pessoa (HU-36),
+     * cada parcela perde a sua fração dela; parcela que fica sem nada não tem linha.
+     *
+     * @param list<int> $valores O valor de cada parcela no cartão.
+     * @return list<array<string, mixed>>
+     */
+    public static function linhasDaCategoria(int $categoriaId, Date $data, array $valores, int $parte, bool $parcelado): array
+    {
+        $dela = Dinheiro::dividir($parte, count($valores));
+        $linhas = [];
+        foreach ($valores as $indice => $valor) {
+            $minha = $valor - $dela[$indice];
+            if ($minha < 0) {
+                throw new LancamentoRecusadoException('A parte dela ficaria maior que uma parcela.');
+            }
+            if ($minha === 0) {
+                continue;
+            }
+            $linhas[] = [
+                'categoria_id' => $categoriaId,
+                'valor_centavos' => $minha,
+                'competencia' => $data->firstOfMonth()->addMonths($indice),
+                'parcela' => $parcelado ? $indice + 1 : null,
             ];
         }
 

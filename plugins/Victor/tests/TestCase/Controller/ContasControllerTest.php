@@ -224,6 +224,22 @@ class ContasControllerTest extends TestCase
         $this->assertCount(1, $this->nos($mae, "//a[@href='/pessoal/contas-bancarias/{$this->ids['conta_mae']}/editar']"));
     }
 
+    public function testComASuaMaeOQueElaDeveDosGastosDivididos(): void
+    {
+        $this->dinheiroDaMae(30000);
+        $this->lancar('gasto', 30000, [
+            ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => -30000],
+            ['categoria_id' => $this->ids['categoria_refeicao'], 'valor_centavos' => 20000, 'competencia' => '2027-01-01'],
+            ['conta_id' => $this->ids['conta_mae'], 'valor_centavos' => 10000],
+        ]);
+
+        $this->get(self::ENDERECO);
+
+        $mae = $this->cartao('Com a sua mãe');
+        $this->assertSame(['Dela, guardado com você', 'Ela te deve'], $this->textos($mae, "//*[contains(@class,'linha__titulo')]"));
+        $this->assertSame(['R$ 300,00', 'R$ 100,00'], $this->textos($mae, "//*[contains(@class,'linha__valor')]"));
+    }
+
     public function testSemContaConvidaACadastrar(): void
     {
         $this->conexao->delete('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo IN' => ['banco', 'carteira', 'pessoa']]);

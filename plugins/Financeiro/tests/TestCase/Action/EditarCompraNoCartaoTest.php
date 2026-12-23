@@ -304,4 +304,152 @@ class EditarCompraNoCartaoTest extends TestCase
         }
         $this->assertSame([], array_diff(array_column($this->parcelas($compra->id), 2), ['10000']));
     }
+
+    private function comprarDividida(): Lancamento
+    {
+        return (new LancarCompraNoCartao($this->gravar()))->executar([
+            'valor_centavos' => 60000,
+            'categoria_id' => $this->ids['categoria_refeicao'],
+            'cartao_id' => $this->cartao,
+            'parcelas' => 6,
+            'data' => new Date('2027-01-20'),
+            'descricao' => 'Geladeira',
+            'pessoa_id' => $this->ids['conta_mae'],
+            'parte_centavos' => 12000,
+            'chave_envio' => self::chave(++$this->envios),
+        ]);
+    }
+
+    private function daCategoria(int $lancamento): int
+    {
+        return (int)$this->conexao->execute('SELECT SUM(valor_centavos) FROM linhas_lancamento WHERE lancamento_id = ? AND categoria_id IS NOT NULL', [$lancamento])->fetchColumn(0);
+    }
+
+    /**
+     * HU-36 (A3): editar a compra dividida mantém a parte da mãe.
+     */
+    public function testEditarCompraDivididaMantemAParteDela(): void
+    {
+        $compra = $this->comprarDividida();
+
+        $this->acao()->editar($compra->id, $compra->versao, $this->dados($compra, ['valor_centavos' => 64000]));
+
+        $this->assertSame(12000, $this->saldo('mae'));
+        $this->assertSame(52000, $this->daCategoria($compra->id));
+    }
+
+    /**
+     * Excluir o que falta de uma compra dividida: a parte dela diminui na mesma proporção.
+     */
+    public function testExcluirOQueFaltaDiminuiAParteDela(): void
+    {
+        $compra = $this->comprarDividida();
+
+        $this->acao()->excluir($compra->id, $compra->versao);
+
+        // Ficam 4 de 6 parcelas (R$ 400,00): a parte dela vai de R$ 120,00 para R$ 80,00.
+        $this->assertSame(8000, $this->saldo('mae'));
+        $this->assertSame(32000, $this->daCategoria($compra->id));
+    }
+
+    /**
+     * @param list<\Cake\I18n\Date> $meses
+     * @return list<string>
+     */
+    private static function meses(array $meses): array
+    {
+        return array_map(fn(Date $mes): string => $mes->format('Y-m'), $meses);
+    }
+
+    public function testMoverLevaAsParcelasSoltasJuntas(): void
+    {
+        $compra = $this->comprar();
+        $refeicao = (string)$this->ids['categoria_refeicao'];
+        // A primeira que se move (4) está em maio: a fatura fechou, mas não foi paga.
+        $this->assertSame(['2027-06', '2027-07', '2027-08'], self::meses($this->acao()->destinos($compra->id)));
+
+        $this->acao()->mover($compra->id, $compra->versao, new Date('2027-07-01'));
+
+        $this->assertSame([
+            ['1', $refeicao, '10000', '2027-01-01', '2027-02-01'],
+            ['2', $refeicao, '10000', '2027-02-01', '2027-03-01'],
+            ['3', $refeicao, '10000', '2027-03-01', '2027-04-01'],
+            ['4', $refeicao, '10000', '2027-04-01', '2027-07-01'],
+            ['5', $refeicao, '10000', '2027-05-01', '2027-08-01'],
+            ['6', $refeicao, '10000', '2027-06-01', '2027-09-01'],
+        ], $this->parcelas($compra->id));
+    }
+
+    /**
+     * O caso da Arquitetura: a fatura de maio fechou sem a compra no banco, que só a lançou na
+     * de junho. Depois de paga, a fatura não muda mais.
+     */
+    public function testMoverDaFaturaQueFechouSemPagamento(): void
+    {
+        $atrasada = $this->comprar('2027-04-20', 1, 5000);
+        $fica = $this->comprar('2027-04-21', 1, 7000);
+        $this->assertSame(['2027-05-01'], array_column($this->parcelas($atrasada->id), 4));
+
+        $this->acao()->mover($atrasada->id, $atrasada->versao, new Date('2027-06-01'));
+
+        $this->assertSame(['2027-06-01'], array_column($this->parcelas($atrasada->id), 4));
+        (new PagarFatura($this->gravar()))->executar($this->cartao, new Date('2027-05-01'), [
+            'valor_centavos' => 7000,
+            'conta_id' => $this->ids['conta_inter'],
+            'data' => new Date(self::HOJE),
+            'juros_centavos' => 0,
+            'juros_categoria_id' => null,
+            'chave_envio' => self::chave(++$this->envios),
+        ]);
+        $this->assertSame([], $this->acao()->destinos($fica->id));
+        $this->expectException(LancamentoRecusadoException::class);
+        $this->acao()->mover($fica->id, $fica->versao, new Date('2027-06-01'));
+    }
+
+    public function testMoverAVistaDeVoltaEDesfazer(): void
+    {
+        $compra = $this->comprar('2027-05-14', 1, 5000);
+        $movida = $this->acao()->mover($compra->id, $compra->versao, new Date('2027-08-01'));
+        $this->assertSame(['2027-08-01'], array_column($this->parcelas($compra->id), 4));
+
+        // Volta para a aberta: o destino é qualquer fatura aberta.
+        $this->assertSame(['2027-06', '2027-07'], self::meses($this->acao()->destinos($compra->id)));
+        $this->gravar()->desfazerEdicao($compra->id, $movida->versao);
+        $this->assertSame(['2027-06-01'], array_column($this->parcelas($compra->id), 4));
+    }
+
+    public function testComAAbertaPagaOsDestinosComecamNaSeguinte(): void
+    {
+        $compra = $this->comprar('2027-05-14', 3, 30000);
+        (new PagarFatura($this->gravar()))->executar($this->cartao, new Date('2027-06-01'), [
+            'valor_centavos' => 2000,
+            'conta_id' => $this->ids['conta_inter'],
+            'data' => new Date(self::HOJE),
+            'juros_centavos' => 0,
+            'juros_categoria_id' => null,
+            'chave_envio' => self::chave(++$this->envios),
+        ]);
+
+        // A parcela 1 ficou travada em junho; a 2 (julho) é a primeira solta.
+        $this->assertSame(['2027-08', '2027-09'], self::meses($this->acao()->destinos($compra->id)));
+        $this->acao()->mover($compra->id, $compra->versao, new Date('2027-08-01'));
+        $this->assertSame(['2027-06-01', '2027-08-01', '2027-09-01'], array_column($this->parcelas($compra->id), 4));
+    }
+
+    public function testMoverRecusado(): void
+    {
+        $compra = $this->comprar('2027-05-14', 1, 5000);
+        foreach (['2027-06-01', '2027-05-01', '2027-09-01'] as $mes) {
+            try {
+                $this->acao()->mover($compra->id, $compra->versao, new Date($mes));
+                $this->fail("Moveu para $mes");
+            } catch (LancamentoRecusadoException $recusado) {
+                $this->assertSame(EditarCompraNoCartao::OUTRA_FATURA, $recusado->getMessage());
+            }
+        }
+
+        // Tudo em faturas de antes da última que fechou: não há para onde mover.
+        $antiga = $this->comprar('2027-01-20', 2, 20000);
+        $this->assertSame([], $this->acao()->destinos($antiga->id));
+    }
 }

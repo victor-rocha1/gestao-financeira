@@ -324,4 +324,96 @@ class AplicarOuResgatarTest extends TestCase
         );
         $this->assertSame(0, (new ListaDeInvestimentos())->detalhe($this->investimento, $hoje)['aplicado']);
     }
+
+    /**
+     * HU-36 (A2): editar a aplicação muda o valor e a conta; a conta antiga recebe de volta.
+     *
+     * @return array<string, mixed>
+     */
+    private function edicao(int $centavos, string $data = self::HOJE, ?int $conta = null): array
+    {
+        return [
+            'valor_centavos' => $centavos,
+            'data' => new Date($data),
+            'descricao' => 'Editada',
+            'conta_id' => $conta ?? $this->ids['conta_inter'],
+        ];
+    }
+
+    private function saldoDaAplicacao(): int
+    {
+        return (new ListaDeInvestimentos())->detalhe($this->investimento, new Date(self::HOJE))['saldo'];
+    }
+
+    public function testEditarAplicacaoMudaOValorEAConta(): void
+    {
+        $aporte = $this->aplicar(10000, '2027-05-12');
+
+        $editado = $this->acao->editar($aporte->id, 1, $this->edicao(15000, '2027-05-13', $this->ids['conta_bradesco']));
+
+        $this->assertSame('aporte', $editado->tipo);
+        $this->assertSame(-40000, $this->saldo('inter'));
+        $this->assertSame(-15000, $this->saldo('bradesco'));
+        $this->assertSame(55000, $this->saldoDaAplicacao());
+    }
+
+    public function testEditarAplicacaoQueDeixariaUmResgateSemSaldoERecusado(): void
+    {
+        $aporte = $this->aplicar(10000, '2027-05-12');
+        $this->resgatar(45000);
+
+        $this->assertSame(
+            'Com este valor, um resgate de depois fica maior que o saldo: mude ou exclua o resgate antes.',
+            $this->recusa(fn() => $this->acao->editar($aporte->id, 1, $this->edicao(4000, '2027-05-12'))),
+        );
+        $this->assertSame(5000, $this->saldoDaAplicacao());
+        $this->assertSame(10000, $this->recarregar($aporte)->valor_total_centavos);
+        $this->assertNull($this->recarregar($aporte)->deleted_at);
+    }
+
+    public function testEditarComSaldoInformadoDepoisERecusado(): void
+    {
+        $aporte = $this->aplicar(10000, '2027-05-10');
+        $this->informar(51000);
+
+        $this->assertSame(
+            'Já tem um saldo informado depois, em 14 de maio: exclua esse saldo na tela do investimento antes.',
+            $this->recusa(fn() => $this->acao->editar($aporte->id, 1, $this->edicao(12000, '2027-05-10'))),
+        );
+    }
+
+    public function testEditarResgateVaiAteOSaldoSemEle(): void
+    {
+        $resgate = $this->resgatar(10000);
+
+        $this->assertStringStartsWith(
+            'Maior que o saldo: R$ 400,00 nesta aplicação.',
+            $this->recusa(fn() => $this->acao->editar($resgate->id, 1, $this->edicao(40001))),
+        );
+        $this->acao->editar($resgate->id, 1, $this->edicao(40000));
+        $this->assertSame(0, $this->saldoDaAplicacao());
+    }
+
+    public function testDesfazerAEdicaoQueDeixariaUmResgateSemSaldoERecusado(): void
+    {
+        $aporte = $this->aplicar(10000, '2027-05-12');
+        $this->acao->editar($aporte->id, 1, $this->edicao(20000, '2027-05-12'));
+        $this->resgatar(55000);
+
+        $this->assertSame(
+            'Com este valor, um resgate de depois fica maior que o saldo: mude ou exclua o resgate antes.',
+            $this->recusa(fn() => $this->acao->desfazerEdicao($aporte->id, 2)),
+        );
+        $this->assertSame(20000, $this->recarregar($aporte)->valor_total_centavos);
+    }
+
+    public function testDesfazerAEdicaoVolta(): void
+    {
+        $aporte = $this->aplicar(10000, '2027-05-12');
+        $this->acao->editar($aporte->id, 1, $this->edicao(20000, '2027-05-12'));
+
+        $this->acao->desfazerEdicao($aporte->id, 2);
+
+        $this->assertSame(50000, $this->saldoDaAplicacao());
+    }
 }

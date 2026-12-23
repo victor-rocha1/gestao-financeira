@@ -14,6 +14,7 @@ use Financeiro\Action\Exception\LancamentoDesatualizadoException;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Enum\TipoLancamento;
 use Financeiro\Model\Entity\Lancamento;
+use LogicException;
 use OverflowException;
 use PDOException;
 
@@ -65,6 +66,11 @@ final class GravarLancamento
      * Retirada e aporte do sócio (HU-33 F3) só mudam pela MovimentarSocio, que muda os dois lados.
      */
     private static int $peloSocio = 0;
+
+    /**
+     * O lançamento que um substituir() em andamento troca: o criar() de dentro dele edita este.
+     */
+    private ?Lancamento $substituindo = null;
 
     private readonly DateTime $agora;
 
@@ -119,6 +125,9 @@ final class GravarLancamento
         if (MovimentarSocio::doSocio((string)($dados['tipo'] ?? '')) && self::$peloSocio === 0) {
             $this->recusar('Retirada e aporte do sócio se lançam pela tela da empresa, que grava os dois perfis.');
         }
+        if ($this->substituindo !== null) {
+            return $this->trocarOSubstituido($dados);
+        }
         $limpos = $this->conferir($dados, true, ($dados['da_abertura'] ?? false) === true);
 
         return $this->naPorta(function () use ($limpos): Lancamento {
@@ -156,6 +165,58 @@ final class GravarLancamento
         $limpos = $this->conferir($dados, false, $atual !== null && self::compraAntiga($atual->tipo, $atual->data));
 
         return $this->naPorta(fn(): Lancamento => $this->aplicar($this->travar($id, $versao), $limpos, 'editou'));
+    }
+
+    /**
+     * Edita um lançamento remontando-o pela Action que o criou (HU-36): dentro da transação, o
+     * lançamento sai dos cálculos, a operação confere tudo como se ele não existisse (saldo,
+     * disponível, aplicação) e o criar() que ela chama troca os dados e as linhas dele, com o
+     * histórico de edição. Qualquer recusa, também depois do criar(), desfaz tudo.
+     *
+     * @param callable(): mixed $operacao Chama criar() uma vez.
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     * @throws \Financeiro\Action\Exception\LancamentoDesatualizadoException
+     */
+    public function substituir(int $id, int $versao, callable $operacao): Lancamento
+    {
+        if ($this->substituindo !== null) {
+            throw new LogicException('Um substituir() de cada vez.');
+        }
+
+        return $this->naPorta(function () use ($id, $versao, $operacao): Lancamento {
+            $lancamento = $this->travar($id, $versao);
+            $tabela = $this->fetchTable('Financeiro.Lancamentos');
+            $lancamento->set('deleted_at', $this->agora);
+            $tabela->saveOrFail($lancamento);
+            $this->substituindo = $lancamento;
+            try {
+                $operacao();
+            } finally {
+                $trocou = $this->substituindo === null;
+                $this->substituindo = null;
+            }
+            if (!$trocou) {
+                throw new LogicException('A operação do substituir() não gravou.');
+            }
+
+            return $this->carregar($id);
+        });
+    }
+
+    /**
+     * O criar() de dentro do substituir(): o lançamento volta aos cálculos com os dados novos.
+     *
+     * @param array<string, mixed> $dados
+     */
+    private function trocarOSubstituido(array $dados): Lancamento
+    {
+        $lancamento = $this->substituindo;
+        $this->substituindo = null;
+        $limpos = $this->conferir($dados, false, self::compraAntiga($lancamento->tipo, $lancamento->data));
+        $lancamento->set('deleted_at', null);
+        $this->fetchTable('Financeiro.Lancamentos')->saveOrFail($lancamento);
+
+        return $this->aplicar($lancamento, $limpos, 'editou');
     }
 
     /**

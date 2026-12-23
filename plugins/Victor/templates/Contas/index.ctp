@@ -184,6 +184,16 @@ $this->end();
                 if ($guardado === '') {
                     $guardado = '<p class="contas__nada">Nada dela guardado com você.</p>';
                 }
+                // A parte dela nos gastos divididos que ainda não voltou (HU-36).
+                if ($item['deve'] > 0) {
+                    $guardado .= $linha([
+                        'titulo' => 'Ela te deve',
+                        'descricao' => 'Dos gastos divididos',
+                        'icone' => 'arrow-u-up-left',
+                        'cor' => 'petroleo',
+                        'valor' => $moeda($item['deve']),
+                    ]);
+                }
                 // No Pessoal, a pessoa é a mãe (Figma). Com mais de uma, cada bloco leva o nome.
                 $titulo = count($resumo['pessoas']) === 1 ? 'Com a sua mãe' : 'Com ' . $pessoa->nome;
                 ?>

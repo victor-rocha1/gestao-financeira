@@ -57,6 +57,12 @@ return function (RouteBuilder $routes): void {
         $rotas->post('/movimentacoes/{id}/excluir', $movimentacoes + ['action' => 'excluir'])
             ->setPatterns(['id' => '[0-9]+'])
             ->setPass(['id']);
+        // Recebi de volta (HU-36): o estorno, o reembolso e a parte devolvida de um gasto.
+        $rotas->connect('/movimentacoes/{id}/devolver', $movimentacoes + ['action' => 'devolver'], [
+            '_method' => ['GET', 'POST'],
+            'id' => '[0-9]+',
+            'pass' => ['id'],
+        ]);
         // Pagamentos da empresa (HU-33 F6): o "Já paguei" de cada conta fixa e o separado para
         // os impostos.
         $pagamentos = ['controller' => 'Pagamentos', 'perfil' => 'vr'];

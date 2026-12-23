@@ -35,6 +35,23 @@ final class MovimentarConta
     }
 
     /**
+     * Edita uma movimentação (HU-36) pela mesma operação que a criou, com as mesmas regras: a
+     * retirada vai até o disponível e o ajuste acerta com o saldo do banco, contando sem ela.
+     * Trocar a conta devolve o valor à antiga, porque as linhas são trocadas.
+     *
+     * @param string $operacao transferir, entrada, retirada ou ajustar.
+     * @param array<string, mixed> $dados Os campos da operação, sem `chave_envio`.
+     */
+    public function editar(int $id, int $versao, string $operacao, array $dados): Lancamento
+    {
+        if (!in_array($operacao, ['transferir', 'entrada', 'retirada', 'ajustar'], true)) {
+            throw new LancamentoRecusadoException('Movimentação desconhecida.');
+        }
+
+        return $this->gravar->substituir($id, $versao, fn(): Lancamento => $this->{$operacao}(['chave_envio' => null] + $dados));
+    }
+
+    /**
      * Tira de uma conta e põe na outra. Não conta como gasto nem receita.
      *
      * @param array<string, mixed> $dados Com `origem_id` e `destino_id`.

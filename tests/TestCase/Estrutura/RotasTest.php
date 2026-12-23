@@ -65,7 +65,7 @@ class RotasTest extends TestCase
             'lancar/faturas', 'lancar/entrada', 'lancar/retirada',
             'lancamentos/{id}/desfazer', 'lancamentos/{id}/restaurar', 'lancamentos/{id}/desfazer-edicao',
             // Movimentações da empresa (HU-33 F5).
-            'movimentacoes/{id}', 'movimentacoes/{id}/editar', 'movimentacoes/{id}/excluir',
+            'movimentacoes/{id}', 'movimentacoes/{id}/editar', 'movimentacoes/{id}/excluir', 'movimentacoes/{id}/devolver',
             // Pagamentos da empresa (HU-33 F6).
             'pagamentos/{id}/pagar', 'pagamentos/impostos', 'pagamentos/{id}/ja-estava-paga',
             // Relatórios da empresa (HU-33 F7).
@@ -97,7 +97,7 @@ class RotasTest extends TestCase
             // Extrato de uma conta (HU-13).
             'contas-bancarias/{id}/extrato',
             // Ver, editar e excluir uma movimentação e desfazer (HU-12).
-            'movimentacoes/{id}', 'movimentacoes/{id}/editar', 'movimentacoes/{id}/excluir',
+            'movimentacoes/{id}', 'movimentacoes/{id}/editar', 'movimentacoes/{id}/excluir', 'movimentacoes/{id}/devolver',
             'lancamentos/{id}/restaurar', 'lancamentos/{id}/desfazer-edicao',
             // Abertura (HU-14 e HU-32).
             'abertura', 'abertura/{passo}', 'abertura/compras', 'abertura/compras/{id}/excluir', 'abertura/reabrir',
@@ -110,6 +110,7 @@ class RotasTest extends TestCase
             'cartoes/parceladas',
             // Editar e excluir uma compra no cartão (HU-20).
             'cartoes/{id}/faturas/{mes}/compras/{compra}', 'cartoes/{id}/faturas/{mes}/compras/{compra}/editar',
+            'cartoes/{id}/faturas/{mes}/compras/{compra}/mover',
             'cartoes/{id}/faturas/{mes}/compras/{compra}/excluir',
             // Compra no cartão (HU-16): a prévia das faturas no Lançar.
             'lancar/faturas',

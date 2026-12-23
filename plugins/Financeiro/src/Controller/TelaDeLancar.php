@@ -18,6 +18,7 @@ use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\LancarCompraNoCartao;
 use Financeiro\Action\LancarGasto;
 use Financeiro\Action\MovimentarSocio;
+use Financeiro\Enum\TipoLancamento;
 use Financeiro\Form\GastoForm;
 use Financeiro\Model\Entity\Lancamento;
 use Financeiro\Service\ContasAPagarDoMes;
@@ -112,6 +113,7 @@ trait TelaDeLancar
             'categorias' => new ListaDeCategorias(),
             'contas' => (new SaldosDasContas())->resumo()['contas'],
             'cartoes' => (new ListaDeCartoes())->ativos(),
+            'pessoas' => $this->fetchTable('Financeiro.Contas')->find('pessoas')->all()->toList(),
         ]);
 
         return null;
@@ -223,8 +225,12 @@ trait TelaDeLancar
         try {
             $gravar = $this->gravarParaDesfazer($lancamento, $operacao);
             $socio = MovimentarSocio::doSocio($lancamento->tipo) ? $this->movimentarSocio($gravar) : null;
+            $aplicacao = in_array($lancamento->tipo, [TipoLancamento::Aporte->value, TipoLancamento::Resgate->value], true);
             if ($socio !== null && $operacao !== 'desfazerEdicao') {
                 $socio->{$operacao}($lancamento->id);
+            } elseif ($aplicacao && $operacao === 'desfazerEdicao') {
+                // Desfazer a edição de uma aplicação ou de um resgate confere o saldo dela (HU-36).
+                (new AplicarOuResgatar($gravar, Date::today()))->desfazerEdicao($lancamento->id, $lancamento->versao);
             } else {
                 $gravar->{$operacao}($lancamento->id, $lancamento->versao);
             }

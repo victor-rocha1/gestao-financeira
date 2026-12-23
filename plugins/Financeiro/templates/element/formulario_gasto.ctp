@@ -32,6 +32,8 @@
  * @var string|null $cabecalho HTML pronto no topo do formulário, como as abas do Lançar da empresa.
  * @var string|null $rodape HTML pronto antes dos botões, como o Livre depois de salvar da empresa.
  * @var array{cartao: string, data: string, parcelas: array<int, string>|null, travadas: int, valor_travado: int, aviso: array{titulo: string, texto: string}|null}|null $compra
+ * @var list<\Financeiro\Model\Entity\Conta> $pessoas Com quem dividir (HU-36; Figma: Co-lanc-ar-despesa-restaurantes,
+ *   "De quem é"). Vazio: o campo não aparece e o gasto é todo seu.
  */
 use App\Apoio\Formatador;
 use Cake\I18n\Date;
@@ -239,6 +241,35 @@ foreach ($contas as $item) {
             'min' => (new Date('2027-01-01'))->format('Y-m-d'),
             'required' => false,
         ]) ?>
+
+        <?php if (($pessoas ?? []) !== []) : ?>
+            <?php
+            $deQuem = [GastoForm::MEU => 'Meu'];
+            foreach ($pessoas as $pessoa) {
+                $deQuem[$pessoa->id] = 'Dividido com ' . $pessoa->nome;
+            }
+            ?>
+            <div class="formulario__dupla">
+                <?= $this->Form->control('de_quem', [
+                    'type' => 'select',
+                    'label' => 'De quem é',
+                    'options' => $deQuem,
+                    'empty' => false,
+                    'required' => false,
+                ]) ?>
+                <div data-parte>
+                    <?= $this->Form->control('parte', [
+                        'label' => 'A parte dela',
+                        'inputmode' => 'decimal',
+                        'autocomplete' => 'off',
+                        'placeholder' => '0,00',
+                        'required' => false,
+                        'x-on:input' => 'mascararValor',
+                    ]) ?>
+                </div>
+            </div>
+            <p class="formulario__ajuda" data-parte>A parte dela fica como o que ela te deve, fora dos seus gastos.</p>
+        <?php endif; ?>
 
         <?php if ($cartoes !== []) : ?>
             <section class="lancar__previa" data-previa data-endereco="<?= h($this->Url->build((string)($previaDasFaturas ?? ''))) ?>" aria-live="polite" hidden>

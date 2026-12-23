@@ -190,13 +190,46 @@ class LancamentosControllerTest extends TestCase
 
         $this->get(self::ENDERECO);
 
-        // HU-35: o livre de agora vem do banco; o Alpine tira o valor digitado. "De quem é" é da
-        // HU-36. "Pagar com" só aparece com um cartão cadastrado (HU-16).
+        // HU-35: o livre de agora vem do banco; o Alpine tira o valor digitado. "Pagar com" só
+        // aparece com um cartão cadastrado (HU-16).
         $this->assertSame(['Livre depois de salvar'], $this->textos($this->pagina(), "//p[@class='livre-depois__rotulo']"));
         $this->assertCount(1, $this->nos($this->pagina(), "//*[@x-data='livreDepois'][@data-livre='100000'][@data-sinal='-1']"));
         $this->assertSame(['Agora são R$ 1.000,00'], $this->textos($this->pagina(), "//p[@class='livre-depois__agora']"));
-        $this->assertStringNotContainsString('De quem é', $this->pagina());
         $this->assertStringNotContainsString('Pagar com', $this->pagina());
+    }
+
+    public function testDeQuemESoComPessoaCadastrada(): void
+    {
+        $this->get(self::ENDERECO);
+        $this->assertSame(['Meu', 'Dividido com Conta mae'], $this->textos($this->pagina(), "//select[@name='de_quem']/option"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//input[@name='parte']"));
+
+        $this->conexao->update('contas', ['arquivada_em' => '2027-05-01 10:00:00'], ['id' => $this->ids['conta_mae']]);
+        $this->get(self::ENDERECO);
+        $this->assertStringNotContainsString('De quem é', $this->pagina());
+    }
+
+    public function testDivididoGuardaAParteDelaComoOQueElaDeve(): void
+    {
+        $this->post(self::ENDERECO, $this->envio(['valor' => '100,00', 'de_quem' => (string)$this->ids['conta_mae'], 'parte' => '40,00']));
+
+        $this->assertRedirect('/pessoal/contas-bancarias');
+        $this->assertSame(-10000, $this->saldo('inter'));
+        $this->assertSame(4000, $this->saldo('mae'));
+        $linhas = $this->conexao->execute(
+            'SELECT valor_centavos FROM linhas_lancamento WHERE lancamento_id = ? AND categoria_id IS NOT NULL',
+            [$this->ultimoLancamento()],
+        )->fetchAll('assoc');
+        $this->assertSame([6000], array_map(fn ($l) => (int)$l['valor_centavos'], $linhas));
+    }
+
+    public function testParteMaiorQueOValorVoltaComOErro(): void
+    {
+        $this->post(self::ENDERECO, $this->envio(['valor' => '30,00', 'de_quem' => (string)$this->ids['conta_mae'], 'parte' => '30,00']));
+
+        $this->assertResponseOk();
+        $this->assertNull($this->ultimoLancamento());
+        $this->assertStringContainsString('Informe a parte dela, menor que o valor.', $this->pagina());
     }
 
     public function testVindoDoInicioAbreNaGavetaPorCimaDele(): void

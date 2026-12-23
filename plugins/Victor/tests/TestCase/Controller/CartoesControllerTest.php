@@ -223,11 +223,11 @@ class CartoesControllerTest extends TestCase
         $this->assertSame(['Fatura de maio'], $this->textos($pagina, '//h1'));
         $this->assertSame(['Fatura Cartão de exemplo'], $this->abas("[@aria-current='page']"));
         $this->assertSame(
-            ['Março R$ 0,00 Sem compras', 'Abril R$ 0,00 Sem compras', 'Maio R$ 599,10 Fechada', 'Junho R$ 82,00 Aberta', 'Julho R$ 0,00 Futura'],
+            ['Maio R$ 599,10 Fechada', 'Junho R$ 82,00 Aberta'],
             $this->textos($pagina, "//*[contains(@class,'faixa-faturas')]//a"),
         );
         $this->assertSame(['Maio R$ 599,10 Fechada'], $this->textos($pagina, "//*[contains(@class,'faixa-faturas')]//a[@aria-current='page']"));
-        $this->assertCount(1, $this->nos($pagina, "//*[contains(@class,'faixa-faturas')]//a[@href='/pessoal/cartoes/$id/faturas/2027-03']"));
+        $this->assertCount(1, $this->nos($pagina, "//*[contains(@class,'faixa-faturas')]//a[@href='/pessoal/cartoes/$id/faturas/2027-06']"));
         $this->assertSame(['Compras, R$ 599,10'], $this->textos($pagina, "//h2[@id='compras-titulo']"));
         $this->assertSame(['Mercado', 'Categoria refeicao'], $this->textos($pagina, "//*[contains(@class,'movimentacao__titulo')]"));
         $this->assertSame(['5 de maio. Compra do mês', '12 de abril'], $this->textos($pagina, "//*[contains(@class,'movimentacao__detalhe')]"));
@@ -243,12 +243,59 @@ class CartoesControllerTest extends TestCase
     {
         $id = $this->criarCartao();
 
-        $this->get(self::ENDERECO . "/$id/faturas/2027-09");
+        $this->get(self::ENDERECO . "/$id/faturas/2027-06");
 
         $this->assertResponseOk();
-        $this->assertSame(['Fatura de setembro'], $this->textos($this->pagina(), '//h1'));
+        $this->assertSame(['Fatura de junho'], $this->textos($this->pagina(), '//h1'));
         $this->assertSame(['Nenhuma compra nesta fatura.'], $this->textos($this->pagina(), "//*[contains(@class,'extrato__nada')]"));
-        $this->assertSame(['Fecha em 8 de setembro', 'Vence em 16 de setembro', 'Débito na Conta inter'], $this->textos($this->pagina(), "//section[@aria-labelledby='resumo-titulo']//*[contains(concat(' ',@class,' '),' linha ')]"));
+        $this->assertSame(['Fecha em 8 de junho', 'Vence em 16 de junho', 'Débito na Conta inter'], $this->textos($this->pagina(), "//section[@aria-labelledby='resumo-titulo']//*[contains(concat(' ',@class,' '),' linha ')]"));
+    }
+
+    /**
+     * HU-36 (A1): a navegação vai da primeira fatura com compra até a última com parcela. Os
+     * livros caem na fatura de maio; a TV em 3x, nas de junho, julho e agosto.
+     */
+    public function testNavegacaoVaiDaPrimeiraCompraAteAUltimaParcela(): void
+    {
+        $id = $this->criarCartao();
+        $this->comprar($id, 18640, '2027-04-12');
+        $this->comprar($id, 30000, '2027-05-10', 3);
+
+        $this->get(self::ENDERECO . "/$id/faturas/2027-07");
+
+        $this->assertResponseOk();
+        $this->assertSame(
+            ['Maio', 'Junho', 'Julho', 'Agosto'],
+            $this->textos($this->pagina(), "//*[contains(@class,'faixa-faturas__nome')]"),
+        );
+        $this->assertSame(['Maio'], $this->textos($this->pagina(), "//li[contains(@class,'faixa-faturas__item--longe')]//*[contains(@class,'faixa-faturas__nome')]"));
+        foreach (['2017-01' => '2027-05', '2027-04' => '2027-05', '2027-09' => '2027-08', '2037-12' => '2027-08'] as $pedido => $vai) {
+            $this->get(self::ENDERECO . "/$id/faturas/$pedido");
+            $this->assertRedirect(self::ENDERECO . "/$id/faturas/$vai", $pedido);
+        }
+        $this->post(self::ENDERECO . "/$id/faturas/2027-12/conferir", ['total' => '10,00']);
+        $this->assertResponseCode(404);
+    }
+
+    /**
+     * Sem compra, a navegação vai da fatura do mês do cadastro até a aberta.
+     */
+    public function testSemCompraVaiDoCadastroAteAAberta(): void
+    {
+        $id = $this->criarCartao();
+        $this->conexao->update('cartoes', ['created_at' => '2027-03-02 12:00:00'], ['id' => $id]);
+
+        $this->get(self::ENDERECO . "/$id/faturas/2027-06");
+
+        $this->assertResponseOk();
+        $this->assertSame(
+            ['Abril', 'Maio', 'Junho'],
+            $this->textos($this->pagina(), "//*[contains(@class,'faixa-faturas__nome')]"),
+        );
+        $this->get(self::ENDERECO . "/$id/faturas/2027-02");
+        $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-03");
+        $this->get(self::ENDERECO . "/$id/faturas/2027-07");
+        $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-06");
     }
 
     public function testConferirComOBanco(): void
@@ -501,6 +548,53 @@ class CartoesControllerTest extends TestCase
         $this->assertSame("/pessoal/lancamentos/$compra/restaurar", $this->_requestSession->read('Flash.flash.0.params.desfazer'));
     }
 
+    public function testMoverCompraParaOutraFatura(): void
+    {
+        $id = $this->criarCartao();
+        $compra = $this->comprar($id, 30000, '2027-05-14', 1);
+        $endereco = self::ENDERECO . "/$id/faturas/2027-06/compras/$compra";
+
+        $this->get($endereco);
+        $this->assertSame(['Julho de 2027', 'Agosto de 2027'], $this->textos($this->pagina(), "//form[@action='$endereco/mover']//select[@name='para']/option"));
+
+        $this->post("$endereco/mover", ['versao' => '1', 'para' => '2027-07']);
+
+        $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-07");
+        $this->assertFlashMessage('Compra movida para a fatura de julho.');
+        $this->assertSame("/pessoal/lancamentos/$compra/desfazer-edicao", $this->_requestSession->read('Flash.flash.0.params.desfazer'));
+        $this->get(self::ENDERECO . "/$id/faturas/2027-07/compras/$compra");
+        $this->assertResponseOk();
+
+        // Para a fatura de agora ou uma fechada: recusado, na gaveta da compra.
+        $this->post(self::ENDERECO . "/$id/faturas/2027-07/compras/$compra/mover", ['versao' => '2', 'para' => '2027-05']);
+        $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-07/compras/$compra");
+        $this->assertFlashMessage('Escolha uma fatura aberta, diferente da de agora.');
+
+        // Mês que não existe também é recusado, sem erro.
+        $this->post(self::ENDERECO . "/$id/faturas/2027-07/compras/$compra/mover", ['versao' => '2', 'para' => '2027-13']);
+        $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-07/compras/$compra");
+
+        // O histórico diz que mudou de fatura.
+        $this->get("/pessoal/movimentacoes/$compra");
+        $this->assertSame(['Movida para outra fatura', 'Lançado'], $this->textos($this->pagina(), "//*[contains(@class,'detalhe__historico')]//*[contains(@class,'linha__titulo')]"));
+    }
+
+    /**
+     * A fatura fechou sem pagamento: valor e parcelas não mudam, mas dá para mover.
+     */
+    public function testCompraDaFaturaFechadaSemPagamentoSeMove(): void
+    {
+        $id = $this->criarCartao();
+        $compra = $this->comprar($id, 20000, '2027-04-20', 1);
+        $endereco = self::ENDERECO . "/$id/faturas/2027-05/compras/$compra";
+
+        $this->get($endereco);
+        $this->assertSame(['Junho de 2027', 'Julho de 2027', 'Agosto de 2027'], $this->textos($this->pagina(), "//form[@action='$endereco/mover']//select[@name='para']/option"));
+
+        $this->post("$endereco/mover", ['versao' => '1', 'para' => '2027-06']);
+        $this->assertRedirect(self::ENDERECO . "/$id/faturas/2027-06");
+    }
+
     public function testCompraTodaTravadaSoMudaCategoriaEDescricao(): void
     {
         $id = $this->criarCartao();
@@ -508,6 +602,7 @@ class CartoesControllerTest extends TestCase
 
         $this->get(self::ENDERECO . "/$id/faturas/2027-02/compras/$compra");
         $this->assertSame([], $this->nos($this->pagina(), "//*[@id='confirmar-excluir']"));
+        $this->assertSame([], $this->nos($this->pagina(), "//select[@name='para']"));
         $this->assertSame(['Todas as parcelas estão em faturas fechadas: só a categoria e a descrição mudam.'], $this->textos($this->pagina(), "//*[@id='detalhe-compra']//*[contains(@class,'formulario__ajuda')]"));
 
         $this->get(self::ENDERECO . "/$id/faturas/2027-02/compras/$compra/editar");

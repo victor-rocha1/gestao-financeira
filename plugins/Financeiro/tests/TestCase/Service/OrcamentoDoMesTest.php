@@ -98,6 +98,17 @@ class OrcamentoDoMesTest extends TestCase
         $this->assertSame(FaixaDoOrcamento::Critico, $lazer['faixa']);
     }
 
+    public function testEstornoMaiorQueOGastoNaoDaPorcentagemNegativa(): void
+    {
+        $this->estorno($this->cat['Doações'], 15000, '2027-05-10');
+
+        $doacoes = $this->ler()['itens'][3];
+
+        $this->assertSame(-15000, $doacoes['gasto']);
+        $this->assertSame(30000, $doacoes['resta']);
+        $this->assertSame(0, $doacoes['porcentagem']);
+    }
+
     public function testMesSemLimiteNaoTemTotal(): void
     {
         $abril = $this->ler('2027-04-01');

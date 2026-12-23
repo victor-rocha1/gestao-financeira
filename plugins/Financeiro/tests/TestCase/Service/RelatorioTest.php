@@ -241,6 +241,25 @@ class RelatorioTest extends TestCase
         $this->assertTrue($this->ano(2026)['vazio']);
     }
 
+    /**
+     * O estorno (HU-36) de um gasto de antes de 2027 deixa a categoria negativa: a porcentagem
+     * das outras é sobre o que elas somam, e o total zerado não quebra a tela.
+     */
+    public function testAnoComCategoriaNegativaPeloEstorno(): void
+    {
+        $this->gasto($this->mercado, 30000, '2027-05-03');
+        $this->gasto($this->lazer, 10000, '2027-05-04');
+        $this->estorno($this->lazer, 40000, '2027-05-05');
+
+        $ano = $this->ano();
+
+        $this->assertSame(0, $ano['despesas']);
+        $this->assertFalse($ano['vazio']);
+        $this->assertFalse($this->mes()['vazio']);
+        $this->assertSame([30000], array_column($ano['categorias'], 'valor'));
+        $this->assertSame([100], array_column($ano['categorias'], 'porcentagem'));
+    }
+
     public function testMesVazio(): void
     {
         $this->tresMeses();

@@ -19,7 +19,8 @@
  * @var array<int, string> $contas
  * @var array<string, mixed>|null $detalhe ListaDeMovimentacoes::detalhe(), na gaveta (HU-12).
  * @var bool $editavel
- * @var array<string, mixed>|null $edicao O formulário do gasto, na gaveta (HU-12).
+ * @var array<string, mixed>|null $edicao O formulário na gaveta: o do gasto (HU-12) ou, pela `forma`, o dos outros tipos (HU-36).
+ * @var array<string, mixed>|null $devolucao O "Recebi de volta" de um gasto, na gaveta (HU-36).
  */
 use App\Apoio\Formatador;
 
@@ -160,6 +161,35 @@ foreach ($itens as $item) {
 </div>
 <?php if ($detalhe !== null) : ?>
     <?= $this->element('Financeiro.movimentacao_detalhe', ['detalhe' => $detalhe, 'editavel' => $editavel, 'outraTela' => $outraTela ?? null, 'lista' => $lista]) ?>
+<?php elseif ($devolucao !== null) : ?>
+    <?= $this->element('gaveta', [
+        'id' => 'receber-de-volta',
+        'titulo' => 'Recebi de volta',
+        'fechar' => $lista . '/' . $devolucao['id'],
+        'conteudo' => $this->element('Financeiro.formulario_devolucao', $devolucao + [
+            'acao' => $lista . '/' . $devolucao['id'] . '/devolver',
+            'voltar' => $lista . '/' . $devolucao['id'],
+        ]),
+    ]) ?>
+<?php elseif ($edicao !== null && $edicao['forma'] !== 'gasto') : ?>
+    <?php $titulos = ['transferir' => 'Editar transferência', 'entrada' => 'Editar entrada', 'retirada' => 'Editar retirada', 'ajustar' => 'Editar ajuste', 'aplicar' => 'Editar aplicação', 'resgatar' => 'Editar resgate']; ?>
+    <?= $this->element('gaveta', [
+        'id' => 'editar-movimentacao',
+        'titulo' => $titulos[$edicao['forma']],
+        'fechar' => $lista . '/' . $edicao['id'],
+        'conteudo' => $this->element('Financeiro.formulario_movimento', [
+            'form' => $edicao['form'],
+            'forma' => $edicao['forma'],
+            'hoje' => $edicao['hoje'],
+            'acao' => $lista . '/' . $edicao['id'] . '/editar',
+            'versao' => $edicao['versao'],
+            'voltar' => $lista . '/' . $edicao['id'],
+            'contas' => $edicao['contas'],
+            'pessoas' => $edicao['pessoas'],
+            'entradas' => $edicao['entradas'],
+            'aplicacao' => $edicao['aplicacao'],
+        ]),
+    ]) ?>
 <?php elseif ($edicao !== null) : ?>
     <?= $this->element('gaveta', [
         'id' => 'editar-movimentacao',
@@ -177,6 +207,7 @@ foreach ($itens as $item) {
             'descricoes' => $edicao['descricoes'],
             'categorias' => $edicao['categorias'],
             'contas' => $edicao['contas'],
+            'pessoas' => $edicao['pessoas'],
             'cartoes' => [],
         ]),
     ]) ?>

@@ -2,7 +2,7 @@
 /**
  * Uma compra no cartão na gaveta da fatura (HU-20; Figma: Co-fatura-inter-item,
  * Ce-fatura-inter-item e Co-excluir-parcelamento): a parcela desta fatura, os dados da compra,
- * Editar e Excluir. Excluir pede confirmação dizendo quantas parcelas ficam (as de faturas
+ * Mover para outra fatura aberta (HU-36), Editar e Excluir. Excluir pede confirmação dizendo quantas parcelas ficam (as de faturas
  * fechadas) e quantas saem. Com tudo em faturas fechadas, não há Excluir: só a categoria e a
  * descrição mudam.
  *
@@ -82,7 +82,27 @@ ob_start();
     <?php endif; ?>
 
     <?php if ($travadas === $total) : ?>
-        <p class="formulario__ajuda"><?= h(EditarCompraNoCartao::TUDO_TRAVADO) ?></p>
+        <p class="formulario__ajuda"><?= h(($detalhe['destinos'] ?? []) === [] ? EditarCompraNoCartao::TUDO_TRAVADO : 'A fatura fechou: o valor e as parcelas não mudam mais. Se o banco lançou depois, mova a compra.') ?></p>
+    <?php endif; ?>
+
+    <?php if (($detalhe['destinos'] ?? []) !== []) : ?>
+        <?php
+        // Mover para outra fatura aberta (HU-36), para quando o banco atrasa o lançamento.
+        $opcoes = [];
+        foreach ($detalhe['destinos'] as $destino) {
+            $opcoes[$destino->format('Y-m')] = Formatador::formatarMes($destino->year, $destino->month);
+        }
+        ?>
+        <?= $this->Form->create(null, ['url' => $endereco . '/mover', 'class' => 'compra__mover']) ?>
+            <?= $this->Form->hidden('versao', ['value' => (string)$lancamento->versao]) ?>
+            <?= $this->Form->control('para', [
+                'type' => 'select',
+                'label' => $parcelado ? 'Mover as parcelas que faltam para a fatura de' : 'Mover para a fatura de',
+                'options' => $opcoes,
+                'required' => false,
+            ]) ?>
+            <?= $botao(['texto' => 'Mover', 'variacao' => 'secundario', 'icone' => 'arrow-right', 'tipo' => 'submit']) ?>
+        <?= $this->Form->end() ?>
     <?php endif; ?>
 
     <div class="detalhe__acoes detalhe__acoes--iguais">

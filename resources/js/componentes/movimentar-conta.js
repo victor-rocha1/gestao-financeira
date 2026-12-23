@@ -157,7 +157,11 @@ export default () => ({
             bloco.hidden = this.valor('de_quem') !== 'meu';
         });
 
+        // A edição na gaveta de Movimentações (HU-36) não tem o quadro.
         const quadro = this.$root.querySelector('[data-como-fica]');
+        if (!quadro) {
+            return;
+        }
         const resultado = this.calcular();
         quadro.hidden = resultado === null;
         if (resultado === null) {

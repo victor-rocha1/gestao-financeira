@@ -7,15 +7,22 @@ use App\Apoio\Formatador;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\I18n\Date;
+use Cake\Utility\Text;
 use Financeiro\Action\AplicarOuResgatar;
+use Financeiro\Action\Exception\EnvioRepetidoException;
 use Financeiro\Action\Exception\LancamentoDesatualizadoException;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\LancarGasto;
+use Financeiro\Action\MovimentarConta;
 use Financeiro\Action\MovimentarSocio;
+use Financeiro\Action\ReceberDeVolta;
 use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoLancamento;
+use Financeiro\Form\AplicacaoForm;
+use Financeiro\Form\DevolucaoForm;
 use Financeiro\Form\GastoForm;
+use Financeiro\Form\MovimentoForm;
 use Financeiro\Model\Entity\Lancamento;
 use Financeiro\Service\FaturasDoCartao;
 use Financeiro\Service\ListaDeCategorias;
@@ -28,9 +35,10 @@ use Financeiro\Service\SugestoesDeGasto;
  * topo. A lista longa aparece por partes ("Carregar mais"). Igual nos dois perfis: o controller
  * de cada um usa este trait, e a tela é o elemento Financeiro.movimentacoes.
  *
- * Ver, editar e excluir (HU-12) abrem numa gaveta sobre a lista. Só o gasto simples se edita;
- * o resto se corrige excluindo e lançando de novo. A retirada e o aporte do sócio se excluem
- * pela MovimentarSocio, que tira os dois lados.
+ * Ver, editar e excluir (HU-12) abrem numa gaveta sobre a lista. Editam-se o gasto simples e,
+ * desde a HU-36, a transferência, a entrada, a retirada, o ajuste, a aplicação e o resgate, cada
+ * um pela Action que o criou. A retirada e o aporte do sócio se excluem pela MovimentarSocio,
+ * que tira os dois lados; a compra no cartão e o saldo de investimento, pela tela deles.
  */
 trait TelaDeMovimentacoes
 {
@@ -75,24 +83,30 @@ trait TelaDeMovimentacoes
         $detalhe = (new ListaDeMovimentacoes(Date::today()))->detalhe((int)$id);
         $this->set(array_merge($this->lista(), [
             'detalhe' => $detalhe,
-            'editavel' => $this->editavel($detalhe['lancamento']),
+            'editavel' => $this->forma($detalhe['lancamento']),
             'outraTela' => $this->outraTela($detalhe['lancamento']),
         ]));
         $this->render('index');
     }
 
     /**
-     * GET mostra o formulário do gasto na gaveta; POST grava a nova versão e volta para a lista
-     * com o Desfazer.
+     * GET mostra o formulário na gaveta; POST grava a nova versão e volta para a lista com o
+     * Desfazer.
      */
     public function editar(string $id): ?Response
     {
         $hoje = Date::today();
-        $detalhe = (new ListaDeMovimentacoes($hoje))->detalhe((int)$id);
-        $lancamento = $detalhe['lancamento'];
-        if (!$this->editavel($lancamento)) {
+        $lancamento = (new ListaDeMovimentacoes($hoje))->detalhe((int)$id)['lancamento'];
+        $forma = $this->forma($lancamento);
+        if ($forma === null) {
             throw new NotFoundException();
         }
+
+        return $forma === 'gasto' ? $this->editarGasto($lancamento, $hoje) : $this->editarMovimento($lancamento, $forma, $hoje);
+    }
+
+    private function editarGasto(Lancamento $lancamento, Date $hoje): ?Response
+    {
         $form = new GastoForm($hoje);
         $versao = $lancamento->versao;
 
@@ -124,6 +138,7 @@ trait TelaDeMovimentacoes
         $this->set(array_merge($this->lista(), [
             'edicao' => [
                 'id' => $lancamento->id,
+                'forma' => 'gasto',
                 'form' => $form,
                 'hoje' => $hoje,
                 'versao' => $versao,
@@ -131,6 +146,149 @@ trait TelaDeMovimentacoes
                 'descricoes' => $sugestoes->descricoes(),
                 'categorias' => new ListaDeCategorias(),
                 'contas' => (new SaldosDasContas())->resumo()['contas'],
+                'pessoas' => $this->fetchTable('Financeiro.Contas')->find('pessoas')->all()->toList(),
+            ],
+        ]));
+        $this->render('index');
+
+        return null;
+    }
+
+    /**
+     * Editar transferência, entrada, retirada, ajuste, aplicação e resgate (HU-36), com o
+     * formulário de quando foram lançados. As regras que contam com o saldo de hoje (o
+     * disponível da retirada, o saldo do ajuste) ficam para a Action, que conta sem esta
+     * movimentação. A aplicação de um aporte ou resgate e a conta do ajuste não mudam.
+     */
+    private function editarMovimento(Lancamento $lancamento, string $forma, Date $hoje): ?Response
+    {
+        $aplicacao = in_array($forma, AplicacaoForm::ABAS, true);
+        $form = $aplicacao ? new AplicacaoForm($hoje, $forma) : new MovimentoForm($hoje, $forma);
+        $form->getValidator()->remove('valor', 'disponivel')->remove('saldo', 'diferente')->remove('motivo');
+        $atuais = $this->dadosDoMovimento($lancamento, $forma);
+        $fixos = array_intersect_key($atuais, array_flip($forma === 'ajustar' ? ['conta_id'] : ['investimento_id']));
+        $versao = $lancamento->versao;
+
+        if ($this->request->is('post')) {
+            $dados = $fixos + (array)$this->request->getData();
+            $versao = (int)($dados['versao'] ?? 0);
+            $form->setData($dados);
+            if ($form->validate($dados)) {
+                $gravar = new GravarLancamento($hoje, $this->usuarioId());
+                try {
+                    if ($aplicacao) {
+                        $limpo = AplicacaoForm::limpar($dados);
+                        unset($limpo['investimento_id']);
+                        (new AplicarOuResgatar($gravar, $hoje))->editar($lancamento->id, $versao, $limpo);
+                    } else {
+                        $limpo = MovimentoForm::limpar($dados);
+                        if ($forma === 'ajustar') {
+                            // O ajuste guarda o motivo na descrição: ela vai inteira, e a data fica.
+                            $limpo = ['data' => $lancamento->data, 'motivo' => (string)$limpo['descricao'], 'descricao' => null] + $limpo;
+                        }
+                        (new MovimentarConta($gravar))->editar($lancamento->id, $versao, $forma, $limpo);
+                    }
+                    $this->Flash->sucesso('Alterações salvas', [
+                        'params' => ['desfazer' => $this->enderecoDoPerfil() . '/lancamentos/' . $lancamento->id . '/desfazer-edicao'],
+                    ]);
+
+                    return $this->redirect($this->enderecoDaLista());
+                } catch (LancamentoRecusadoException | LancamentoDesatualizadoException $recusado) {
+                    $this->Flash->erro($recusado->getMessage());
+                }
+            } else {
+                $erros = count($form->getErrors());
+                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+            }
+        } else {
+            $form->setData($atuais);
+        }
+
+        $resumo = (new SaldosDasContas())->resumo();
+        $this->set(array_merge($this->lista(), [
+            'edicao' => [
+                'id' => $lancamento->id,
+                'forma' => $forma,
+                'form' => $form,
+                'hoje' => $hoje,
+                'versao' => $versao,
+                'contas' => $resumo['contas'],
+                'pessoas' => array_map(fn(array $pessoa) => $pessoa['conta'], $resumo['pessoas']),
+                'entradas' => (new ListaDeCategorias())->resumo()['entradas'],
+                'aplicacao' => $aplicacao ? $this->fetchTable('Financeiro.Investimentos')->get((int)$atuais['investimento_id'], contain: ['Contas'])->conta?->nome : null,
+            ],
+        ]));
+        $this->render('index');
+
+        return null;
+    }
+
+    /**
+     * Recebi de volta (HU-36): o estorno ou o reembolso de um gasto, ou a pessoa com quem ele foi
+     * dividido devolvendo a parte dela. GET mostra o formulário na gaveta; POST grava e volta
+     * para a lista com o Desfazer.
+     */
+    public function devolver(string $id): ?Response
+    {
+        $hoje = Date::today();
+        $gravar = new GravarLancamento($hoje, $this->usuarioId());
+        $receber = new ReceberDeVolta($gravar);
+        $original = $receber->original((int)$id);
+        if ($original === null) {
+            throw new NotFoundException();
+        }
+        $pessoa = $receber->pessoaDoGasto($original);
+        $noCartao = $original->tipo === TipoLancamento::CompraCartao->value;
+        $form = new DevolucaoForm($hoje, $pessoa, $noCartao);
+        $chave = Text::uuid();
+
+        if ($this->request->is('post')) {
+            $dados = (array)$this->request->getData();
+            $chave = $this->chave($dados['chave_envio'] ?? null) ?? $chave;
+            $form->setData($dados);
+            if ($form->validate($dados)) {
+                try {
+                    $devolucao = $receber->executar($original->id, DevolucaoForm::limpar($dados) + ['chave_envio' => $chave]);
+                    $this->Flash->sucesso(sprintf('Recebido de volta, %s', Formatador::formatarMoeda($devolucao->valor_total_centavos)), [
+                        'params' => ['desfazer' => $this->enderecoDoPerfil() . '/lancamentos/' . $devolucao->id . '/desfazer'],
+                    ]);
+
+                    return $this->redirect($this->enderecoDaLista());
+                } catch (EnvioRepetidoException $repetido) {
+                    $this->Flash->info($repetido->getMessage());
+
+                    return $this->redirect($this->enderecoDaLista());
+                } catch (LancamentoRecusadoException $recusado) {
+                    $this->Flash->erro($recusado->getMessage());
+                }
+            } else {
+                $erros = count($form->getErrors());
+                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+            }
+        } else {
+            $daConta = null;
+            foreach ($original->linhas as $linha) {
+                $daConta ??= $linha->conta_id !== null && $linha->valor_centavos < 0 ? $linha->conta_id : null;
+            }
+            $form->setData([
+                'quem' => DevolucaoForm::LOJA,
+                'valor' => Formatador::formatarCampo(ReceberDeVolta::suaParte($original)),
+                'onde' => $noCartao ? DevolucaoForm::NO_CARTAO : (string)$daConta,
+                'data' => $hoje->format('Y-m-d'),
+            ]);
+        }
+
+        $this->set(array_merge($this->lista(), [
+            'devolucao' => [
+                'id' => $original->id,
+                'form' => $form,
+                'hoje' => $hoje,
+                'chave' => $chave,
+                'contas' => (new SaldosDasContas())->resumo()['contas'],
+                'pessoa' => $pessoa === null ? null : $this->fetchTable('Financeiro.Contas')->get($pessoa),
+                'deve' => $pessoa === null ? 0 : (new SaldosDasContas())->aReceber($pessoa),
+                'suaParte' => ReceberDeVolta::suaParte($original),
+                'noCartao' => $noCartao,
             ],
         ]));
         $this->render('index');
@@ -227,13 +385,100 @@ trait TelaDeMovimentacoes
     }
 
     /**
-     * Só o gasto simples (uma conta, uma categoria) se edita aqui; o resto se exclui e lança de novo.
+     * Como a movimentação se edita aqui (HU-36): `gasto` (o simples, uma conta e uma categoria),
+     * `transferir`, `entrada`, `retirada`, `ajustar`, `aplicar` ou `resgatar`, pelas linhas que a
+     * Action de cada uma grava. Nulo: não se edita aqui (a compra no cartão, o pagamento da
+     * fatura, o saldo de investimento, a abertura, o sócio).
      */
-    private function editavel(Lancamento $lancamento): bool
+    private function forma(Lancamento $lancamento): ?string
     {
-        return $lancamento->tipo === TipoLancamento::Gasto->value
-            && $lancamento->parcelas === 1
-            && count($lancamento->linhas) === 2;
+        $linhas = $lancamento->linhas;
+        $daPessoa = array_values(array_filter($linhas, fn($linha): bool => $linha->guardado_em_conta_id !== null));
+        $daConta = array_values(array_filter($linhas, fn($linha): bool => $linha->conta_id !== null && $linha->guardado_em_conta_id === null));
+        $deCategoria = array_values(array_filter($linhas, fn($linha): bool => $linha->categoria_id !== null));
+        $duas = count($linhas) === 2;
+
+        return match (true) {
+            // O gasto simples ou dividido com uma pessoa (a parte dela, positiva, sem "guardado em").
+            $lancamento->tipo === TipoLancamento::Gasto->value => $lancamento->parcelas === 1 && count($deCategoria) === 1
+                && ($duas ? count($daConta) === 1 : count($linhas) === 3 && count($daConta) === 2 && $daPessoa === [] && $this->dividido($daConta))
+                ? 'gasto' : null,
+            $lancamento->tipo === TipoLancamento::Transferencia->value => $duas && count($daConta) === 2 ? 'transferir' : null,
+            $lancamento->tipo === TipoLancamento::Receita->value => $duas && count($daConta) === 1 && count($deCategoria) === 1 ? 'entrada' : null,
+            $lancamento->tipo === TipoLancamento::Ajuste->value => $duas && count($daConta) === 1 ? 'ajustar' : null,
+            $lancamento->tipo === TipoLancamento::MovimentoTerceiro->value => match (true) {
+                $duas && count($daConta) === 1 && count($daPessoa) === 1 => $daConta[0]->valor_centavos > 0 ? 'entrada' : 'retirada',
+                count($linhas) === 4 && count($daConta) === 2 && count($daPessoa) === 2 => 'retirada',
+                default => null,
+            },
+            in_array($lancamento->tipo, [TipoLancamento::Aporte->value, TipoLancamento::Resgate->value], true)
+                => $this->investimentoDaAplicacao($lancamento) === null ? null : ($lancamento->tipo === TipoLancamento::Aporte->value ? 'aplicar' : 'resgatar'),
+            default => null,
+        };
+    }
+
+    /**
+     * Se as duas linhas de conta de um gasto são a que pagou e a da pessoa que deve a parte dela.
+     *
+     * @param list<\Financeiro\Model\Entity\LinhaLancamento> $daConta
+     */
+    private function dividido(array $daConta): bool
+    {
+        $deve = array_values(array_filter($daConta, fn($linha): bool => $linha->valor_centavos > 0));
+
+        return count($deve) === 1 && $this->fetchTable('Financeiro.Contas')->pessoaAtiva($deve[0]->conta_id);
+    }
+
+    /**
+     * A aplicação de um aporte ou resgate (não excluída). Vazio se não houver.
+     */
+    private function investimentoDaAplicacao(Lancamento $lancamento): ?int
+    {
+        $contas = array_values(array_filter(array_map(fn($linha): ?int => $linha->guardado_em_conta_id === null ? $linha->conta_id : null, $lancamento->linhas)));
+        if ($contas === []) {
+            return null;
+        }
+        $investimento = $this->fetchTable('Financeiro.Investimentos')->find('naoExcluidos')
+            ->where(['Investimentos.conta_id IN' => $contas])
+            ->first();
+
+        return $investimento === null ? null : (int)$investimento->get('id');
+    }
+
+    /**
+     * Os campos do formulário a partir da movimentação gravada, como a aba de Movimentar conta
+     * (ou de Aplicar e resgatar) que a lançou.
+     *
+     * @return array<string, string>
+     */
+    private function dadosDoMovimento(Lancamento $lancamento, string $forma): array
+    {
+        $daConta = array_values(array_filter($lancamento->linhas, fn($linha): bool => $linha->conta_id !== null && $linha->guardado_em_conta_id === null));
+        $daPessoa = current(array_filter($lancamento->linhas, fn($linha): bool => $linha->guardado_em_conta_id !== null));
+        $categoria = current(array_filter($lancamento->linhas, fn($linha): bool => $linha->categoria_id !== null));
+        $saiu = current(array_filter($daConta, fn($linha): bool => $linha->valor_centavos < 0));
+        $entrou = current(array_filter($daConta, fn($linha): bool => $linha->valor_centavos > 0));
+        $dados = [
+            'valor' => Formatador::formatarCampo($lancamento->valor_total_centavos),
+            'data' => $lancamento->data->format('Y-m-d'),
+            'descricao' => (string)$lancamento->descricao,
+            'de_quem' => $daPessoa === false ? MovimentoForm::MEU : (string)$daPessoa->conta_id,
+        ];
+
+        return $dados + match ($forma) {
+            'transferir' => ['origem_id' => (string)$saiu->conta_id, 'destino_id' => (string)$entrou->conta_id],
+            'entrada' => ['conta_id' => (string)$daConta[0]->conta_id, 'categoria_id' => $categoria === false ? '' : (string)$categoria->categoria_id],
+            // Para a pessoa, o destino é ela; para a carteira, a conta em que entrou.
+            'retirada' => ['conta_id' => (string)$saiu->conta_id, 'destino_id' => (string)($entrou === false ? $daPessoa->conta_id : $entrou->conta_id)],
+            'ajustar' => [
+                'conta_id' => (string)$daConta[0]->conta_id,
+                'saldo' => Formatador::formatarCampo((new SaldosDasContas())->saldoDe($daConta[0]->conta_id)),
+            ],
+            'aplicar', 'resgatar' => [
+                'conta_id' => (string)current(array_filter($daConta, fn($linha): bool => $linha->valor_centavos * ($forma === 'aplicar' ? -1 : 1) > 0))->conta_id,
+                'investimento_id' => (string)$this->investimentoDaAplicacao($lancamento),
+            ],
+        };
     }
 
     /**
@@ -247,10 +492,15 @@ trait TelaDeMovimentacoes
             'data' => $lancamento->data->format('Y-m-d'),
             'descricao' => (string)$lancamento->descricao,
         ];
+        $dados['valor'] = Formatador::formatarCampo($lancamento->valor_total_centavos);
+        $dados['de_quem'] = GastoForm::MEU;
         foreach ($lancamento->linhas as $linha) {
             if ($linha->categoria_id !== null) {
                 $dados['categoria_id'] = (string)$linha->categoria_id;
-                $dados['valor'] = str_replace(['R$', "\u{a0}", ' '], '', Formatador::formatarMoeda(abs($linha->valor_centavos)));
+            } elseif ($linha->valor_centavos > 0) {
+                // A parte de outra pessoa num gasto dividido (HU-36).
+                $dados['de_quem'] = (string)$linha->conta_id;
+                $dados['parte'] = Formatador::formatarCampo($linha->valor_centavos);
             } else {
                 $dados['conta_id'] = (string)$linha->conta_id;
             }
@@ -304,6 +554,7 @@ trait TelaDeMovimentacoes
                 ->toArray(),
             'detalhe' => null,
             'edicao' => null,
+            'devolucao' => null,
         ];
     }
 
