@@ -242,7 +242,7 @@ class LancamentosControllerTest extends TestCase
         $html = $this->pagina();
         $this->assertResponseOk();
         // O Início fica por baixo, com o título e o menu dele; o formulário vai na gaveta.
-        $this->assertSame(['Início'], $this->textos($html, '//h1'));
+        $this->assertSame(['Maio de 2027'], $this->textos($html, '//h1'));
         $this->assertSame(['Início'], array_values(array_unique($this->textos($html, "//*[@aria-current='page']"))));
         $this->assertStringContainsString('Livre até o 5º dia útil de junho (7)', $html);
         $this->assertSame(['Lançar despesa'], $this->textos($html, "//dialog[@id='lancar']//h2[@class='gaveta__titulo']"));

@@ -2,6 +2,17 @@
  * Vidro: único arquivo com o efeito. Só na navegação (menu lateral, barra do celular,
  * botão Lançar e o modal "Qual perfil abrir?"). Nunca em cartões, listas ou valores.
  */
+:root {
+    --vidro-brilho: 80%;
+    --vidro-barra: 58%;
+}
+
+/* No escuro, o brilho do claro viraria um contorno branco; e a barra precisa cobrir mais o texto. */
+:root[data-tema="escuro"] {
+    --vidro-brilho: 18%;
+    --vidro-barra: 82%;
+}
+
 /* Valores do popup "Qual perfil abrir?" no Figma: painel a 80%, desfoque 12 e saturação 1,7. */
 .vidro {
     background: color-mix(in srgb, var(--cor-painel) 80%, transparent);
@@ -9,8 +20,8 @@
     -webkit-backdrop-filter: blur(12px) saturate(170%);
     box-shadow:
         0 10px 28px color-mix(in srgb, var(--cor-menu) 20%, transparent),
-        inset 0 4px 8px color-mix(in srgb, var(--cor-sobre-principal) 80%, transparent),
-        inset 0 0 0 1px color-mix(in srgb, var(--cor-sobre-principal) 80%, transparent);
+        inset 0 4px 8px color-mix(in srgb, var(--cor-sobre-principal) var(--vidro-brilho), transparent),
+        inset 0 0 0 1px color-mix(in srgb, var(--cor-sobre-principal) var(--vidro-brilho), transparent);
 }
 
 /* Reduzir transparência ou mais contraste: fundo sólido. */
@@ -36,7 +47,7 @@
     box-shadow:
         0 10px 28px color-mix(in srgb, var(--cor-menu) 20%, transparent),
         inset 0 4px 8px color-mix(in srgb, var(--cor-sobre-principal) 22%, transparent),
-        inset 0 0 0 1px color-mix(in srgb, var(--cor-sobre-principal) 80%, transparent);
+        inset 0 0 0 1px color-mix(in srgb, var(--cor-sobre-principal) var(--vidro-brilho), transparent);
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
@@ -49,13 +60,13 @@
 
 /* Vidro claro da barra do celular (Figma: Ce-dashboard, Barra inferior > Vidro). */
 .vidro-barra {
-    background: color-mix(in srgb, var(--cor-painel) 58%, transparent);
+    background: color-mix(in srgb, var(--cor-painel) var(--vidro-barra), transparent);
     backdrop-filter: blur(12px) saturate(170%);
     -webkit-backdrop-filter: blur(12px) saturate(170%);
     box-shadow:
         0 10px 28px color-mix(in srgb, var(--cor-menu) 20%, transparent),
-        inset 0 4px 8px color-mix(in srgb, var(--cor-sobre-principal) 80%, transparent),
-        inset 0 0 0 1px color-mix(in srgb, var(--cor-sobre-principal) 80%, transparent);
+        inset 0 4px 8px color-mix(in srgb, var(--cor-sobre-principal) var(--vidro-brilho), transparent),
+        inset 0 0 0 1px color-mix(in srgb, var(--cor-sobre-principal) var(--vidro-brilho), transparent);
 }
 
 /* Vidro azul do botão Lançar redondo, ao lado da barra (Figma: Ce-dashboard, Lançar). */
@@ -68,8 +79,8 @@
     -webkit-backdrop-filter: blur(12px) saturate(170%);
     box-shadow:
         0 10px 28px color-mix(in srgb, var(--cor-principal-forte) 38%, transparent),
-        inset 0 4px 8px color-mix(in srgb, var(--cor-sobre-principal) 80%, transparent),
-        inset 0 0 0 1px color-mix(in srgb, var(--cor-sobre-principal) 80%, transparent);
+        inset 0 4px 8px color-mix(in srgb, var(--cor-sobre-principal) var(--vidro-brilho), transparent),
+        inset 0 0 0 1px color-mix(in srgb, var(--cor-sobre-principal) var(--vidro-brilho), transparent);
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

@@ -3,16 +3,23 @@ declare(strict_types=1);
 
 namespace VR\Controller;
 
+use Financeiro\Controller\TelaDeConfiguracoes;
+
 /**
- * Configurações do perfil da empresa (HU-05). A tela é comum aos dois perfis (Financeiro.configuracoes).
+ * Configurações do perfil da empresa (HU-05 e HU-37). A lógica é a do trait TelaDeConfiguracoes,
+ * a mesma nos dois perfis.
  */
 class ConfiguracoesController extends AppController
 {
+    use TelaDeConfiguracoes;
+
     /**
-     * @return void
+     * O saldo inicial só aparece na primeira vez, e sem ele esta tela não abre: aqui já está feito.
+     *
+     * @return array{titulo: string, descricao: string, url: string|null}
      */
-    public function index(): void
+    protected function situacaoDaAbertura(): array
     {
-        $this->set(['titulo' => 'Configurações', 'secao' => 'configuracoes']);
+        return ['titulo' => 'Saldo inicial de janeiro de 2027', 'descricao' => 'Concluído', 'url' => null];
     }
 }

@@ -292,6 +292,12 @@
         white-space: nowrap;
     }
 
+    /* Só o olho: cabe ao lado do título, antes do perfil (Figma: Ce-dashboard). */
+    .topo__acoes:has(> .olho:only-child) {
+        order: 0;
+        flex-basis: auto;
+    }
+
     .barra-inferior {
         position: fixed;
         z-index: 20;

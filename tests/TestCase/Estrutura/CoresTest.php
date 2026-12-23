@@ -27,6 +27,7 @@ class CoresTest extends TestCase
         'principal-forte' => '#1A55A8',
         'principal-suave' => '#E3EDFB',
         'sobre-principal' => '#FFFFFF',
+        'sobre-botao' => '#FFFFFF',
         'fundo' => '#EDF1F7',
         'painel' => '#FFFFFF',
         'rebaixada' => '#F5F7FB',
@@ -76,7 +77,7 @@ class CoresTest extends TestCase
     ];
 
     /**
-     * Só os papéis que o Design já definiu no escuro. Os outros seguem o claro.
+     * Os papéis do Design e, embaixo, os que ele não definiu (HU-37). Os outros seguem o claro.
      * Provisórias (o Design diz "a definir"): sucesso-suave, atencao-suave e erro-suave,
      * com a regra do principal-suave (18% da cor sobre o painel). Sem elas, o texto
      * claro do escuro some sobre o fundo suave claro dos avisos.
@@ -100,6 +101,27 @@ class CoresTest extends TestCase
         'info' => '#4C8DEB',
         'info-suave' => '#1C3157',
         'corte-reservas' => '#9A70DC',
+        'rebaixada' => '#1A2740',
+        'borda' => '#2A3A58',
+        'borda-controle' => '#7486A6',
+        'sobre-botao' => '#0B1424',
+        'corte-mae' => '#3A9CC6',
+        'cartao-bradesco' => '#E5485D',
+        'cartao-bradesco-suave' => '#39263B',
+        'categoria-azul' => '#4C8DEB',
+        'categoria-verde' => '#4DBB80',
+        'categoria-roxo' => '#A98AE0',
+        'categoria-rosa' => '#E07AA8',
+        'categoria-laranja' => '#F08A3C',
+        'categoria-petroleo' => '#4DAFD4',
+        'categoria-cinza' => '#A6B4CE',
+        'categoria-azul-suave' => '#1D3254',
+        'categoria-verde-suave' => '#1D3A41',
+        'categoria-roxo-suave' => '#2E3152',
+        'categoria-rosa-suave' => '#382F48',
+        'categoria-laranja-suave' => '#3B3135',
+        'categoria-petroleo-suave' => '#1D3850',
+        'categoria-cinza-suave' => '#2D394F',
     ];
 
     private static function cores(): string
@@ -168,7 +190,7 @@ class CoresTest extends TestCase
 
     /**
      * O claro é o padrão, como no Figma. O escuro não liga sozinho pela preferência do
-     * aparelho: só por escolha, em Configurações > Preferências (história futura).
+     * aparelho: só por escolha, em Configurações > Preferências (HU-37).
      */
     public function testClaroEPadraoEOEscuroSoPorEscolha(): void
     {

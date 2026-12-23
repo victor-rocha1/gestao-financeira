@@ -11,6 +11,9 @@
     --cor-principal-forte: #1A55A8;
     --cor-principal-suave: #E3EDFB;
     --cor-sobre-principal: #FFFFFF;
+    /* O texto dos botões e dos chips cheios: branco no claro, como no Figma; no escuro, o branco
+       some sobre o azul e o vermelho claros. */
+    --cor-sobre-botao: #FFFFFF;
 
     /* Superfícies */
     --cor-fundo: #EDF1F7;
@@ -76,10 +79,9 @@
 }
 
 /*
- * Tema escuro: só os papéis que o Design já definiu; os outros seguem o claro.
- * O claro é o padrão (o Figma só desenha o claro). O escuro vale só quando escolhido
- * na chave "Tema escuro" de Configurações > Preferências (história futura), que põe
- * data-tema="escuro" no <html>.
+ * Tema escuro. O claro é o padrão (o Figma só desenha o claro). O escuro vale quando escolhido
+ * em Configurações > Preferências (HU-37), que põe data-tema="escuro" no <html>; com "Seguir o
+ * aparelho", quem troca é o webroot/js/tema.js.
  */
 :root[data-tema="escuro"] {
     color-scheme: dark;
@@ -100,4 +102,27 @@
     --cor-info: #4C8DEB;
     --cor-info-suave: #1C3157;
     --cor-corte-reservas: #9A70DC;
+    /* O que o Design não definiu (HU-37): as cores de categoria clareadas, e o fundo suave de
+       cada uma com 18% dela sobre o painel. */
+    --cor-rebaixada: #1A2740;
+    --cor-borda: #2A3A58;
+    --cor-borda-controle: #7486A6;
+    --cor-sobre-botao: #0B1424;
+    --cor-corte-mae: #3A9CC6;
+    --cor-cartao-bradesco: #E5485D;
+    --cor-cartao-bradesco-suave: #39263B;
+    --cor-categoria-azul: #4C8DEB;
+    --cor-categoria-verde: #4DBB80;
+    --cor-categoria-roxo: #A98AE0;
+    --cor-categoria-rosa: #E07AA8;
+    --cor-categoria-laranja: #F08A3C;
+    --cor-categoria-petroleo: #4DAFD4;
+    --cor-categoria-cinza: #A6B4CE;
+    --cor-categoria-azul-suave: #1D3254;
+    --cor-categoria-verde-suave: #1D3A41;
+    --cor-categoria-roxo-suave: #2E3152;
+    --cor-categoria-rosa-suave: #382F48;
+    --cor-categoria-laranja-suave: #3B3135;
+    --cor-categoria-petroleo-suave: #1D3850;
+    --cor-categoria-cinza-suave: #2D394F;
 }

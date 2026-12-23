@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace VR\Controller;
 
 use App\Apoio\Formatador;
+use App\Apoio\Mascara;
 use Cake\Core\Configure;
 use Cake\Http\Response;
 use Cake\I18n\Date;
@@ -52,7 +53,7 @@ class LancamentosController extends AppController
         return sprintf(
             'Livre no caixa da %s: %s',
             Configure::read('identidade.empresa.nome'),
-            Formatador::formatarMoeda((new LivreNoCaixa())->ler(Date::today())['livre']),
+            Mascara::moeda((new LivreNoCaixa())->ler(Date::today())['livre'], $this->valoresOcultos()),
         );
     }
 

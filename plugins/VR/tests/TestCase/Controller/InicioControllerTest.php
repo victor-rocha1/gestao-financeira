@@ -35,7 +35,8 @@ class InicioControllerTest extends TestCase
             $this->get('/vr');
 
             $this->assertResponseOk();
-            $this->assertResponseContains('>Início</h1>');
+            $hoje = \Cake\I18n\Date::today();
+            $this->assertResponseContains('>' . \App\Apoio\Formatador::formatarMes($hoje->year, $hoje->month) . '</h1>');
         } finally {
             $conexao->rollback();
         }

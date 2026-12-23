@@ -13,12 +13,13 @@
  * @var list<array{valor: int, cor: string}> $partes Na ordem. Valor zerado ou negativo não aparece.
  *   Cores: inter, bradesco, principal, pendentes (contas a pagar), reservas, mae ou vazia (o que
  *   sobra, em cinza).
+ * @var string|null $tamanho normal (padrão, 28 px), grande (o livre no Início) ou fina (20 px).
  */
 $largura = 1000;
 $altura = 28;
-// Do Figma: na barra de 656 px, 6,72 de inclinação e 3 de respiro.
-$inclinacao = 10.24;
-$respiro = 4.57;
+// Do Figma: na barra de 656 px, 6,72 de inclinação e 3 de respiro; na do livre (1064 por 72), 17 e 3.
+$tamanho ??= 'normal';
+[$inclinacao, $respiro] = $tamanho === 'grande' ? [16.0, 2.82] : [10.24, 4.57];
 
 $cores = ['inter', 'bradesco', 'principal', 'pendentes', 'reservas', 'mae', 'vazia'];
 $visiveis = [];
@@ -62,4 +63,4 @@ foreach ($visiveis as $indice => $parte) {
     ];
 }
 ?>
-<span class="barra-dividida"><svg viewBox="0 0 <?= $largura ?> <?= $altura ?>" preserveAspectRatio="none" aria-hidden="true" focusable="false"><?php foreach ($poligonos as $poligono) : ?><polygon class="barra-dividida__parte barra-dividida__parte--<?= $poligono['cor'] ?>" points="<?= $poligono['pontos'] ?>"/><?php endforeach; ?></svg></span>
+<span class="barra-dividida<?= $tamanho === 'normal' ? '' : ' barra-dividida--' . h($tamanho) ?>"><svg viewBox="0 0 <?= $largura ?> <?= $altura ?>" preserveAspectRatio="none" aria-hidden="true" focusable="false"><?php foreach ($poligonos as $poligono) : ?><polygon class="barra-dividida__parte barra-dividida__parte--<?= $poligono['cor'] ?>" points="<?= $poligono['pontos'] ?>"/><?php endforeach; ?></svg></span>

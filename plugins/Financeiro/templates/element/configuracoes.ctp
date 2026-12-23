@@ -1,7 +1,7 @@
 <?php
 /**
  * Configurações (Figma: Co-configurac-o-es e Ce-configurac-o-es), comum aos dois perfis (HU-05).
- * Nesta etapa só a Segurança funciona; Preferências, Pessoas e Dados chegam nas etapas deles.
+ * As preferências (HU-37) são da pessoa e valem nos dois perfis; o prazo do livre é do perfil.
  *
  * Sair e "Sair de todos os aparelhos" são do sistema (a sessão é da pessoa, não do perfil):
  * formulários POST com o token do CSRF, que o FormHelper põe sozinho.
@@ -9,8 +9,19 @@
  * @var \App\View\AppView $this
  * @var string|null $contasFixas Endereço do cadastro das contas fixas e assinaturas (HU-31), no
  *   perfil que tem o checklist. Sem ele, o bloco não aparece.
+ * @var bool $prazoDoLivre Se o perfil escolhe o prazo do livre (na empresa, é sempre o fim do mês).
+ * @var string|null $unicaPessoa Como chamar a pessoa quando só uma guarda dinheiro ("Sua mãe").
+ * @var string $enderecoDoPerfil
+ * @var array{tema: string, valores_ocultos: bool, dias_aviso_vencimento: int|null} $preferencias
+ * @var string $livreAte quinto_dia_util ou fim_do_mes
+ * @var list<array{conta: \Financeiro\Model\Entity\Conta, guardado: list<array{conta: \Financeiro\Model\Entity\Conta, valor: int}>, total: int}> $pessoas
+ * @var array{titulo: string, descricao: string, url: string|null} $abertura
+ * @var array{gastos: int, comSubcategorias: bool} $categorias
+ * @var array{configurada: bool, ultima: \Cake\I18n\DateTime|null} $copia A cópia de segurança dos dois perfis.
  */
-$emBreve = '<p class="configuracoes__em-breve">Chega numa próxima etapa.</p>';
+use App\Apoio\Formatador;
+use Cake\I18n\Date;
+
 $bloco = fn(string $id, string $titulo, string $conteudo): string => $this->element('secao', [
     'id' => $id,
     'titulo' => $titulo,
@@ -39,6 +50,71 @@ $botao = fn(array $dados): string => $this->element('botao', $dados + [
     'carregando' => false,
     'atributos' => [],
 ]);
+
+// Preferências: cada interruptor envia a escolha contrária à de agora.
+$guardar = $enderecoDoPerfil . '/configuracoes/preferencias';
+$tema = $preferencias['tema'];
+$avisa = $preferencias['dias_aviso_vencimento'] !== null;
+$ajustes = '';
+foreach ([
+    ['Abrir com valores ocultos', 'Útil em lugares públicos', $preferencias['valores_ocultos'], 'valores_ocultos', '0', '1'],
+    ['Tema escuro', 'Sempre, em qualquer aparelho', $tema === 'escuro', 'tema', 'claro', 'escuro'],
+    ['Seguir o aparelho', 'Claro ou escuro, como o celular ou o computador', $tema === 'sistema', 'tema', 'claro', 'sistema'],
+    ['Avisar três dias antes do vencimento', 'Aviso dentro do sistema', $avisa, 'dias_aviso_vencimento', '', '3'],
+] as [$nome, $texto, $ligado, $campo, $desligar, $ligar]) {
+    $ajustes .= $this->element('interruptor', [
+        'titulo' => $nome,
+        'descricao' => $texto,
+        'ligado' => $ligado,
+        'url' => $guardar,
+        'campo' => $campo,
+        'valor' => $ligado ? $desligar : $ligar,
+    ]);
+}
+if (!empty($prazoDoLivre)) {
+    // Trocar já guarda (Alpine `filtros`); sem JavaScript, o botão.
+    $ajustes .= $this->Form->create(null, ['url' => $guardar, 'x-data' => 'filtros', 'x-on:change' => 'enviar'])
+        . '<div class="campo configuracoes__prazo"><label class="campo__rotulo" for="livre-ate">Calcular o livre até</label>'
+        . $this->Form->select('livre_ate', [
+            'quinto_dia_util' => 'O 5º dia útil do mês seguinte',
+            'fim_do_mes' => 'O fim do mês',
+        ], ['id' => 'livre-ate', 'class' => 'campo__entrada', 'value' => $livreAte])
+        . '<noscript>' . $botao(['texto' => 'Guardar', 'variacao' => 'secundario', 'tipo' => 'submit']) . '</noscript></div>'
+        . $this->Form->end();
+}
+
+$guardam = '';
+foreach ($pessoas as $pessoa) {
+    $onde = array_map(fn(array $item): string => (string)preg_replace('/^Conta\s+/u', '', (string)$item['conta']->nome), $pessoa['guardado']);
+    $ultimo = array_pop($onde);
+    $guardam .= $linha([
+        'titulo' => count($pessoas) === 1 && !empty($unicaPessoa) ? $unicaPessoa : (string)$pessoa['conta']->nome,
+        'descricao' => $ultimo === null ? 'Sem dinheiro guardado agora' : 'Guarda dinheiro no ' . ($onde === [] ? '' : implode(', ', $onde) . ' e ') . $ultimo,
+        'icone' => 'user',
+        'cor' => 'petroleo',
+        'valor' => Formatador::formatarMoeda($pessoa['total']),
+    ]);
+}
+if ($guardam === '') {
+    $guardam = '<p class="configuracoes__vazio">Ninguém guarda dinheiro nas suas contas.</p>';
+}
+
+$dados = $linha($abertura + ['icone' => 'calendar-blank'])
+    . $linha([
+        'titulo' => 'Categorias',
+        'descricao' => $categorias['gastos'] . ' de gastos' . ($categorias['comSubcategorias'] ? ', com subcategorias' : ''),
+        'icone' => 'tag',
+        'url' => $enderecoDoPerfil . '/categorias',
+    ]);
+// Baixar é um POST: gera a cópia na hora. Sem a chave no servidor, a linha só diz o que falta.
+$baixar = [
+    'titulo' => 'Baixar cópia de segurança',
+    'icone' => 'download-simple',
+    'descricao' => $copia['ultima'] === null ? 'Os dois perfis, num arquivo criptografado' : 'Última em ' . Formatador::formatarData(new Date($copia['ultima'])),
+];
+$dados .= $copia['configurada']
+    ? $this->Form->create(null, ['url' => $enderecoDoPerfil . '/configuracoes/copia']) . $linha($baixar + ['tipo' => 'submit']) . $this->Form->end()
+    : $linha(['descricao' => 'Falta a chave: preencha COPIA_CHAVE no .env'] + $baixar);
 
 $seguranca = $linha([
     'titulo' => 'Conta Google',
@@ -82,11 +158,11 @@ $confirmar = '<p class="modal__texto">Todos os aparelhos, inclusive este, vão p
             'url' => $contasFixas,
         ])) ?>
         <?php endif; ?>
-        <?= $bloco('preferencias', 'Preferências', $emBreve) ?>
-        <?= $bloco('pessoas', 'Pessoas', $emBreve) ?>
+        <?= $bloco('preferencias', 'Preferências', $ajustes) ?>
+        <?= $bloco('pessoas', 'Pessoas', $guardam) ?>
     </div>
     <div class="configuracoes__coluna">
-        <?= $bloco('dados', 'Dados', $emBreve) ?>
+        <?= $bloco('dados', 'Dados', $dados) ?>
         <?= $bloco('seguranca', 'Segurança', $seguranca) ?>
     </div>
 </div>

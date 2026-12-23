@@ -38,6 +38,9 @@ if (empty($_SERVER['HTTP_HOST']) && !Configure::read('App.fullBaseUrl')) {
     Configure::write('App.fullBaseUrl', 'http://localhost');
 }
 
+// As cópias de segurança dos testes nunca usam a chave nem a pasta de verdade.
+Configure::write('Copia', ['chave' => '', 'pasta' => TMP . 'copias-sem-uso']);
+
 // Limite de tentativas da entrada desligado nos testes: o EntradaLimiteTest liga o dele.
 Cache::drop('limite_entrada');
 Cache::setConfig('limite_entrada', ['className' => NullEngine::class]);

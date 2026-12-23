@@ -43,13 +43,15 @@ class EstruturaTest extends TestCase
             'Lancamentos', 'LinhasLancamento', 'Recorrencias', 'ContasAPagar', 'Orcamentos', 'HistoricoAlteracoes'];
 
         // Depois das 14 que criam as tabelas, cada mudança é uma migration nova (nunca editar as antigas).
-        $novas = ['GuardadoNaContaDaPessoa', 'InvestimentoExcluido', 'ParteDePessoaNoInvestimento', 'ChecklistDoMes'];
+        $novas = ['GuardadoNaContaDaPessoa', 'InvestimentoExcluido', 'ParteDePessoaNoInvestimento', 'ChecklistDoMes', 'TemaClaroComoPadrao'];
         $this->assertSame(
             [...array_map(fn($nome) => 'Criar' . $nome, $esperado), ...$novas],
             array_column($migrations, 'migration_name'),
         );
-        $this->assertNull($migrations[0]['plugin']);
-        $this->assertSame(array_fill(0, 13 + count($novas), 'Financeiro'), array_column(array_slice($migrations, 1), 'plugin'));
+        // As da tabela users são da aplicação; o resto é do Financeiro.
+        $daAplicacao = array_filter($migrations, fn(array $migration): bool => $migration['plugin'] === null);
+        $this->assertSame(['CriarUsers', 'TemaClaroComoPadrao'], array_values(array_column($daAplicacao, 'migration_name')));
+        $this->assertSame(['Financeiro'], array_values(array_unique(array_filter(array_column($migrations, 'plugin')))));
     }
 
     public function testSoExistemAsTabelasDoSistema(): void

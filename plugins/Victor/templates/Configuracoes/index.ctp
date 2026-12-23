@@ -6,4 +6,8 @@
  * @var \App\View\AppView $this
  */
 ?>
-<?= $this->element('Financeiro.configuracoes', ['contasFixas' => '/pessoal/contas-fixas']) ?>
+<?= $this->element('Financeiro.configuracoes', [
+    'contasFixas' => '/pessoal/contas-fixas',
+    'prazoDoLivre' => true,
+    'unicaPessoa' => 'Sua mãe',
+]) ?>

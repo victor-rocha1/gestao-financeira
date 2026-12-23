@@ -18,12 +18,15 @@
     gap: 18px;
 }
 
-.configuracoes__em-breve {
+.configuracoes__vazio {
     margin: 0;
     padding: 10px 0;
-    box-shadow: inset 0 1px var(--cor-borda);
     font: 400 14px/20px var(--font-sans);
     color: var(--cor-texto-secundario);
+}
+
+.configuracoes__prazo {
+    padding-top: 14px;
 }
 
 .configuracoes form {
@@ -988,7 +991,7 @@
 
 .passos__item--atual .passos__marca {
     background: var(--cor-principal);
-    color: var(--cor-sobre-principal);
+    color: var(--cor-sobre-botao);
 }
 
 .passos__texto {
@@ -1977,11 +1980,12 @@ a.passos__titulo:hover {
 
 @media (max-width: 767.98px) {
     .checklist {
-        gap: 14px;
+        gap: 12px;
     }
 
     .checklist__painel {
         padding: 16px;
+        border-radius: 0;
     }
 
     .checklist__longo {
@@ -2354,40 +2358,10 @@ a.contas-fixas__tipo:focus-visible {
 }
 
 /* Início da empresa (HU-33 F4; Figma: Co-vr-ini-cio). */
-.inicio-vr {
-    display: grid;
-    gap: 18px;
-}
-
-.inicio-vr__livre {
-    font-size: 40px;
-    line-height: 48px;
-    font-weight: 700;
-    color: var(--cor-principal);
-}
-
-.inicio-vr__livre--negativo {
-    color: var(--cor-erro);
-}
-
-.inicio-vr__ajuda,
 .inicio-vr__rotulo {
     font-size: 14px;
     line-height: 20px;
     color: var(--cor-texto-secundario);
-}
-
-.inicio-vr__ajuda {
-    font-size: 16px;
-    line-height: 24px;
-    margin-bottom: 10px;
-}
-
-.inicio-vr__legenda {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 24px;
-    margin-top: 10px;
 }
 
 .inicio-vr__mes {
@@ -2426,20 +2400,40 @@ a.contas-fixas__tipo:focus-visible {
 
 
 /*
- * Início do Pessoal (HU-35; Figma: Co-dashboard). Computador: os blocos de 1124, os painéis dos
- * cartões e bancos em duas colunas de 553 e os pares de blocos em 620 e 486. Celular: uma coluna.
+ * Início dos dois perfis (HU-35 e HU-33; Figma: Co-dashboard, Ce-dashboard, Co-vr-ini-cio).
+ * Computador: os blocos de 1124, os painéis dos cartões e bancos em duas colunas de 553 e os
+ * pares de blocos em 620 e 486. Celular: uma coluna, de ponta a ponta, com 12 entre os blocos.
  */
 .inicio {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 18px;
 }
 
+.inicio .secao__corpo {
+    gap: 14px;
+}
+
+.inicio > .secao[aria-labelledby='livre-titulo'] {
+    gap: 6px;
+    padding: 26px 30px 22px;
+}
+
+.inicio > .secao[aria-labelledby='livre-titulo'] .secao__titulo {
+    min-height: 24px;
+}
+
+.inicio > .secao[aria-labelledby='livre-titulo'] .secao__corpo {
+    gap: 6px;
+}
+
 .inicio__livre {
-    font-size: 56px;
-    line-height: 64px;
-    font-weight: 700;
-    color: var(--cor-texto);
-    font-variant-numeric: tabular-nums;
+    font-size: 84px;
+    line-height: 88px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    color: var(--cor-principal);
 }
 
 .inicio__livre--negativo {
@@ -2448,14 +2442,18 @@ a.contas-fixas__tipo:focus-visible {
 
 .inicio__moeda,
 .inicio__centavos {
-    font-size: 28px;
-    line-height: 32px;
+    font-size: 38px;
+    line-height: 1;
 }
 
 .inicio__ajuda {
     font-size: 16px;
     line-height: 24px;
     color: var(--cor-texto-secundario);
+}
+
+.inicio .barra-dividida--grande {
+    margin-top: 4px;
 }
 
 .inicio__rotulo {
@@ -2476,7 +2474,11 @@ a.contas-fixas__tipo:focus-visible {
 .inicio__legenda {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px 32px;
+    gap: 0 24px;
+}
+
+.inicio__parte {
+    padding: 8px 10px;
 }
 
 .inicio__parte,
@@ -2510,23 +2512,31 @@ a.contas-fixas__tipo:focus-visible {
     font-size: 16px;
     line-height: 24px;
     font-weight: 600;
+    white-space: nowrap;
     color: var(--cor-texto);
 }
 
+/* A chave da legenda tem o corte inclinado da barra. */
 .inicio__chave {
     flex: 0 0 auto;
     width: 16px;
-    height: 16px;
-    margin-top: 2px;
-    border-radius: 4px;
+    height: 12px;
+    margin-top: 4px;
+    clip-path: polygon(25% 0, 100% 0, 75% 100%, 0 100%);
     background: var(--cor-principal);
 }
 
-.inicio__chave--inter {
+.inicio__cor {
+    background: var(--cor-principal);
+}
+
+.inicio__chave--inter,
+.inicio__cor--inter {
     background: var(--cor-cartao-inter);
 }
 
-.inicio__chave--bradesco {
+.inicio__chave--bradesco,
+.inicio__cor--bradesco {
     background: var(--cor-cartao-bradesco);
 }
 
@@ -2538,7 +2548,8 @@ a.contas-fixas__tipo:focus-visible {
     background: var(--cor-corte-reservas);
 }
 
-.inicio__chave--mae {
+.inicio__chave--mae,
+.inicio__cor--mae {
     background: var(--cor-corte-mae);
 }
 
@@ -2553,9 +2564,8 @@ a.contas-fixas__tipo:focus-visible {
 
 .inicio__total {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 8px 16px;
+    gap: 12px;
 }
 
 .inicio__valor {
@@ -2563,18 +2573,21 @@ a.contas-fixas__tipo:focus-visible {
     font-size: 24px;
     line-height: 30px;
     font-weight: 700;
+    white-space: nowrap;
     color: var(--cor-texto);
 }
 
 .inicio__composicao {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 16px;
+    gap: 12px;
 }
 
 .inicio__componente {
     display: flex;
     gap: 12px;
+    padding: 14px;
+    border-radius: 10px;
+    background: var(--cor-rebaixada);
 }
 
 .inicio__icone {
@@ -2584,21 +2597,36 @@ a.contas-fixas__tipo:focus-visible {
     justify-content: center;
     width: 40px;
     height: 40px;
-    border-radius: 12px;
-    background: var(--cor-principal-suave);
-    color: var(--cor-principal);
+    border-radius: 20px;
+    font-size: 20px;
+}
+
+.inicio__icone--pago {
+    background: var(--cor-sucesso-suave);
+    color: var(--cor-sucesso);
+}
+
+.inicio__icone--cartao {
+    background: var(--cor-categoria-laranja-suave);
+    color: var(--cor-categoria-laranja);
+}
+
+.inicio__icone--pendente {
+    background: var(--cor-categoria-cinza-suave);
+    color: var(--cor-categoria-cinza);
 }
 
 .inicio__paineis,
 .inicio__duas {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 18px;
 }
 
 .inicio__cabeca {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
     min-height: 44px;
     color: inherit;
     text-decoration: none;
@@ -2629,42 +2657,96 @@ a.contas-fixas__tipo:focus-visible {
     font-size: 16px;
 }
 
+.inicio__conta {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
 .inicio__lista {
     display: grid;
-    gap: 8px;
 }
 
 .inicio__lista li,
 .inicio__lista a {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
     font-size: 16px;
     line-height: 24px;
+}
+
+.inicio__lista li {
+    padding: 7px 0;
+}
+
+.inicio__lista strong,
+.inicio__linha strong,
+.inicio__vencimento > strong {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.inicio__lista--faturas li,
+.inicio__lista--partes li {
+    padding: 0;
+    box-shadow: inset 0 1px var(--cor-borda);
+}
+
+.inicio__lista--partes li {
+    padding: 8px 0;
 }
 
 .inicio__lista a {
     flex: 1;
     min-height: 44px;
+    padding: 10px 0;
     color: inherit;
     text-decoration: none;
 }
 
-.inicio__lista--faturas .inicio__rotulo {
-    flex: 1;
+.inicio__lista a strong {
+    display: block;
+}
+
+.inicio__cor {
+    flex: 0 0 auto;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
 }
 
 .inicio__movimento {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px 40px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.inicio__movimento > div {
+    display: grid;
+    gap: 2px;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--cor-rebaixada);
 }
 
 .inicio__movimento dd {
     font-size: 16px;
     line-height: 24px;
     font-weight: 600;
+    white-space: nowrap;
+}
+
+/* As partes do patrimônio: sem caixa, espalhadas na largura. */
+.inicio__movimento--solto {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px 24px;
+}
+
+.inicio__movimento--solto > div {
+    padding: 0;
+    background: none;
 }
 
 .inicio__entrou {
@@ -2677,17 +2759,35 @@ a.contas-fixas__tipo:focus-visible {
 
 .inicio__rendimento {
     display: flex;
-    justify-content: space-between;
-    gap: 12px;
+    align-items: center;
+    gap: 10px;
     padding: 10px 12px;
     border-radius: 10px;
     background: var(--cor-sucesso-suave);
+    font-size: 14px;
+    line-height: 20px;
 }
 
-.inicio__vencimentos,
-.inicio__categorias {
+.inicio__rendimento > i {
+    font-size: 20px;
+    line-height: 1;
+    color: var(--cor-sucesso);
+}
+
+.inicio__rendimento > span {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.inicio__rendimento strong {
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.inicio__vencimentos {
     display: grid;
-    gap: 6px;
 }
 
 .inicio__vencimento {
@@ -2695,32 +2795,48 @@ a.contas-fixas__tipo:focus-visible {
     align-items: center;
     gap: 14px;
     min-height: 56px;
+    padding: 9px 0;
+    box-shadow: inset 0 1px var(--cor-borda);
     color: inherit;
     text-decoration: none;
-    border-radius: 12px;
+}
+
+.inicio__vencimento > strong {
+    font-size: 16px;
+    line-height: 24px;
+}
+
+.inicio__vencimento > i {
+    font-size: 20px;
+    line-height: 1;
+    color: var(--cor-texto-secundario);
 }
 
 .inicio__data {
     display: grid;
     flex: 0 0 auto;
-    width: 44px;
-    padding: 4px 0;
-    border-radius: 10px;
-    background: var(--cor-rebaixada);
+    width: 40px;
     text-align: center;
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 14px;
+    line-height: 20px;
     color: var(--cor-texto-secundario);
 }
 
 .inicio__data strong {
     font-size: 18px;
-    line-height: 22px;
+    line-height: 24px;
+    font-weight: 600;
     color: var(--cor-texto);
 }
 
-.inicio__conta {
-    flex: 1;
+.inicio__vencimento--atrasado .inicio__data,
+.inicio__vencimento--atrasado .inicio__data strong {
+    color: var(--cor-erro);
+}
+
+.inicio__categorias {
+    display: grid;
+    gap: 14px;
 }
 
 .inicio__categoria {
@@ -2730,18 +2846,20 @@ a.contas-fixas__tipo:focus-visible {
 
 .inicio__linha {
     display: flex;
-    align-items: baseline;
-    gap: 10px;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 20px;
 }
 
-.inicio__linha > span:first-child {
-    flex: 1;
+.inicio__linha .cartao-painel__icone {
+    font-size: 18px;
 }
 
 .inicio__chaves {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 20px;
+    gap: 8px 18px;
     font-size: 14px;
     line-height: 20px;
     color: var(--cor-texto-secundario);
@@ -2754,7 +2872,10 @@ a.contas-fixas__tipo:focus-visible {
 }
 
 .inicio__chaves .inicio__chave {
+    width: 12px;
     margin-top: 0;
+    border-radius: 3px;
+    clip-path: none;
 }
 
 .inicio__adiante {
@@ -2763,7 +2884,6 @@ a.contas-fixas__tipo:focus-visible {
     justify-content: space-around;
     gap: 8px;
     height: 200px;
-    border-bottom: 1px solid var(--cor-borda);
 }
 
 .inicio__mes {
@@ -2775,9 +2895,10 @@ a.contas-fixas__tipo:focus-visible {
 }
 
 .inicio__soma {
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--cor-texto-secundario);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--cor-texto);
 }
 
 .inicio__coluna {
@@ -2793,25 +2914,86 @@ a.contas-fixas__tipo:focus-visible {
     fill: var(--cor-cartao-inter);
 }
 
+@media (min-width: 768px) {
+    .inicio__composicao {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
 @media (min-width: 1024px) {
     .inicio__paineis {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
 
     .inicio__duas {
-        grid-template-columns: 620fr 486fr;
-        align-items: start;
+        grid-template-columns: minmax(0, 620fr) minmax(0, 486fr);
     }
 }
 
 @media (max-width: 767.98px) {
+    .inicio,
+    .inicio__paineis,
+    .inicio__duas {
+        gap: 12px;
+    }
+
+    .inicio {
+        margin-inline: -16px;
+    }
+
+    .inicio > .aviso-fixo {
+        margin-inline: 16px;
+    }
+
+    .inicio > .secao[aria-labelledby='livre-titulo'] {
+        padding: 20px 16px 16px;
+    }
+
     .inicio__livre {
-        font-size: 44px;
-        line-height: 52px;
+        font-size: 52px;
+        line-height: 56px;
     }
 
     .inicio__moeda,
     .inicio__centavos {
-        font-size: 22px;
+        font-size: 26px;
+    }
+
+    .inicio .barra-dividida--grande {
+        height: 56px;
+    }
+
+    /* A arte com 112 (Figma: Ce-dashboard). Um valor grande desce para a linha de baixo. */
+    .inicio__cabeca {
+        flex-wrap: wrap;
+        row-gap: 8px;
+    }
+
+    .inicio__cabeca .arte-cartao {
+        width: 112px;
+    }
+
+    .inicio__cabeca .inicio__conta {
+        min-width: 72px;
+    }
+
+    .inicio__legenda {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2px 6px;
+    }
+
+    .inicio__parte {
+        padding: 6px 0;
+    }
+
+    .inicio__composicao {
+        gap: 8px;
+    }
+
+    .inicio__componente .inicio__valor {
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 600;
     }
 }

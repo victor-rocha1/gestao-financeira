@@ -26,6 +26,10 @@ return function (RouteBuilder $routes): void {
             ->setPass(['id']);
         $rotas->post('/abertura/reabrir', $abertura + ['action' => 'reabrir']);
         $rotas->get('/configuracoes', ['controller' => 'Configuracoes', 'action' => 'index', 'perfil' => 'pessoal']);
+        // As preferências e o olho do Início (HU-37), só por POST.
+        $rotas->post('/configuracoes/preferencias', ['controller' => 'Configuracoes', 'action' => 'preferencia', 'perfil' => 'pessoal']);
+        $rotas->post('/configuracoes/valores', ['controller' => 'Configuracoes', 'action' => 'valores', 'perfil' => 'pessoal']);
+        $rotas->post('/configuracoes/copia', ['controller' => 'Configuracoes', 'action' => 'copia', 'perfil' => 'pessoal']);
 
         // Contas bancárias (HU-07). Arquivar, reativar e apagar só por POST.
         $contas = ['controller' => 'Contas', 'perfil' => 'pessoal'];

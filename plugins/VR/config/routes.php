@@ -12,6 +12,10 @@ return function (RouteBuilder $routes): void {
         $rotas->get('/', ['controller' => 'Inicio', 'action' => 'index', 'perfil' => 'vr']);
         $rotas->get('/menu', ['controller' => 'Secoes', 'action' => 'menu', 'perfil' => 'vr']);
         $rotas->get('/configuracoes', ['controller' => 'Configuracoes', 'action' => 'index', 'perfil' => 'vr']);
+        // As preferências e o olho do Início (HU-37), só por POST.
+        $rotas->post('/configuracoes/preferencias', ['controller' => 'Configuracoes', 'action' => 'preferencia', 'perfil' => 'vr']);
+        $rotas->post('/configuracoes/valores', ['controller' => 'Configuracoes', 'action' => 'valores', 'perfil' => 'vr']);
+        $rotas->post('/configuracoes/copia', ['controller' => 'Configuracoes', 'action' => 'copia', 'perfil' => 'vr']);
         // Saldo inicial (HU-33 F1): a primeira tela do perfil, até ser concluída.
         $rotas->connect('/saldo-inicial', ['controller' => 'SaldoInicial', 'action' => 'index', 'perfil' => 'vr'])->setMethods(['GET', 'POST']);
         // Faturas e cadastro de cartão da empresa (HU-33 F8).

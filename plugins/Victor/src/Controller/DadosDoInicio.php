@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 namespace Victor\Controller;
 
+use App\Apoio\Formatador;
 use Cake\Database\Exception\MissingConnectionException;
 use Cake\I18n\Date;
 use Financeiro\Action\DefinirLimite;
+use Financeiro\Service\AvisosDeVencimento;
 use Financeiro\Service\CalculadoraDinheiroLivre;
 use Financeiro\Service\ChecklistDoMes;
 use Financeiro\Service\ContasAPagarDoMes;
@@ -22,6 +24,14 @@ use PDOException;
  */
 trait DadosDoInicio
 {
+    /**
+     * O mês, como no Figma ("Maio de 2027"); o item aceso no menu diz que é o Início.
+     */
+    protected function tituloDoInicio(Date $hoje): string
+    {
+        return Formatador::formatarMes($hoje->year, $hoje->month);
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -54,6 +64,7 @@ trait DadosDoInicio
                 'erro' => false,
                 'hoje' => $hoje,
                 'livre' => $livre,
+                'avisos' => (new AvisosDeVencimento())->ler($hoje, $this->request->getAttribute('preferencias')['dias_aviso_vencimento'] ?? null, $leitura),
                 // As pessoas cadastradas: com uma só, as telas dizem "Da sua mãe".
                 'pessoas' => count($saldos['pessoas']),
                 'gastos' => $painel->gastos($doMes),

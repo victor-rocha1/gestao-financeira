@@ -42,7 +42,7 @@ class LancamentosController extends AppController
             'fundo' => $fundo,
         ]);
         if ($fundo !== null) {
-            $this->set(['titulo' => 'Início', 'secao' => 'inicio']);
+            $this->set(['titulo' => $this->tituloDoInicio($hoje), 'secao' => 'inicio']);
         }
 
         return null;

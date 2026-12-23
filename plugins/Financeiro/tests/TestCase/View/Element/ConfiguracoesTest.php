@@ -9,7 +9,7 @@ use Financeiro\Test\TestCase\View\LerHtmlTrait;
 
 /**
  * Tela Configurações (Figma: Co-configurac-o-es e Ce-configurac-o-es), comum aos dois perfis.
- * Nesta etapa só a Segurança funciona (HU-05); os outros blocos esperam as histórias deles.
+ * As preferências, as pessoas e os dados (HU-37) têm testes de tela em PreferenciasTest.
  */
 class ConfiguracoesTest extends TestCase
 {
@@ -19,7 +19,16 @@ class ConfiguracoesTest extends TestCase
 
     private function tela(?AppView $view = null): string
     {
-        return ($view ?? new AppView())->element('Financeiro.configuracoes');
+        return ($view ?? new AppView())->element('Financeiro.configuracoes', [
+            'enderecoDoPerfil' => '/pessoal',
+            'preferencias' => ['tema' => 'claro', 'valores_ocultos' => false, 'dias_aviso_vencimento' => 3],
+            'livreAte' => 'quinto_dia_util',
+            'prazoDoLivre' => true,
+            'pessoas' => [],
+            'abertura' => ['titulo' => 'Abertura', 'descricao' => 'Concluída', 'url' => '/pessoal/abertura'],
+            'categorias' => ['gastos' => 10, 'comSubcategorias' => true],
+            'copia' => ['configurada' => true, 'ultima' => null],
+        ]);
     }
 
     private function seguranca(): string
@@ -35,13 +44,26 @@ class ConfiguracoesTest extends TestCase
         );
     }
 
-    public function testBlocosFuturosSemItens(): void
+    public function testSemPessoasDizQueNinguemGuarda(): void
     {
-        foreach (['Preferências', 'Pessoas', 'Dados'] as $titulo) {
-            $bloco = self::BLOCO . "[.//h2[.='$titulo']]";
+        $this->assertSame(
+            ['Ninguém guarda dinheiro nas suas contas.'],
+            $this->textos($this->tela(), self::BLOCO . "[.//h2[.='Pessoas']]//p"),
+        );
+    }
 
-            $this->assertSame(['Chega numa próxima etapa.'], $this->textos($this->tela(), $bloco . '//p'), $titulo);
-            $this->assertCount(0, $this->nos($this->tela(), $bloco . '//a|' . $bloco . '//button|' . $bloco . '//form'), $titulo);
+    /**
+     * Cada interruptor é um formulário por POST que envia só o campo dele, com o contrário de agora.
+     */
+    public function testInterruptorEnviaAEscolhaContraria(): void
+    {
+        $html = $this->tela();
+        foreach (['valores_ocultos' => ['1'], 'tema' => ['escuro', 'sistema'], 'dias_aviso_vencimento' => ['']] as $campo => $valores) {
+            $enviados = array_map(
+                fn($no): string => $no->getAttribute('value'),
+                $this->nos($html, "//form[@method='post'][@action='/pessoal/configuracoes/preferencias']/input[@name='$campo']"),
+            );
+            $this->assertSame($valores, $enviados, $campo);
         }
     }
 

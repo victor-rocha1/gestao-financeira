@@ -9,10 +9,11 @@
  * @var array<string, mixed> $checklist ChecklistDoMes::ler()
  */
 use App\Apoio\Formatador;
+use App\Apoio\Mascara;
 use Financeiro\Enum\TipoRecorrencia;
 use Financeiro\Service\ChecklistDoMes;
 
-$moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
+$moeda = fn(int $centavos): string => Mascara::moeda($centavos, !empty($valoresOcultos));
 $data = fn($dia): string => Formatador::formatarData($dia);
 $mes = $checklist['mes'];
 $nomeDoMes = Formatador::nomeDoMes($mes);

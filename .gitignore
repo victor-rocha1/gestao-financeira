@@ -66,6 +66,8 @@ yarn-error.log
 /.superpowers/
 # CSS e JavaScript gerados pelo Vite (npm run build).
 /webroot/build/
+# Cópias de segurança: criptografadas, mas só no servidor e com o dono.
+/copias/
 
 superpowers/
 

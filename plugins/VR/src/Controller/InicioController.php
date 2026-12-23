@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace VR\Controller;
 
+use App\Apoio\Formatador;
 use Cake\I18n\Date;
+use Financeiro\Service\AvisosDeVencimento;
 use Financeiro\Service\ContasAPagarDoMes;
 use Financeiro\Service\LivreNoCaixa;
 use Financeiro\Service\ResumoDoMes;
@@ -25,11 +27,13 @@ class InicioController extends AppController
         // Os próximos vencimentos: de hoje em diante (as atrasadas já estão no livre).
         $proximos = array_values(array_filter($contas['pendentes'], fn(array $item): bool => !$item['vence_em']->lessThan($hoje)));
         $this->set([
-            'titulo' => 'Início',
+            // O mês, como no Figma; o item aceso no menu diz que é o Início.
+            'titulo' => Formatador::formatarMes($hoje->year, $hoje->month),
             'secao' => 'inicio',
             'hoje' => $hoje,
             'livre' => (new LivreNoCaixa())->ler($hoje, $contas),
             'mes' => (new ResumoDoMes($hoje))->ler(),
+            'avisos' => (new AvisosDeVencimento())->ler($hoje, $this->request->getAttribute('preferencias')['dias_aviso_vencimento'] ?? null, $contas),
             'proximos' => array_slice($proximos, 0, 3),
         ]);
     }

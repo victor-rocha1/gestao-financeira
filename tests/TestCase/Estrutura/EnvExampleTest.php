@@ -32,7 +32,7 @@ class EnvExampleTest extends TestCase
     {
         $sensiveis = array_filter(
             $this->variaveis(),
-            fn(string $nome): bool => (bool)preg_match('/(PASSWORD|SECRET|SALT|KEY|TOKEN|CLIENT_ID)$/', $nome),
+            fn(string $nome): bool => (bool)preg_match('/(PASSWORD|SECRET|SALT|KEY|TOKEN|CLIENT_ID|CHAVE)$/', $nome),
             ARRAY_FILTER_USE_KEY,
         );
 

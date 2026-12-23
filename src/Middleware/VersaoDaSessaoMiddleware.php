@@ -18,7 +18,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Confere a versao_sessao a cada pedido (HU-02). Sessão com versão antiga ("Sair de todos os
  * aparelhos", HU-05), sem versão ou de usuário que não existe mais é encerrada e vai para a
- * entrada com o aviso "Sua sessão terminou".
+ * entrada com o aviso "Sua sessão terminou". As preferências do usuário (HU-37) seguem no pedido,
+ * no atributo `preferencias`.
  */
 class VersaoDaSessaoMiddleware implements MiddlewareInterface
 {
@@ -37,8 +38,16 @@ class VersaoDaSessaoMiddleware implements MiddlewareInterface
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $identidade = $request->getAttribute('identity');
-        if (!$identidade instanceof IdentityInterface || $this->versaoEmDia($identidade)) {
+        if (!$identidade instanceof IdentityInterface) {
             return $handler->handle($request);
+        }
+        $usuario = $this->usuario($identidade);
+        if ($usuario !== null) {
+            return $handler->handle($request->withAttribute('preferencias', [
+                'tema' => (string)$usuario['tema'],
+                'valores_ocultos' => (bool)$usuario['valores_ocultos'],
+                'dias_aviso_vencimento' => $usuario['dias_aviso_vencimento'] === null ? null : (int)$usuario['dias_aviso_vencimento'],
+            ]));
         }
 
         /** @var \Authentication\AuthenticationServiceInterface $servico */
@@ -59,22 +68,25 @@ class VersaoDaSessaoMiddleware implements MiddlewareInterface
     }
 
     /**
-     * A versão guardada na sessão é a mesma do banco.
+     * O usuário da sessão, quando a versão guardada nela é a mesma do banco. Vem com as
+     * preferências (HU-37), que toda tela usa: assim é uma leitura só por pedido.
+     *
+     * @return array<string, mixed>|null
      */
-    private function versaoEmDia(IdentityInterface $identidade): bool
+    private function usuario(IdentityInterface $identidade): ?array
     {
         $dados = $identidade->getOriginalData();
         $id = $dados['id'] ?? null;
         $versao = $dados['versao_sessao'] ?? null;
         if (!is_numeric($id) || !is_numeric($versao)) {
-            return false;
+            return null;
         }
         $atual = $this->fetchTable('Usuarios')->find()
-            ->select(['versao_sessao'])
+            ->select(['versao_sessao', 'tema', 'valores_ocultos', 'dias_aviso_vencimento'])
             ->where(['id' => (int)$id])
             ->disableHydration()
             ->first();
 
-        return is_array($atual) && (int)$atual['versao_sessao'] === (int)$versao;
+        return is_array($atual) && (int)$atual['versao_sessao'] === (int)$versao ? $atual : null;
     }
 }

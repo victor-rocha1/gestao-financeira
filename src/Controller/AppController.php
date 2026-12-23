@@ -16,6 +16,7 @@ declare(strict_types=1);
  */
 namespace App\Controller;
 
+use Cake\Chronos\Chronos;
 use Cake\Controller\Controller;
 use Cake\Event\EventInterface;
 
@@ -64,6 +65,7 @@ class AppController extends Controller
         parent::beforeRender($event);
         if ($this->request->getAttribute('identity') !== null) {
             $this->response = $this->response->withDisabledCache();
+            $this->set('valoresOcultos', $this->valoresOcultos());
         }
     }
 
@@ -73,6 +75,25 @@ class AppController extends Controller
     protected function chave(mixed $valor): ?string
     {
         return is_string($valor) && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $valor) ? $valor : null;
+    }
+
+    /**
+     * Por quanto tempo vale a escolha do olho do Início; depois, volta a preferência.
+     */
+    private const VALIDADE_DO_OLHO = 1800;
+
+    /**
+     * Se os valores ficam ocultos no Início (HU-37): a escolha do olho, na última meia hora, ou
+     * a preferência "Abrir com valores ocultos". Com prazo porque a sessão do celular dura dias.
+     */
+    protected function valoresOcultos(): bool
+    {
+        $escolha = $this->request->getSession()->read('Valores');
+        if (is_array($escolha) && Chronos::now()->getTimestamp() - (int)($escolha['em'] ?? 0) <= self::VALIDADE_DO_OLHO) {
+            return (bool)($escolha['ocultos'] ?? false);
+        }
+
+        return (bool)($this->request->getAttribute('preferencias')['valores_ocultos'] ?? false);
     }
 
     /**

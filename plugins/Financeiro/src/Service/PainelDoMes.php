@@ -77,7 +77,7 @@ final class PainelDoMes
      * que ainda pesam no livre (as de antes com o que falta pagar, mesmo a atrasada de meses
      * atrás) e a em curso.
      *
-     * @return list<array{cartao: \Financeiro\Model\Entity\Cartao, nome: string, compras: int, categorias: list<array{nome: string, total: int}>, faturas: list<array<string, mixed>>}>
+     * @return list<array{cartao: \Financeiro\Model\Entity\Cartao, nome: string, compras: int, categorias: list<array{nome: string, total: int, icone: string|null, cor: string}>, faturas: list<array<string, mixed>>}>
      */
     public function cartoes(): array
     {
@@ -92,7 +92,7 @@ final class PainelDoMes
                 'nome' => preg_replace('/^Cartão\s+/u', '', (string)$cartao->conta?->nome),
                 'compras' => $porCategoria['total'],
                 'categorias' => array_map(
-                    fn(array $categoria): array => ['nome' => $categoria['nome'], 'total' => $categoria['total']],
+                    fn(array $categoria): array => array_intersect_key($categoria, ['nome' => 0, 'total' => 0, 'icone' => 0, 'cor' => 0]),
                     array_slice($porCategoria['categorias'], 0, 3),
                 ),
                 'faturas' => $this->faturasDoPainel($faturas, $cartao, $aberta),
@@ -248,7 +248,7 @@ final class PainelDoMes
     /**
      * "Onde mais gastei": as categorias que mais gastaram no mês, com o limite quando houver.
      *
-     * @return list<array{categoria: \Financeiro\Model\Entity\Categoria, gasto: int, limite: int|null, porcentagem: int|null, faixa: \Financeiro\Enum\FaixaDoOrcamento|null}>
+     * @return list<array{categoria: \Financeiro\Model\Entity\Categoria, gasto: int, limite: int|null, porcentagem: int|null, faixa: \Financeiro\Enum\FaixaDoOrcamento|null, icone: string|null, cor: string}>
      */
     public function ondeMaisGastei(): array
     {
@@ -266,7 +266,12 @@ final class PainelDoMes
         }
         usort($lista, fn(array $a, array $b): int => [$b['gasto'], $a['categoria']->nome] <=> [$a['gasto'], $b['categoria']->nome]);
 
-        return array_slice($lista, 0, self::CATEGORIAS);
+        $categorias = new ListaDeCategorias();
+
+        return array_map(
+            fn(array $item): array => $item + $categorias->aparencia($item['categoria']),
+            array_slice($lista, 0, self::CATEGORIAS),
+        );
     }
 
     /**

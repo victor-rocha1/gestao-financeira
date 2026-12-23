@@ -19,6 +19,7 @@ class InicioController extends AppController
      */
     public function index(): void
     {
-        $this->set(['titulo' => 'Início', 'secao' => 'inicio', 'inicio' => $this->dadosDoInicio(Date::today())]);
+        $hoje = Date::today();
+        $this->set(['titulo' => $this->tituloDoInicio($hoje), 'secao' => 'inicio', 'inicio' => $this->dadosDoInicio($hoje)]);
     }
 }

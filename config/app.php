@@ -90,6 +90,15 @@ return [
     ],
 
     /*
+     * Cópia de segurança (HU-37 e HT-08). A chave fica só no .env e no gerenciador de senhas.
+     * A pasta fica fora do webroot e do repositório.
+     */
+    'Copia' => [
+        'chave' => env('COPIA_CHAVE', ''),
+        'pasta' => env('COPIA_PASTA') ?: ROOT . DS . 'copias',
+    ],
+
+    /*
      * Apply timestamps with the last modified time to static assets (js, css, images).
      * Will append a querystring parameter containing the time the file was modified.
      * This is useful for busting browser caches.

@@ -128,7 +128,7 @@ class InicioDaEmpresaTest extends TestCase
         $this->assertResponseOk();
         $html = $this->pagina();
         // Saldo 1.000 − 210 − 300 = 490; livre = 490 − 180 (a pagar) − 50 (impostos) = 260.
-        $this->assertSame(['R$ 260,00'], $this->textos($html, "//*[contains(@class,'inicio-vr__livre')]"));
+        $this->assertSame(['R$ 260,00'], $this->textos($html, "//p[contains(@class,'inicio__livre')]"));
         $this->assertStringContainsString('É o que sobra dos R$ 490,00 da conta', $html);
         $this->assertSame(
             ['R$ 1.000,00', 'R$ 210,00', 'R$ 300,00', 'R$ 490,00'],
@@ -138,5 +138,37 @@ class InicioDaEmpresaTest extends TestCase
         $this->assertStringContainsString('Contabilidade', $html);
         $this->assertStringContainsString('Em 3 dias', $html);
         $this->assertStringContainsString('Com o que a ' . $this->empresa . ' gastou', $html);
+    }
+
+    public function testValoresOcultosEOOlho(): void
+    {
+        $this->movimentarOMes();
+        PerfilAberto::limpar();
+        $this->conexao->update('users', ['valores_ocultos' => 1], ['id' => $this->ids['usuario']]);
+
+        $this->get('/vr');
+
+        $this->assertResponseOk();
+        $this->assertStringContainsString('R$ ••••', $this->pagina());
+        $this->assertDoesNotMatchRegularExpression('/R\$\s*(<[^>]*>\s*)*\d/', $this->pagina());
+        $olho = $this->nos($this->pagina(), "//form[@action='/vr/configuracoes/valores']//button");
+        $this->assertSame('Mostrar valores', $olho[0]->getAttribute('aria-label'));
+    }
+
+    public function testAvisaOQueVenceEmTresDias(): void
+    {
+        $this->inserir('contas_a_pagar', [
+            'perfil_id' => $this->ids['perfil_vr'],
+            'nome' => 'Vence em dois dias',
+            'valor_centavos' => 1000,
+            'vence_em' => '2027-05-16',
+            'competencia' => '2027-05-01',
+            'categoria_id' => $this->ids['ferramentas'],
+        ]);
+
+        $this->get('/vr');
+
+        $aviso = implode(' ', $this->textos($this->pagina(), "//*[contains(@class,'aviso-fixo')]"));
+        $this->assertStringContainsString('Vence em dois dias, em 2 dias', $aviso);
     }
 }

@@ -6,7 +6,7 @@
  * O formulário é o elemento formulario_gasto, o mesmo do Editar (HU-12). Com cartão
  * cadastrado, "Pagar com" troca entre conta e cartão (HU-16). Embaixo, o "Livre depois de
  * salvar" (HU-35). Vindo do Início, abre na gaveta por cima dele (HU-35 D3); o Cancelar e o
- * Fechar voltam para o Início. Ainda fora: "De quem é" (HU-36).
+ * Fechar voltam para o Início.
  *
  * @var \App\View\AppView $this
  * @var \Financeiro\Form\GastoForm $form

@@ -122,7 +122,7 @@ class PainelDoMesTest extends TestCase
         $cartoes = $this->painel()->cartoes();
         $this->assertSame('Exemplo', $cartoes[0]['nome']);
         $this->assertSame(15000, $cartoes[0]['compras']);
-        $this->assertSame([['nome' => 'Categoria refeicao', 'total' => 15000]], $cartoes[0]['categorias']);
+        $this->assertSame([['nome' => 'Categoria refeicao', 'icone' => null, 'cor' => 'cinza', 'total' => 15000]], $cartoes[0]['categorias']);
         $this->assertSame([['2027-06', 'aberta', 15000]], array_map(
             fn(array $fatura): array => [$fatura['mes']->format('Y-m'), $fatura['situacao'], $fatura['total']],
             $cartoes[0]['faturas'],

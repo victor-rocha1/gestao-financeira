@@ -8,6 +8,7 @@
  *
  * @var \App\View\AppView $this
  * @var list<array{rotulo: string, valor: int}> $pontos Valor em centavos, um por mês.
+ * @var bool|null $ocultos Esconde a escala e os valores (HU-37); fica só o desenho.
  * @var string $descricao O que o gráfico mostra, para o leitor de tela.
  */
 use App\Apoio\Formatador;
@@ -57,7 +58,7 @@ foreach ($pontos as $i => $ponto) {
     $coordenadas[] = "$x $y";
 }
 $ultimo = end($coordenadas);
-$leitura = $descricao . ': ' . implode(', ', array_map(
+$leitura = !empty($ocultos) ? $descricao . ', com os valores ocultos.' : $descricao . ': ' . implode(', ', array_map(
     fn(array $ponto): string => $ponto['rotulo'] . ' ' . Formatador::formatarMoeda($ponto['valor']),
     $pontos,
 )) . '.';
@@ -66,7 +67,7 @@ $leitura = $descricao . ': ' . implode(', ', array_map(
     <div class="grafico-linha__area">
         <ol class="grafico-linha__escala" aria-hidden="true">
             <?php for ($linha = 3; $linha >= 0; $linha--) : ?>
-                <li><?= h($rotuloDaEscala($base + $linha * $passo)) ?></li>
+                <li><?= empty($ocultos) ? h($rotuloDaEscala($base + $linha * $passo)) : '' ?></li>
             <?php endfor; ?>
         </ol>
         <svg class="grafico-linha__plano" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="<?= h($leitura) ?>" focusable="false">

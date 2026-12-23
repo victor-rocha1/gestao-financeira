@@ -13,6 +13,9 @@ use Cake\ORM\Entity;
  * @property string $email
  * @property string|null $google_id
  * @property int $versao_sessao
+ * @property bool $valores_ocultos
+ * @property string $tema claro, escuro ou sistema
+ * @property int|null $dias_aviso_vencimento Vazio desliga o aviso
  */
 class Usuario extends Entity
 {

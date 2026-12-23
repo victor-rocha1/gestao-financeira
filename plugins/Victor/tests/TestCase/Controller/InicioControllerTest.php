@@ -156,7 +156,7 @@ class InicioControllerTest extends TestCase
 
         $this->assertResponseOk();
         $html = $this->pagina();
-        $this->assertSame(['Início'], $this->textos($html, '//h1'));
+        $this->assertSame(['Maio de 2027'], $this->textos($html, '//h1'));
         $this->assertContains('Livre até o 5º dia útil de junho (7)', $this->textos($html, '//h2'));
         $this->assertSame(['R$ 1.700,00'], $this->textos($html, "//p[contains(@class, 'inicio__livre')]"));
         $this->assertStringContainsString('É o que sobra dos R$ 5.000,00 das contas depois de separar o que já tem destino:', $html);
@@ -254,7 +254,7 @@ class InicioControllerTest extends TestCase
         // O banco, com o que entrou no mês.
         $this->assertStringContainsString('Entrou em maio', $html);
         // Os próximos vencimentos: a conta atrasada e a fatura que vence em 2 dias.
-        $vencimentos = $this->textos($html, "//a[@class='inicio__vencimento']//span[@class='inicio__conta']");
+        $vencimentos = $this->textos($html, "//a[contains(@class,'inicio__vencimento')]//span[@class='inicio__conta']");
         $this->assertSame(['CondomínioVenceu há 4 dias', 'Fatura ExemploFechada, vence em 2 dias'], $vencimentos);
         $this->assertContains('Onde mais gastei', $this->textos($html, '//h2'));
         $this->assertContains('Patrimônio', $this->textos($html, '//h2'));

@@ -10,7 +10,7 @@ use Financeiro\Model\Entity\Fatura;
 use Financeiro\Service\CicloDoCartao;
 
 /**
- * Faturas dos cartões de um perfil. As regras chegam com os cartões (MVP 2).
+ * Faturas dos cartões de um perfil. As regras ficam no FaturasDoCartao e no CicloDoCartao.
  *
  * @method \Financeiro\Model\Entity\Fatura get(mixed $primaryKey, array|string $finder = 'all', \Psr\SimpleCache\CacheInterface|string|null $cache = null, \Closure|string|null $cacheKey = null, mixed ...$args)
  */

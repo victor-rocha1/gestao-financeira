@@ -3,16 +3,28 @@ declare(strict_types=1);
 
 namespace Victor\Controller;
 
+use Financeiro\Controller\TelaDeConfiguracoes;
+use Financeiro\Service\PosicaoDeAbertura;
+
 /**
- * Configurações do perfil Pessoal (HU-05). A tela é comum aos dois perfis (Financeiro.configuracoes).
+ * Configurações do perfil Pessoal (HU-05 e HU-37). A lógica é a do trait TelaDeConfiguracoes, a
+ * mesma nos dois perfis.
  */
 class ConfiguracoesController extends AppController
 {
+    use TelaDeConfiguracoes;
+
     /**
-     * @return void
+     * @return array{titulo: string, descricao: string, url: string|null}
      */
-    public function index(): void
+    protected function situacaoDaAbertura(): array
     {
-        $this->set(['titulo' => 'Configurações', 'secao' => 'configuracoes']);
+        $posicao = (new PosicaoDeAbertura())->ler();
+
+        return [
+            'titulo' => 'Abertura de janeiro de 2027',
+            'descricao' => $posicao['travada'] ? 'Concluída' : sprintf('Passo %d de 7', min(7, max(1, $posicao['passo']))),
+            'url' => '/pessoal/abertura',
+        ];
     }
 }

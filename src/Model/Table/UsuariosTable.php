@@ -44,6 +44,36 @@ class UsuariosTable extends Table
     }
 
     /**
+     * As preferências de Configurações (HU-37).
+     */
+    public function validationPreferencias(Validator $validator): Validator
+    {
+        return $validator
+            ->inList('valores_ocultos', ['0', '1'])
+            ->inList('tema', ['claro', 'escuro', 'sistema'])
+            ->allowEmptyString('dias_aviso_vencimento')
+            ->range('dias_aviso_vencimento', [1, 30]);
+    }
+
+    /**
+     * Guarda as preferências que vieram (HU-37), e só elas. Devolve se deu certo.
+     *
+     * @param array<string, mixed> $dados
+     */
+    public function gravarPreferencias(int $id, array $dados): bool
+    {
+        $campos = ['valores_ocultos', 'tema', 'dias_aviso_vencimento'];
+        $usuario = $this->get($id);
+        $this->patchEntity($usuario, $dados, [
+            'validate' => 'preferencias',
+            'fields' => $campos,
+            'accessibleFields' => array_fill_keys($campos, true),
+        ]);
+
+        return !$usuario->hasErrors() && $this->save($usuario) !== false;
+    }
+
+    /**
      * A conta que o Google pode abrir.
      *
      * Primeiro pelo google_id. Sem ele, só na primeira entrada: e-mail verificado pelo Google,

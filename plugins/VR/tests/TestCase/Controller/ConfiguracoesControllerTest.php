@@ -53,6 +53,19 @@ class ConfiguracoesControllerTest extends TestCase
         );
     }
 
+    public function testDadosPessoasESemPrazoDoLivre(): void
+    {
+        $this->get('/vr/configuracoes');
+
+        $dados = "//section[.//h2[.='Dados']]";
+        $this->assertContains('Saldo inicial de janeiro de 2027', $this->textos($this->pagina(), $dados . "//*[contains(@class,'linha__titulo')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), $dados . "//a[@href='/vr/categorias']"));
+        $this->assertStringContainsString('Ninguém guarda dinheiro nas suas contas.', $this->pagina());
+        // Na empresa, o livre vai sempre até o fim do mês (Arquitetura).
+        $this->assertCount(0, $this->nos($this->pagina(), "//select[@name='livre_ate']"));
+        $this->assertCount(4, $this->nos($this->pagina(), "//form[@action='/vr/configuracoes/preferencias']"));
+    }
+
     public function testItemAcesoNoMenu(): void
     {
         $this->get('/vr/configuracoes');

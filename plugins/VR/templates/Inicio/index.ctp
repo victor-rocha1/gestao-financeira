@@ -8,12 +8,15 @@
  * @var array{saldo: int, pagamentos: int, impostos: int, faturas: int, livre: int} $livre
  * @var array{mes: \Cake\I18n\Date, vazio: bool, entrou: int, gastos: int, retirou: int, ficou: int, categorias: list<array{nome: string, valor: int}>} $mes
  * @var list<array<string, mixed>> $proximos
+ * @var list<array<string, mixed>> $avisos O que vence nos próximos dias (HU-37).
+ * @var bool $valoresOcultos Os valores viram "R$ ••••" (HU-37).
  */
 use App\Apoio\Formatador;
+use App\Apoio\Mascara;
 use Cake\Core\Configure;
 
 $empresa = (string)Configure::read('identidade.empresa.nome');
-$moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
+$moeda = fn(int $centavos): string => Mascara::moeda($centavos, !empty($valoresOcultos));
 $nomeDoMes = mb_convert_case(Formatador::nomeDoMes($mes['mes']), MB_CASE_TITLE);
 $botao = fn(array $dados): string => $this->element('botao', $dados + [
     'variacao' => 'principal',
@@ -36,21 +39,26 @@ if ($livre['impostos'] > 0) {
 if ($livre['faturas'] > 0) {
     $legenda[] = ['Fatura do cartão', $livre['faturas'], 'a pagar', 'bradesco'];
 }
-$quadroLivre = '<p class="inicio-vr__livre' . ($livre['livre'] < 0 ? ' inicio-vr__livre--negativo' : '') . '">' . h($moeda($livre['livre'])) . '</p>'
-    . '<p class="inicio-vr__ajuda">' . h(sprintf('É o que sobra dos %s da conta depois de separar o que já tem destino%s', $moeda($livre['saldo']), $legenda === [] ? '.' : ':')) . '</p>';
+$quadroLivre = $this->element('Financeiro.valor_livre', ['livre' => $livre['livre']])
+    . '<p class="inicio__ajuda">' . h(sprintf('É o que sobra dos %s da conta depois de separar o que já tem destino%s', $moeda($livre['saldo']), $legenda === [] ? '.' : ':')) . '</p>';
 if ($legenda !== []) {
     $quadroLivre .= $this->element('Financeiro.barra_dividida', ['partes' => array_merge(
         [['valor' => max(0, $livre['livre']), 'cor' => 'principal']],
         array_map(fn(array $item): array => ['valor' => $item[1], 'cor' => $item[3]], $legenda),
-    )]);
-    $quadroLivre .= '<ul class="inicio-vr__legenda">';
-    foreach ($legenda as [$rotulo, $valor, $nota]) {
-        $quadroLivre .= '<li><span class="inicio-vr__rotulo">' . h($rotulo) . '</span> <strong>' . h('− ' . $moeda($valor)) . '</strong> <span class="inicio-vr__rotulo">' . h($nota) . '</span></li>';
+    ), 'tamanho' => 'grande']);
+    $quadroLivre .= '<ul class="inicio__legenda">';
+    foreach ($legenda as [$rotulo, $valor, $nota, $cor]) {
+        $quadroLivre .= '<li class="inicio__parte"><span class="inicio__chave inicio__chave--' . $cor . '" aria-hidden="true"></span>'
+            . '<span class="inicio__item"><span class="inicio__rotulo">' . h($rotulo) . '</span> <strong>' . h('− ' . $moeda($valor)) . '</strong> <span class="inicio__rotulo">' . h($nota) . '</span></span></li>';
     }
     $quadroLivre .= '</ul>';
 }
+$this->start('acoes');
+echo $this->element('olho', ['ocultos' => !empty($valoresOcultos), 'url' => '/vr/configuracoes/valores']);
+$this->end();
 ?>
-<div class="inicio-vr">
+<div class="inicio inicio-vr">
+    <?= $this->element('Financeiro.avisos_de_vencimento', ['avisos' => $avisos, 'hoje' => $hoje, 'lista' => '/vr/pagamentos']) ?>
     <?= $this->element('secao', [
         'id' => 'livre',
         'titulo' => 'Livre no caixa da ' . $empresa,

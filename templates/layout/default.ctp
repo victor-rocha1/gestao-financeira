@@ -11,15 +11,19 @@ use Cake\Core\Plugin;
 $plugin = $this->request->getParam('plugin');
 $temTema = $plugin && Plugin::isLoaded($plugin)
     && is_file(Plugin::path($plugin) . 'webroot' . DS . 'css' . DS . 'tema.css');
+// Preferência de Configurações (HU-37); sem login, sempre o claro.
+$tema = $this->request->getAttribute('preferencias')['tema'] ?? 'claro';
 ?>
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR"<?= in_array($tema, ['escuro', 'sistema'], true) ? ' data-tema="' . $tema . '"' : '' ?>>
 <head>
     <?= $this->Html->charset() ?>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title><?= h(Configure::read('identidade.sistema')) ?></title>
     <?= $this->Vite->recursos(['resources/css/app.css', 'resources/js/app.js']) ?>
+    <?php // Antes do CSS e bloqueante, para a tela não piscar em claro. ?>
+    <?= $tema === 'sistema' ? $this->Html->script('tema') : '' ?>
     <?= $temTema ? $this->Html->css($plugin . '.tema') : '' ?>
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
