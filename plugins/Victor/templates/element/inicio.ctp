@@ -176,7 +176,7 @@ $this->end();
             $faixa = $gastos['orcamento']['faixa'];
             $corpo .= '<p class="inicio__rotulo">' . h(sprintf('%d%% do orçamento de %s', $gastos['orcamento']['porcentagem'], $moeda($gastos['orcamento']['limite']))) . '</p></div>'
                 . '<span class="faixa faixa--' . h($faixa->value) . '">' . h($faixa->rotulo()) . '</span></div>'
-                . $this->element('Financeiro.medidor', ['valor' => $gastos['total'], 'total' => $gastos['orcamento']['limite'], 'cor' => $faixa->value, 'tamanho' => 'grande']);
+                . $this->element('Financeiro.medidor', ['valor' => $gastos['orcamento']['gasto'], 'total' => $gastos['orcamento']['limite'], 'cor' => $faixa->value, 'tamanho' => 'grande']);
         } else {
             $corpo .= '</div></div>';
         }

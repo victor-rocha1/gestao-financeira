@@ -265,6 +265,24 @@ class InicioControllerTest extends TestCase
         $this->assertCount(5, $this->nos($html, "//ol[@class='inicio__adiante']/li"));
     }
 
+    public function testABarraDoOrcamentoSoContaAsCategoriasComLimite(): void
+    {
+        $outra = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'grupo' => 'gasto', 'nome' => 'Com limite']);
+        $this->inserir('orcamentos', [
+            'perfil_id' => $this->ids['perfil_pessoal'],
+            'categoria_id' => $outra,
+            'a_partir_de' => '2027-05-01',
+            'limite_centavos' => 90000,
+        ]);
+        $this->receita(500000);
+        $this->comprar(12000, '2027-05-10');
+
+        $this->get('/pessoal');
+
+        $this->assertResponseContains('0% do orçamento de R$ 900,00');
+        $this->assertCount(0, $this->nos($this->pagina(), "//*[@aria-labelledby='gastos-titulo']//*[contains(@class,'medidor__valor')]"));
+    }
+
     public function testSemOBancoMostraOErro(): void
     {
         $this->receita(10000);

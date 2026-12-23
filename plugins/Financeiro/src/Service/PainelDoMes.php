@@ -50,7 +50,7 @@ final class PainelDoMes
      * o que foi no crédito de cada cartão e as contas ainda pendentes (fora do total).
      *
      * @param int $pendente O total das contas do mês ainda não pagas.
-     * @return array{total: int, orcamento: array{limite: int, porcentagem: int, faixa: \Financeiro\Enum\FaixaDoOrcamento}|null, conta: int, cartoes: list<array{nome: string, cor: string, valor: int}>, pendente: int, vazio: bool}
+     * @return array{total: int, orcamento: array{gasto: int, limite: int, porcentagem: int, faixa: \Financeiro\Enum\FaixaDoOrcamento}|null, conta: int, cartoes: list<array{nome: string, cor: string, valor: int}>, pendente: int, vazio: bool}
      */
     public function gastos(int $pendente): array
     {
@@ -61,6 +61,8 @@ final class PainelDoMes
         return [
             'total' => $relatorio['despesas'],
             'orcamento' => $orcamento === null ? null : [
+                // Só o das categorias com limite, que é o que a porcentagem conta.
+                'gasto' => $orcamento['gasto'],
                 'limite' => $orcamento['limite'],
                 'porcentagem' => $orcamento['porcentagem'],
                 'faixa' => $orcamento['faixa'],
