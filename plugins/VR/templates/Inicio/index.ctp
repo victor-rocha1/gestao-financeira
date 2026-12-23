@@ -8,6 +8,7 @@
  * @var array{saldo: int, pagamentos: int, impostos: int, faturas: int, livre: int} $livre
  * @var array{mes: \Cake\I18n\Date, vazio: bool, entrou: int, gastos: int, retirou: int, ficou: int, categorias: list<array{nome: string, valor: int}>} $mes
  * @var list<array<string, mixed>> $proximos
+ * @var string|null $problemaDaCopia O que há de errado com a cópia diária (HT-08).
  * @var list<array<string, mixed>> $avisos O que vence nos próximos dias (HU-37).
  * @var bool $valoresOcultos Os valores viram "R$ ••••" (HU-37).
  */
@@ -58,6 +59,7 @@ echo $this->element('olho', ['ocultos' => !empty($valoresOcultos), 'url' => '/vr
 $this->end();
 ?>
 <div class="inicio inicio-vr">
+    <?= $this->element('Financeiro.aviso_da_copia', ['problemaDaCopia' => $problemaDaCopia, 'configuracoes' => '/vr/configuracoes']) ?>
     <?= $this->element('Financeiro.avisos_de_vencimento', ['avisos' => $avisos, 'hoje' => $hoje, 'lista' => '/vr/pagamentos']) ?>
     <?= $this->element('secao', [
         'id' => 'livre',

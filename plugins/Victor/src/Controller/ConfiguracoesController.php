@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Victor\Controller;
 
 use Financeiro\Controller\TelaDeConfiguracoes;
+use Financeiro\Controller\TelaDeRestauracao;
 use Financeiro\Service\PosicaoDeAbertura;
 
 /**
@@ -13,6 +14,7 @@ use Financeiro\Service\PosicaoDeAbertura;
 class ConfiguracoesController extends AppController
 {
     use TelaDeConfiguracoes;
+    use TelaDeRestauracao;
 
     /**
      * @return array{titulo: string, descricao: string, url: string|null}

@@ -152,6 +152,7 @@ echo $this->element('olho', ['ocultos' => $ocultos, 'url' => '/pessoal/configura
 $this->end();
 ?>
 <div class="inicio">
+    <?= $this->element('Financeiro.aviso_da_copia', ['problemaDaCopia' => $inicio['problemaDaCopia'], 'configuracoes' => '/pessoal/configuracoes']) ?>
     <?= $this->element('Financeiro.avisos_de_vencimento', ['avisos' => $inicio['avisos'], 'hoje' => $hoje, 'lista' => '/pessoal/contas-a-pagar']) ?>
     <?= $this->element('secao', [
         'id' => 'livre',

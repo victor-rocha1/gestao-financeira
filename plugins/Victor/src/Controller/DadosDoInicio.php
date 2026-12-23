@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace Victor\Controller;
 
 use App\Apoio\Formatador;
+use App\Copia\CopiaDeSeguranca;
 use Cake\Database\Exception\MissingConnectionException;
 use Cake\I18n\Date;
+use Cake\I18n\DateTime;
 use Financeiro\Action\DefinirLimite;
 use Financeiro\Service\AvisosDeVencimento;
 use Financeiro\Service\CalculadoraDinheiroLivre;
@@ -64,6 +66,7 @@ trait DadosDoInicio
                 'erro' => false,
                 'hoje' => $hoje,
                 'livre' => $livre,
+                'problemaDaCopia' => (new CopiaDeSeguranca())->problema(DateTime::now()),
                 'avisos' => (new AvisosDeVencimento())->ler($hoje, $this->request->getAttribute('preferencias')['dias_aviso_vencimento'] ?? null, $leitura),
                 // As pessoas cadastradas: com uma só, as telas dizem "Da sua mãe".
                 'pessoas' => count($saldos['pessoas']),

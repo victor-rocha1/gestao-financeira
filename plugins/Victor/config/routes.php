@@ -30,6 +30,12 @@ return function (RouteBuilder $routes): void {
         $rotas->post('/configuracoes/preferencias', ['controller' => 'Configuracoes', 'action' => 'preferencia', 'perfil' => 'pessoal']);
         $rotas->post('/configuracoes/valores', ['controller' => 'Configuracoes', 'action' => 'valores', 'perfil' => 'pessoal']);
         $rotas->post('/configuracoes/copia', ['controller' => 'Configuracoes', 'action' => 'copia', 'perfil' => 'pessoal']);
+        // Restaurar uma cópia (HT-08): a lista com o envio (GET e POST) e a conferência, que o POST aplica.
+        $rotas->connect('/configuracoes/restaurar', ['controller' => 'Configuracoes', 'action' => 'restaurar', 'perfil' => 'pessoal'])->setMethods(['GET', 'POST']);
+        $rotas->connect('/configuracoes/restaurar/{nome}', ['controller' => 'Configuracoes', 'action' => 'conferirCopia', 'perfil' => 'pessoal'])
+            ->setPatterns(['nome' => 'copia-[0-9-]+-[a-z]+\.copia'])
+            ->setPass(['nome'])
+            ->setMethods(['GET', 'POST']);
 
         // Contas bancárias (HU-07). Arquivar, reativar e apagar só por POST.
         $contas = ['controller' => 'Contas', 'perfil' => 'pessoal'];

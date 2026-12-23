@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace VR\Controller;
 
 use Financeiro\Controller\TelaDeConfiguracoes;
+use Financeiro\Controller\TelaDeRestauracao;
 
 /**
  * Configurações do perfil da empresa (HU-05 e HU-37). A lógica é a do trait TelaDeConfiguracoes,
@@ -12,6 +13,7 @@ use Financeiro\Controller\TelaDeConfiguracoes;
 class ConfiguracoesController extends AppController
 {
     use TelaDeConfiguracoes;
+    use TelaDeRestauracao;
 
     /**
      * O saldo inicial só aparece na primeira vez, e sem ele esta tela não abre: aqui já está feito.

@@ -115,6 +115,12 @@ $baixar = [
 $dados .= $copia['configurada']
     ? $this->Form->create(null, ['url' => $enderecoDoPerfil . '/configuracoes/copia']) . $linha($baixar + ['tipo' => 'submit']) . $this->Form->end()
     : $linha(['descricao' => 'Falta a chave: preencha COPIA_CHAVE no .env'] + $baixar);
+$dados .= $linha([
+    'titulo' => 'Restaurar uma cópia',
+    'descricao' => 'Mostra o que muda antes de aplicar',
+    'icone' => 'repeat',
+    'url' => $enderecoDoPerfil . '/configuracoes/restaurar',
+]);
 
 $seguranca = $linha([
     'titulo' => 'Conta Google',

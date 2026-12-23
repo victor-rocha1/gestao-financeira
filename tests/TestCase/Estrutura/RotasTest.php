@@ -54,10 +54,12 @@ class RotasTest extends TestCase
         $pessoal = ['menu', 'movimentacoes', 'cartoes', 'contas-a-pagar', 'contas-bancarias', 'investimentos',
             'orcamento', 'relatorios', 'configuracoes', 'categorias', 'lancar',
             // Preferências e o olho do Início (HU-37).
-            'configuracoes/preferencias', 'configuracoes/valores', 'configuracoes/copia'];
+            'configuracoes/preferencias', 'configuracoes/valores', 'configuracoes/copia',
+            'configuracoes/restaurar', 'configuracoes/restaurar/{nome}'];
         $vr = ['menu', 'movimentacoes', 'pagamentos', 'faturas', 'relatorios', 'configuracoes', 'categorias', 'lancar',
             // Preferências e o olho do Início (HU-37).
             'configuracoes/preferencias', 'configuracoes/valores', 'configuracoes/copia',
+            'configuracoes/restaurar', 'configuracoes/restaurar/{nome}',
             // Saldo inicial da empresa (HU-33 F1).
             'saldo-inicial',
             // Faturas da empresa e o cadastro de cartão (HU-33 F8).

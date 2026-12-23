@@ -16,6 +16,12 @@ return function (RouteBuilder $routes): void {
         $rotas->post('/configuracoes/preferencias', ['controller' => 'Configuracoes', 'action' => 'preferencia', 'perfil' => 'vr']);
         $rotas->post('/configuracoes/valores', ['controller' => 'Configuracoes', 'action' => 'valores', 'perfil' => 'vr']);
         $rotas->post('/configuracoes/copia', ['controller' => 'Configuracoes', 'action' => 'copia', 'perfil' => 'vr']);
+        // Restaurar uma cópia (HT-08): a lista com o envio (GET e POST) e a conferência, que o POST aplica.
+        $rotas->connect('/configuracoes/restaurar', ['controller' => 'Configuracoes', 'action' => 'restaurar', 'perfil' => 'vr'])->setMethods(['GET', 'POST']);
+        $rotas->connect('/configuracoes/restaurar/{nome}', ['controller' => 'Configuracoes', 'action' => 'conferirCopia', 'perfil' => 'vr'])
+            ->setPatterns(['nome' => 'copia-[0-9-]+-[a-z]+\.copia'])
+            ->setPass(['nome'])
+            ->setMethods(['GET', 'POST']);
         // Saldo inicial (HU-33 F1): a primeira tela do perfil, até ser concluída.
         $rotas->connect('/saldo-inicial', ['controller' => 'SaldoInicial', 'action' => 'index', 'perfil' => 'vr'])->setMethods(['GET', 'POST']);
         // Faturas e cadastro de cartão da empresa (HU-33 F8).

@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace VR\Controller;
 
 use App\Apoio\Formatador;
+use App\Copia\CopiaDeSeguranca;
 use Cake\I18n\Date;
+use Cake\I18n\DateTime;
 use Financeiro\Service\AvisosDeVencimento;
 use Financeiro\Service\ContasAPagarDoMes;
 use Financeiro\Service\LivreNoCaixa;
@@ -33,6 +35,7 @@ class InicioController extends AppController
             'hoje' => $hoje,
             'livre' => (new LivreNoCaixa())->ler($hoje, $contas),
             'mes' => (new ResumoDoMes($hoje))->ler(),
+            'problemaDaCopia' => (new CopiaDeSeguranca())->problema(DateTime::now()),
             'avisos' => (new AvisosDeVencimento())->ler($hoje, $this->request->getAttribute('preferencias')['dias_aviso_vencimento'] ?? null, $contas),
             'proximos' => array_slice($proximos, 0, 3),
         ]);

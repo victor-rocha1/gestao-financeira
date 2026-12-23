@@ -51,6 +51,75 @@
     }
 }
 
+/* Restaurar uma cópia (HT-08): agora e na cópia, lado a lado; o que muda fica em destaque. */
+.restaurar__tabela {
+    width: 100%;
+    border-collapse: collapse;
+    font: 400 14px/20px var(--font-sans);
+}
+
+.restaurar__tabela + .restaurar__tabela {
+    margin-top: 18px;
+}
+
+.restaurar__tabela :is(th, td) {
+    padding: 10px 0 10px 12px;
+    border-top: 1px solid var(--cor-borda);
+    text-align: right;
+    white-space: nowrap;
+}
+
+.restaurar__tabela :is(th, td):first-child {
+    padding-left: 0;
+    text-align: left;
+    white-space: normal;
+}
+
+.restaurar__tabela thead th {
+    border-top: 0;
+    font-weight: 600;
+    color: var(--cor-texto-secundario);
+}
+
+.restaurar__tabela tbody th {
+    font-weight: 400;
+}
+
+.restaurar__muda :is(th, td) {
+    font-weight: 600;
+}
+
+.restaurar__muda td:last-child {
+    color: var(--cor-principal);
+}
+
+.restaurar__ajuda {
+    margin: 0;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.aviso-fixo + .restaurar__ajuda {
+    margin-top: 12px;
+}
+
+.configuracoes .restaurar__enviar {
+    display: grid;
+    gap: 14px;
+    justify-items: start;
+}
+
+.restaurar__enviar .campo {
+    width: 100%;
+}
+
+.configuracoes .restaurar__acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 14px;
+}
+
 /*
  * Contas bancárias (HU-07) e Categorias (HU-08), com a mesma arrumação (Figma:
  * Co-contas-banca-rias, Ce-contas-banca-rias, Co-categorias e Ce-categorias).
