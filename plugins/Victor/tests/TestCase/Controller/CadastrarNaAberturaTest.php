@@ -469,4 +469,60 @@ class CadastrarNaAberturaTest extends TestCase
             $this->assertCount(1, $this->nos($this->pagina(), "//main//a[@href='$url']"));
         }
     }
+
+    public function testPasso5PerguntaSeJaEstavaNoSaldoDaContaEDesconta(): void
+    {
+        $inter = (string)$this->ids['conta_inter'];
+        $this->post(self::ABERTURA . '/1', ['saldos' => [$inter => '5.000,00']]);
+        $novo = ['nome' => 'Reserva', 'banco' => 'inter', 'tipo' => 'porquinho', 'resgate' => 'no_dia', 'objetivo_id' => '', 'vence_em' => '', 'novo_saldo' => '3.000,00', 'adicionar' => '1'];
+
+        // Sem resposta, não grava: contaria duas vezes sem ninguém perceber.
+        $this->post(self::ABERTURA . '/5', $novo + ['novo_conta' => '']);
+        $this->assertResponseOk();
+        $this->assertFalse($this->conta('Reserva'));
+        $this->assertResponseContains('Diga se este dinheiro já estava no saldo de uma conta.');
+
+        $this->post(self::ABERTURA . '/5', $novo + ['novo_conta' => $inter]);
+        $this->assertRedirect(self::ABERTURA . '/5');
+        $this->guardarId('reserva', 'Reserva');
+        $this->assertSame([200000, 300000], [$this->saldo('inter'), $this->saldo('reserva')]);
+
+        // O passo mostra a conta feita e a resposta guardada.
+        $id = (int)$this->conexao->execute('SELECT id FROM investimentos')->fetchColumn(0);
+        $this->get(self::ABERTURA . '/5');
+        $this->assertCount(1, $this->nos($this->pagina(), "//select[@name='investimentos[$id][conta]']/option[@selected][@value='$inter']"));
+        $this->assertStringContainsString(
+            'Conta inter: R$ 5.000,00 no passo 1, menos R$ 3.000,00 investidos. Na conta ficam R$ 2.000,00.',
+            str_replace("\u{a0}", ' ', html_entity_decode($this->pagina())),
+        );
+        // E o passo 1 continua com o total digitado, explicando o que sobra.
+        $this->get(self::ABERTURA . '/1');
+        $this->assertCount(1, $this->nos($this->pagina(), "//input[@name='saldos[$inter]'][@value='5.000,00']"));
+        $this->assertStringContainsString('ficam R$ 2.000,00', str_replace("\u{a0}", ' ', html_entity_decode($this->pagina())));
+
+        $this->post(self::ABERTURA . '/5', ['investimentos' => [$id => ['saldo' => '3.000,00', 'aplicado' => '', 'conta' => 'fora']]]);
+        $this->assertSame([500000, 300000], [$this->saldo('inter'), $this->saldo('reserva')]);
+    }
+
+    public function testPasso5SemSaldoEmContaNaoPergunta(): void
+    {
+        $this->get(self::ABERTURA . '/5');
+
+        $this->assertSame([], $this->nos($this->pagina(), "//select[@name='novo_conta']"));
+    }
+
+    public function testTirarInvestimentoDevolveOValorParaAConta(): void
+    {
+        $inter = (string)$this->ids['conta_inter'];
+        $this->post(self::ABERTURA . '/1', ['saldos' => [$inter => '5.000,00']]);
+        $this->post(self::ABERTURA . '/5', [
+            'nome' => 'Reserva', 'banco' => 'inter', 'tipo' => 'porquinho', 'resgate' => 'no_dia', 'objetivo_id' => '', 'vence_em' => '',
+            'novo_saldo' => '3.000,00', 'novo_conta' => $inter, 'adicionar' => '1',
+        ]);
+        $id = (string)$this->conexao->execute('SELECT id FROM investimentos')->fetchColumn(0);
+
+        $this->post(self::ABERTURA . '/5', ['tirar' => $id]);
+
+        $this->assertSame(500000, $this->saldo('inter'));
+    }
 }

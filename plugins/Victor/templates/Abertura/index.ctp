@@ -26,6 +26,7 @@ use App\Apoio\Formatador;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoRecorrencia;
+use Financeiro\Form\AberturaForm;
 use Financeiro\Service\CicloDoCartao;
 
 $abertura = '/pessoal/abertura';
@@ -59,6 +60,33 @@ $dinheiro = function (string $nome, string $rotulo, string $enviado, int $guarda
 
     return $html . '</div>';
 };
+// Passo 5: se o investimento já estava no saldo digitado no passo 1, ele sai de lá. Só pergunta
+// quando há conta com saldo.
+$contasComSaldo = array_values(array_filter($contas, fn($conta): bool => ($posicao['saldos'][$conta->id] ?? 0) > 0));
+$jaEstavaNaConta = function (string $nome, string $enviado, string $guardado) use ($erros, $contasComSaldo): string {
+    if ($contasComSaldo === []) {
+        return '';
+    }
+    $id = 'campo-' . preg_replace('/[^0-9a-z]+/', '-', $nome);
+    $erro = $erros[$nome] ?? null;
+    $escolhida = $this->getRequest()->is('get') ? $guardado : $enviado;
+    $opcoes = ['' => 'Escolha', AberturaForm::FORA => 'Não, estava fora do saldo'];
+    foreach ($contasComSaldo as $conta) {
+        $opcoes[$conta->id] = 'Sim, no saldo de ' . $conta->nome . ' (descontar de lá)';
+    }
+    $html = '<div class="campo abertura__campo' . ($erro ? ' campo--erro' : '') . '">'
+        . '<label class="campo__rotulo" for="' . h($id) . '">Já estava no saldo que você digitou no passo 1?</label>'
+        . '<select id="' . h($id) . '" name="' . h($nome) . '"' . ($erro ? ' aria-invalid="true" aria-describedby="' . h($id) . '-erro"' : '') . '>';
+    foreach ($opcoes as $valor => $texto) {
+        $html .= '<option value="' . h((string)$valor) . '"' . ((string)$valor === $escolhida ? ' selected' : '') . '>' . h($texto) . '</option>';
+    }
+    $html .= '</select>';
+    if ($erro) {
+        $html .= '<p class="campo__erro" id="' . h($id) . '-erro">' . h($erro) . '</p>';
+    }
+
+    return $html . '</div>';
+};
 // O primeiro botão do formulário é o do Enter: guarda e fica no passo. Sem ele, o Enter
 // apertaria o "Continuar depois".
 $botaoDoEnter = '<button type="submit" class="sr-only" name="adicionar" value="se-preenchido" tabindex="-1" aria-hidden="true">Guardar</button>';
@@ -84,7 +112,7 @@ $blocoDeAdicionar = function (string $titulo, string $campos, bool $aberto) use 
         $preenchido = $preenchido || trim((string)($textos[$campo] ?? '')) !== '';
     }
     $aberto = $aberto || $corrigindo !== null || $preenchido || $pedidoDoTipo || $adicionar['item']->hasErrors()
-        || isset($erros['novo_saldo']) || isset($erros['novo_valor']);
+        || isset($erros['novo_saldo']) || isset($erros['novo_valor']) || isset($erros['novo_conta']);
     if ($corrigindo !== null) {
         $titulo = 'Corrigir ' . ($adicionar['item']->get('nome') ?? '');
     }
@@ -198,7 +226,7 @@ $titulos = [
 
         <?php if ($passo === 1) : ?>
             <p class="abertura__texto">Onde o seu dinheiro estava em 31 de dezembro de 2026. Adicione cada banco e a carteira, com o saldo que o banco mostrava nesse dia. O que você cadastrar aqui já aparece no resto do sistema.</p>
-            <p class="abertura__nota">Cartão de crédito entra no passo 3, e dinheiro aplicado (CDB, porquinho, ações), no passo 5.</p>
+            <p class="abertura__nota">Cartão de crédito entra no passo 3, e dinheiro aplicado (CDB, porquinho, ações), no passo 5. Se o saldo do banco já soma as aplicações, pode digitar o total: no passo 5 você diz o que está investido e o sistema desconta.</p>
             <?php if (!$travada) : ?>
                 <?php
                 $campos = '';
@@ -208,6 +236,14 @@ $titulos = [
                         $conta->id,
                         $conta->nome,
                     );
+                    $investido = $posicao['investidoDaConta'][$conta->id] ?? 0;
+                    if ($investido > 0) {
+                        $campos .= '<p class="abertura__ajuda">' . h(sprintf(
+                            'Deste total, %s estão investidos (passo 5). Na conta ficam %s.',
+                            $moeda($investido),
+                            $moeda($posicao['saldos'][$conta->id] - $investido),
+                        )) . '</p>';
+                    }
                 }
                 $novo = $camposDoNovo('campos_conta', $adicionar['campos']);
                 if ($adicionar['corrigindo'] === null) {
@@ -222,15 +258,14 @@ $titulos = [
             <p class="abertura__texto">Só para quem guarda dinheiro de alguém, como o da mãe. Ele está dentro do saldo do seu banco, mas não é seu: aqui você diz quanto é, e ele sai do seu patrimônio. Se não é o seu caso, é só salvar e continuar.</p>
             <?php if (!$travada) : ?>
                 <?php
-                $comSaldo = array_values(array_filter($contas, fn($conta): bool => ($posicao['saldos'][$conta->id] ?? 0) > 0));
                 $campos = '';
-                if ($comSaldo === []) {
+                if ($contasComSaldo === []) {
                     $campos .= '<p class="abertura__nota">Nenhuma conta com saldo. Informe os saldos no <a href="'
                         . h($this->Url->build($abertura . '/1')) . '">passo 1</a> antes.</p>';
                 }
                 foreach ($pessoas as $pessoa) {
                     $valores = '<fieldset class="abertura__pessoa"><legend class="abertura__subtitulo">De ' . h($pessoa->nome) . '</legend>';
-                    foreach ($comSaldo as $conta) {
+                    foreach ($contasComSaldo as $conta) {
                         $valores .= $dinheiro(
                             "terceiros[{$pessoa->id}][{$conta->id}]",
                             'Guardado em ' . $conta->nome,
@@ -356,8 +391,20 @@ $titulos = [
             <?= $travada ? '' : $formulario() ?>
 
         <?php elseif ($passo === 5) : ?>
-            <p class="abertura__texto">O dinheiro aplicado, que não está no saldo da conta: CDB, porquinho, reserva de emergência, ações. Adicione cada um com o saldo que o banco mostrava em 31/12/2026. Se não tem, é só salvar e continuar.</p>
-            <p class="abertura__nota">Investimento fica separado: nunca soma no dinheiro disponível do mês. No passo 1, a conta deve ter só o que está fora das aplicações.</p>
+            <p class="abertura__texto">O dinheiro aplicado: CDB, porquinho, reserva de emergência, ações. Adicione cada um com o saldo que o banco mostrava em 31/12/2026. Se não tem, é só salvar e continuar.</p>
+            <p class="abertura__nota">Investimento fica separado: nunca soma no dinheiro disponível do mês. Se ele já estava dentro do saldo que você digitou no passo 1, diga em qual conta: o sistema desconta de lá e não conta duas vezes.</p>
+            <?php foreach ($contasComSaldo as $conta) : ?>
+                <?php $investido = $posicao['investidoDaConta'][$conta->id] ?? 0; ?>
+                <?php if ($investido > 0) : ?>
+                    <p class="abertura__texto"><?= h(sprintf(
+                        '%s: %s no passo 1, menos %s investidos. Na conta ficam %s.',
+                        $conta->nome,
+                        $moeda($posicao['saldos'][$conta->id]),
+                        $moeda($investido),
+                        $moeda($posicao['saldos'][$conta->id] - $investido),
+                    )) ?></p>
+                <?php endif; ?>
+            <?php endforeach; ?>
             <p class="abertura__nota">O valor aplicado é opcional: com ele, o que rendeu antes de 2027 fica separado do que vai render.</p>
             <?php
             $campos = '';
@@ -372,6 +419,11 @@ $titulos = [
                     $enviado('investimentos', $investimento->id, 'saldo'),
                     $posicao['investimentos'][$investimento->id] ?? 0,
                 );
+                $dela .= $jaEstavaNaConta(
+                    "investimentos[{$investimento->id}][conta]",
+                    $enviado('investimentos', $investimento->id, 'conta'),
+                    (string)($posicao['separado'][$investimento->id] ?? (isset($posicao['investimentos'][$investimento->id]) ? AberturaForm::FORA : '')),
+                );
                 $dela .= $dinheiro(
                     "investimentos[{$investimento->id}][aplicado]",
                     'Quanto você aplicou (opcional)',
@@ -384,6 +436,7 @@ $titulos = [
                 $novo = $camposDoNovo('campos_investimento', $adicionar['campos']);
                 if ($adicionar['corrigindo'] === null) {
                     $novo .= $dinheiro('novo_saldo', 'Saldo em 31/12/2026', $enviado('novo_saldo'), 0);
+                    $novo .= $jaEstavaNaConta('novo_conta', $enviado('novo_conta'), '');
                 }
                 $campos .= $blocoDeAdicionar($investimentos === [] ? 'Adicionar um investimento' : 'Adicionar outro investimento', $novo, false);
             }
@@ -468,7 +521,7 @@ $titulos = [
             <h2 class="abertura__titulo" id="patrimonio-titulo">Patrimônio inicial</h2>
             <p class="abertura__patrimonio"><?= h($moeda($posicao['patrimonio'])) ?></p>
             <dl class="abertura__quadro">
-                <div><dt>Contas</dt><dd><?= h($moeda($posicao['totalContas'])) ?></dd></div>
+                <div><dt><?= $posicao['investidoDaConta'] === [] ? 'Contas' : 'Contas, sem o investido' ?></dt><dd><?= h($moeda($posicao['totalContas'])) ?></dd></div>
                 <?php if ($posicao['totalTerceiros'] > 0) : ?>
                     <div><dt>De terceiros</dt><dd><?= h($moeda(-$posicao['totalTerceiros'])) ?></dd></div>
                 <?php endif; ?>

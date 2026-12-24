@@ -14,6 +14,13 @@ final class AberturaForm
 {
     public const ERRO = 'Informe um valor como 1.234,56.';
 
+    public const FALTA_DIZER_A_CONTA = 'Diga se este dinheiro já estava no saldo de uma conta.';
+
+    /**
+     * A resposta de quem não tinha o investimento no saldo do passo 1.
+     */
+    public const FORA = 'fora';
+
     /**
      * @return array{valores: array<int, int>, erros: array<string, string>}
      */
@@ -79,9 +86,10 @@ final class AberturaForm
     }
 
     /**
-     * Passo 5: `investimentos[investimento][saldo|aplicado]`. Aplicado vazio é "não sei" (null).
+     * Passo 5: `investimentos[investimento][saldo|aplicado|conta]`. Aplicado vazio é "não sei"
+     * (null). `conta` só vem quando a tela pergunta, e com saldo a resposta é obrigatória.
      *
-     * @return array{valores: array<int, array{saldo: int, aplicado: int|null}>, erros: array<string, string>}
+     * @return array{valores: array<int, array{saldo: int, aplicado: int|null, conta?: int|null}>, erros: array<string, string>}
      */
     public static function investimentos(mixed $textos): array
     {
@@ -102,6 +110,12 @@ final class AberturaForm
                 'saldo' => (int)$saldo,
                 'aplicado' => $aplicado,
             ];
+            if (array_key_exists('conta', $campos)) {
+                if ((int)$saldo > 0 && self::semResposta($campos['conta'])) {
+                    $erros["investimentos[$investimento][conta]"] = self::FALTA_DIZER_A_CONTA;
+                }
+                $valores[(int)$investimento]['conta'] = self::conta($campos['conta']);
+            }
         }
 
         return ['valores' => $erros === [] ? $valores : [], 'erros' => $erros];
@@ -125,7 +139,24 @@ final class AberturaForm
             $soma += (int)$valor;
         }
 
+        if ($soma > 0 && array_key_exists('novo_conta', $dados) && self::semResposta($dados['novo_conta'])) {
+            $erros['novo_conta'] = self::FALTA_DIZER_A_CONTA;
+        }
+
         return ['valor' => $soma, 'erros' => $erros];
+    }
+
+    /**
+     * A conta em cujo saldo o investimento já estava. Nulo: estava fora.
+     */
+    public static function conta(mixed $resposta): ?int
+    {
+        return is_numeric($resposta) ? (int)$resposta : null;
+    }
+
+    private static function semResposta(mixed $resposta): bool
+    {
+        return $resposta !== self::FORA && !is_numeric($resposta);
     }
 
     /**

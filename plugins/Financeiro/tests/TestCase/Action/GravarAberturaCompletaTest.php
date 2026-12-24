@@ -382,4 +382,89 @@ class GravarAberturaCompletaTest extends TestCase
         (new EditarCompraNoCartao(new GravarLancamento(new Date('2027-01-15'), $this->ids['usuario']), new Date('2027-01-15')))
             ->editar($compra->id, $versao, ['parcelas' => 12, 'valor_centavos' => 288000, 'categoria_id' => $this->ids['categoria_refeicao'], 'descricao' => 'Outra']);
     }
+
+    /**
+     * O saldo digitado no passo 1 já somava o investimento: sai da conta, não do patrimônio.
+     */
+    public function testInvestimentoQueJaEstavaNoSaldoDaContaNaoContaDuasVezes(): void
+    {
+        $inter = $this->ids['conta_inter'];
+        $id = $this->ids['investimento'];
+        $this->acao()->saldos([$inter => 500000]);
+        $this->acao()->investimentos([$id => ['saldo' => 300000, 'conta' => $inter]]);
+        // Salvar de novo não desconta outra vez, nem sem repetir a resposta.
+        $this->acao()->investimentos([$id => ['saldo' => 300000, 'conta' => $inter]]);
+        $this->acao()->investimentos([$id => ['saldo' => 300000]]);
+        $this->acao()->saldos([$inter => 500000]);
+
+        $this->assertSame([200000, 300000, -500000], [$this->saldo('inter'), $this->saldo('reserva'), $this->saldo('patrimonio')]);
+        $posicao = (new PosicaoDeAbertura())->ler();
+        // O passo 1 continua mostrando o que foi digitado.
+        $this->assertSame(500000, $posicao['saldos'][$inter]);
+        $this->assertSame([$id => $inter], $posicao['separado']);
+        $this->assertSame([$inter => 300000], $posicao['investidoDaConta']);
+        $this->assertSame([200000, 300000, 500000], [$posicao['totalContas'], $posicao['totalInvestimentos'], $posicao['patrimonio']]);
+    }
+
+    public function testTrocarARespostaComOMesmoValorMudaAConta(): void
+    {
+        $inter = $this->ids['conta_inter'];
+        $id = $this->ids['investimento'];
+        $this->acao()->saldos([$inter => 500000]);
+        $this->acao()->investimentos([$id => ['saldo' => 300000]]);
+        $this->assertSame(500000, $this->saldo('inter'));
+
+        $this->acao()->investimentos([$id => ['saldo' => 300000, 'conta' => $inter]]);
+        $this->assertSame(200000, $this->saldo('inter'));
+
+        $this->acao()->investimentos([$id => ['saldo' => 300000, 'conta' => null]]);
+        $this->assertSame([500000, 300000, -800000], [$this->saldo('inter'), $this->saldo('reserva'), $this->saldo('patrimonio')]);
+    }
+
+    public function testInvestimentoDentroDaContaComParteDaPessoa(): void
+    {
+        $this->conexao->execute(
+            'UPDATE investimentos SET pessoa_conta_id = ?, parte_pessoa = 25 WHERE id = ?',
+            [$this->ids['conta_mae'], $this->ids['investimento']],
+        );
+        $this->acao()->saldos([$this->ids['conta_inter'] => 500000]);
+
+        $this->acao()->investimentos([$this->ids['investimento'] => ['saldo' => 400000, 'conta' => $this->ids['conta_inter']]]);
+
+        $this->assertSame(
+            [100000, 400000, -100000, -400000],
+            [$this->saldo('inter'), $this->saldo('reserva'), $this->saldo('mae'), $this->saldo('patrimonio')],
+        );
+        $posicao = (new PosicaoDeAbertura())->ler();
+        $this->assertSame([100000, 300000, 400000], [$posicao['totalContas'], $posicao['totalInvestimentos'], $posicao['patrimonio']]);
+    }
+
+    public function testInvestidoNaoPassaDoMeuDinheiroNaConta(): void
+    {
+        $inter = $this->ids['conta_inter'];
+        $investir = fn(int $valor) => $this->acao()->investimentos([$this->ids['investimento'] => ['saldo' => $valor, 'conta' => $inter]]);
+        $this->acao()->saldos([$inter => 500000]);
+        $this->acao()->terceiros([$this->ids['conta_mae'] => [$inter => 100000]]);
+        $investir(400000);
+        $this->assertSame(100000, $this->saldo('inter'));
+
+        foreach ([
+            fn() => $investir(400001),
+            fn() => $this->acao()->terceiros([$this->ids['conta_mae'] => [$inter => 100001]]),
+            fn() => $this->acao()->saldos([$inter => 499999]),
+        ] as $mudanca) {
+            try {
+                $mudanca();
+                $this->fail('Aceitou mais do que havia na conta.');
+            } catch (LancamentoRecusadoException) {
+                $this->assertSame([100000, 400000], [$this->saldo('inter'), $this->saldo('reserva')]);
+            }
+        }
+    }
+
+    public function testInvestimentoSoSaiDeBancoOuCarteira(): void
+    {
+        $this->expectException(LancamentoRecusadoException::class);
+        $this->acao()->investimentos([$this->ids['investimento'] => ['saldo' => 100, 'conta' => $this->ids['conta_mae']]]);
+    }
 }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Financeiro\Action;
 
+use App\Apoio\Formatador;
 use Cake\I18n\Date;
 use Cake\I18n\DateTime;
 use Cake\ORM\Locator\LocatorAwareTrait;
@@ -30,8 +31,9 @@ use Financeiro\Service\PosicaoDeAbertura;
  * - Passo 4, `parcelada`: compra parcelada de antes de 2027, com só as parcelas que faltam,
  *   uma por fatura a partir da aberta, e gasto no mês de cada uma, de janeiro/2027 em diante.
  * - Passo 5, `investimentos`: o saldo de cada aplicação em 31/12/2026 (investimento +,
- *   patrimônio −; a parte de outra pessoa vai para a conta dela, guardada na aplicação). O
- *   aplicado e o rendimento de antes ficam no investimento só como informação.
+ *   patrimônio −; a parte de outra pessoa vai para a conta dela, guardada na aplicação). Se o
+ *   dinheiro já estava no saldo digitado no passo 1, ele sai da conta, e não do patrimônio
+ *   (investimento +, conta −): o passo 1 fica com o total e nada conta duas vezes. O aplicado e o rendimento de antes ficam no investimento só como informação.
  * - Passo 6, `contasFixas`: o cadastro é o das contas fixas (HU-31); aqui só avança.
  * - Passo 7, `travar` e `reabrir`: travada, a Abertura não muda. Os dois ficam no histórico.
  *
@@ -73,7 +75,13 @@ final class GravarAbertura
                         $conta->nome,
                     ));
                 }
-                $this->acertar($posicao['lancamentos']['saldos'][$contaId] ?? null, $valor, [
+                if ($valor < $guardado + ($posicao['investidoDaConta'][$contaId] ?? 0)) {
+                    throw new LancamentoRecusadoException(sprintf(
+                        'O saldo de %s fica menor que o investido que já estava nela. Ajuste o passo 5 antes.',
+                        $conta->nome,
+                    ));
+                }
+                $this->acertar($posicao['lancamentos']['saldos'][$contaId] ?? null, [
                     ['conta_id' => $contaId, 'valor_centavos' => $valor],
                     ['conta_id' => $patrimonio, 'valor_centavos' => -$valor],
                 ]);
@@ -105,14 +113,16 @@ final class GravarAbertura
             foreach ($valores as $pessoaId => $porConta) {
                 foreach ($porConta as $contaId => $valor) {
                     $guardado = array_sum(array_map(fn(array $daPessoa): int => $daPessoa[$contaId] ?? 0, $novos));
-                    if ($guardado > ($posicao['saldos'][$contaId] ?? 0)) {
+                    if ($guardado > ($posicao['saldos'][$contaId] ?? 0) - ($posicao['investidoDaConta'][$contaId] ?? 0)) {
                         throw new LancamentoRecusadoException(sprintf(
-                            'O que é de %s em %s passa do saldo dela em 31/12/2026.',
+                            isset($posicao['investidoDaConta'][$contaId])
+                                ? 'O que é de %s em %s passa do que fica na conta depois de tirar os investimentos do passo 5.'
+                                : 'O que é de %s em %s passa do saldo dela em 31/12/2026.',
                             $contas[$pessoaId]->nome,
                             $contas[$contaId]->nome,
                         ));
                     }
-                    $this->acertar($posicao['lancamentos']['terceiros'][$pessoaId][$contaId] ?? null, $valor, [
+                    $this->acertar($posicao['lancamentos']['terceiros'][$pessoaId][$contaId] ?? null, [
                         ['conta_id' => $patrimonio, 'valor_centavos' => $valor],
                         ['conta_id' => $pessoaId, 'valor_centavos' => -$valor, 'guardado_em_conta_id' => $contaId],
                     ]);
@@ -153,7 +163,7 @@ final class GravarAbertura
                         ));
                     }
                     $fatura = $faturas->garantir($cartao, $meses[$qual]);
-                    $this->acertar($posicao['lancamentos']['cartoes'][$cartao->id][$qual] ?? null, $valor, [
+                    $this->acertar($posicao['lancamentos']['cartoes'][$cartao->id][$qual] ?? null, [
                         ['conta_id' => $patrimonio, 'valor_centavos' => $valor],
                         ['conta_id' => $cartao->conta_id, 'valor_centavos' => -$valor, 'fatura_id' => $fatura->id],
                     ]);
@@ -282,7 +292,9 @@ final class GravarAbertura
     }
 
     /**
-     * @param array<int, array{saldo: int, aplicado?: int|null}> $valores Investimento => centavos.
+     * @param array<int, array{saldo: int, aplicado?: int|null, conta?: int|null}> $valores Investimento
+     *   => centavos. `conta` é a do passo 1 em cujo saldo este dinheiro já estava (nulo: estava fora
+     *   dele); sem ela, fica a resposta de antes.
      * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
      */
     public function investimentos(array $valores): void
@@ -290,7 +302,8 @@ final class GravarAbertura
         $this->naTransacao(function () use ($valores): void {
             $this->conferirAberta();
             $posicao = (new PosicaoDeAbertura())->ler();
-            $patrimonio = $this->patrimonio($this->contas());
+            $contas = $this->contas();
+            $patrimonio = $this->patrimonio($contas);
             $tabela = $this->fetchTable('Financeiro.Investimentos');
             foreach ($valores as $id => $numeros) {
                 /** @var \Financeiro\Model\Entity\Investimento|null $investimento */
@@ -308,21 +321,51 @@ final class GravarAbertura
                     $this->conferirValor($aplicado);
                 }
                 $dela = $investimento->parteDaPessoa($saldo, 0, 0);
-                $linhas = [
-                    ['conta_id' => $investimento->conta_id, 'valor_centavos' => $saldo],
-                    ['conta_id' => $patrimonio, 'valor_centavos' => -($saldo - $dela)],
-                ];
+                $contaId = array_key_exists('conta', $numeros) ? $numeros['conta'] : ($posicao['separado'][$id] ?? null);
+                $linhas = [['conta_id' => $investimento->conta_id, 'valor_centavos' => $saldo]];
+                if ($contaId === null) {
+                    $linhas[] = ['conta_id' => $patrimonio, 'valor_centavos' => -($saldo - $dela)];
+                } else {
+                    $this->conta($contas, $contaId, TipoConta::comSaldo());
+                    $linhas[] = ['conta_id' => $contaId, 'valor_centavos' => -$saldo];
+                    // O passo 1 contou a parte da pessoa como minha: volta do patrimônio.
+                    $linhas[] = ['conta_id' => $patrimonio, 'valor_centavos' => $dela];
+                }
                 if ($dela > 0) {
                     $linhas[] = ['conta_id' => $investimento->pessoa_conta_id, 'valor_centavos' => -$dela, 'guardado_em_conta_id' => $investimento->conta_id];
                 }
                 $linhas = array_values(array_filter($linhas, fn(array $linha): bool => $linha['valor_centavos'] !== 0));
-                $this->acertar($posicao['lancamentos']['investimentos'][$id] ?? null, $saldo, $linhas);
+                $this->acertar($posicao['lancamentos']['investimentos'][$id] ?? null, $linhas);
                 $investimento->set('aplicado_inicial_centavos', $aplicado ?? 0);
                 $investimento->set('rendimento_anterior_centavos', $aplicado === null ? 0 : $saldo - $aplicado);
                 $tabela->saveOrFail($investimento, ['associated' => false]);
             }
+            $this->conferirInvestido($contas);
             $this->avancar(6);
         });
+    }
+
+    /**
+     * O investido que já estava numa conta não passa do meu dinheiro nela (passos 1 e 2).
+     *
+     * @param array<int, \Financeiro\Model\Entity\Conta> $contas
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     */
+    private function conferirInvestido(array $contas): void
+    {
+        $posicao = (new PosicaoDeAbertura())->ler();
+        foreach ($posicao['investidoDaConta'] as $contaId => $investido) {
+            $meu = ($posicao['saldos'][$contaId] ?? 0)
+                - array_sum(array_map(fn(array $daPessoa): int => $daPessoa[$contaId] ?? 0, $posicao['terceiros']));
+            if ($investido > $meu) {
+                throw new LancamentoRecusadoException(sprintf(
+                    'Os investimentos que já estavam em %s somam %s, mas o seu dinheiro lá, no passo 1, é %s. Confira os valores ou marque que estava fora.',
+                    $contas[$contaId]->nome ?? 'uma conta',
+                    Formatador::formatarMoeda($investido),
+                    Formatador::formatarMoeda($meu),
+                ));
+            }
+        }
     }
 
     /**
@@ -409,12 +452,21 @@ final class GravarAbertura
     }
 
     /**
-     * Cria, edita ou exclui o lançamento da Abertura para chegar ao valor pedido.
+     * Cria, edita ou exclui o lançamento da Abertura para chegar às linhas pedidas. O total é o
+     * que entra nelas; sem nada entrando, o lançamento sai.
      *
      * @param array<int, array<string, int>> $linhas
      */
-    private function acertar(?Lancamento $existente, int $valor, array $linhas): void
+    private function acertar(?Lancamento $existente, array $linhas): void
     {
+        $valor = array_sum(array_filter(array_column($linhas, 'valor_centavos'), fn(int $centavos): bool => $centavos > 0));
+        // Conta, valor e onde está guardado: o que muda o saldo de alguém.
+        $resumo = function (array $linhas): array {
+            $resumo = array_map(fn($linha): string => implode(' ', [$linha['conta_id'], $linha['valor_centavos'], $linha['guardado_em_conta_id'] ?? '']), $linhas);
+            sort($resumo);
+
+            return $resumo;
+        };
         $dados = [
             'tipo' => TipoLancamento::Abertura->value,
             'data' => new Date(GravarLancamento::ABERTURA),
@@ -428,7 +480,7 @@ final class GravarAbertura
             }
         } elseif ($valor === 0) {
             $this->gravar->excluir($existente->id, $existente->versao);
-        } elseif ($valor !== $existente->valor_total_centavos) {
+        } elseif ($resumo($linhas) !== $resumo($existente->linhas)) {
             $this->gravar->editar($existente->id, $existente->versao, $dados);
         }
     }

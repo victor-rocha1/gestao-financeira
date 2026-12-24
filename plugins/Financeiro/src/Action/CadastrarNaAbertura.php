@@ -11,6 +11,7 @@ use Cake\ORM\Locator\LocatorAwareTrait;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoLancamento;
+use Financeiro\Form\AberturaForm;
 use Financeiro\Model\Entity\Conta;
 use Financeiro\Service\PosicaoDeAbertura;
 
@@ -59,7 +60,7 @@ final class CadastrarNaAbertura
                         $valores = match ($passo) {
                             1 => [$item->get('id') => $valorDoNovo] + $valores,
                             2 => [$item->get('id') => [(int)$item->get('guardado_em_conta_id') => $valorDoNovo]] + $valores,
-                            5 => [$item->get('id') => ['saldo' => $valorDoNovo]] + $valores,
+                            5 => [$item->get('id') => ['saldo' => $valorDoNovo, 'conta' => AberturaForm::conta($dados['novo_conta'] ?? null)]] + $valores,
                             default => $valores,
                         };
                     }

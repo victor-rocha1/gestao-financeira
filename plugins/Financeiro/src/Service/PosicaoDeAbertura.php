@@ -16,7 +16,9 @@ use Financeiro\Model\PerfilAberto;
  * - o saldo de cada conta (passo 1) e o dinheiro de cada pessoa guardado em cada conta (2);
  * - a dívida de cada cartão na fatura fechada e na aberta (3);
  * - as compras parceladas de antes de 2027, com as parcelas que faltam (4);
- * - o saldo de cada aplicação (5), com a parte de outra pessoa fora do que é meu;
+ * - o saldo de cada aplicação (5), com a parte de outra pessoa fora do que é meu. A que já
+ *   estava no saldo digitado no passo 1 sai dele: `saldos` é o digitado, `totalContas` é o que
+ *   fica nas contas;
  * - o patrimônio inicial: contas e aplicações (o que é meu) menos os terceiros e toda a
  *   dívida do cartão, inclusive as parcelas que faltam (Arquitetura, patrimônio líquido);
  * - o passo atual e se está travada.
@@ -32,6 +34,8 @@ final class PosicaoDeAbertura
      *     cartoes: array<int, array{fechada: int, aberta: int}>,
      *     parceladas: list<array{id: int, versao: int, descricao: string|null, cartao_id: int, categoria_id: int|null, data: \Cake\I18n\Date, parcela: int, total: int, faltam: int, falta_pagar: int}>,
      *     investimentos: array<int, int>,
+     *     separado: array<int, int>,
+     *     investidoDaConta: array<int, int>,
      *     lancamentos: array{saldos: array<int, \Financeiro\Model\Entity\Lancamento>, terceiros: array<int, array<int, \Financeiro\Model\Entity\Lancamento>>, cartoes: array<int, array<string, \Financeiro\Model\Entity\Lancamento>>, investimentos: array<int, \Financeiro\Model\Entity\Lancamento>},
      *     totalContas: int,
      *     totalTerceiros: int,
@@ -66,9 +70,16 @@ final class PosicaoDeAbertura
         $terceiros = [];
         $porCartao = [];
         $investimentos = [];
+        // Investimento => a conta em cujo saldo ele já estava, e quanto saiu de cada conta assim.
+        $separado = [];
+        $investidoDaConta = [];
         $deTerceirosNasAplicacoes = 0;
         $doLancamento = ['saldos' => [], 'terceiros' => [], 'cartoes' => [], 'investimentos' => []];
         foreach ($lancamentos as $lancamento) {
+            $aplicacao = null;
+            foreach ($lancamento->linhas as $linha) {
+                $aplicacao ??= $investimentoDaConta[$linha->conta_id] ?? null;
+            }
             foreach ($lancamento->linhas as $linha) {
                 $tipo = $tipos[$linha->conta_id] ?? null;
                 $guardadaEm = $linha->guardado_em_conta_id;
@@ -77,6 +88,9 @@ final class PosicaoDeAbertura
                 } elseif ($guardadaEm !== null) {
                     $terceiros[$linha->conta_id][$guardadaEm] = -$linha->valor_centavos;
                     $doLancamento['terceiros'][$linha->conta_id][$guardadaEm] = $lancamento;
+                } elseif ($aplicacao !== null && in_array($tipo, $comSaldo, true)) {
+                    $separado[$aplicacao] = $linha->conta_id;
+                    $investidoDaConta[$linha->conta_id] = ($investidoDaConta[$linha->conta_id] ?? 0) - $linha->valor_centavos;
                 } elseif (in_array($tipo, $comSaldo, true)) {
                     $saldos[$linha->conta_id] = $linha->valor_centavos;
                     $doLancamento['saldos'][$linha->conta_id] = $lancamento;
@@ -97,7 +111,7 @@ final class PosicaoDeAbertura
         }
 
         $parceladas = $this->parceladas($cartaoDaConta);
-        $totalContas = array_sum($saldos);
+        $totalContas = array_sum($saldos) - array_sum($investidoDaConta);
         $totalTerceiros = array_sum(array_map('array_sum', $terceiros));
         $totalParcelas = array_sum(array_column($parceladas, 'falta_pagar'));
         $totalCartoes = array_sum(array_map('array_sum', $porCartao)) + $totalParcelas;
@@ -110,6 +124,8 @@ final class PosicaoDeAbertura
             'cartoes' => $porCartao,
             'parceladas' => $parceladas,
             'investimentos' => $investimentos,
+            'separado' => $separado,
+            'investidoDaConta' => $investidoDaConta,
             'lancamentos' => $doLancamento,
             'totalContas' => $totalContas,
             'totalTerceiros' => $totalTerceiros,

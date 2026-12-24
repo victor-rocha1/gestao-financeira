@@ -844,6 +844,19 @@ final class ListaDeMovimentacoes
                     'cor' => 'verde',
                 ] + $item;
             case TipoLancamento::Abertura->value:
+                $comSaldo = array_map(fn(TipoConta $tipo): string => $tipo->value, TipoConta::comSaldo());
+                $daConta = current(array_filter($saiu, fn($linha): bool => in_array($this->contas[$linha->conta_id]->tipo ?? null, $comSaldo, true))) ?: null;
+                // Investimento que já estava no saldo digitado da conta (HU-32): só mudou de lugar.
+                if ($daConta !== null && $entrou !== []) {
+                    return [
+                        'titulo' => 'Investido em ' . $nomeDa($entrou[0]),
+                        'detalhe' => 'Abertura',
+                        'conta' => $nomeDa($daConta) . ' para ' . $nomeDa($entrou[0]),
+                        'valor' => $entrou[0]->valor_centavos,
+                        'neutro' => true,
+                    ] + $item;
+                }
+
                 return [
                     'titulo' => 'Saldo de abertura',
                     'detalhe' => $comDescricao('Abertura'),

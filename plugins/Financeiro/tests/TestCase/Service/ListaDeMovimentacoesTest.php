@@ -510,4 +510,26 @@ class ListaDeMovimentacoesTest extends TestCase
 
         $this->assertSame(['2027' => 'Ano de 2027', '2027-03' => 'Março de 2027', '2027-02' => 'Fevereiro de 2027', '2027-01' => 'Janeiro de 2027'], $periodos);
     }
+
+    public function testInvestimentoQueJaEstavaNaContaApareceComoTrocaDeLugar(): void
+    {
+        $aplicacao = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Aplicação de exemplo']);
+        $id = $this->gravar->criar([
+            'chave_envio' => self::chave($this->envio++),
+            'tipo' => 'abertura',
+            'data' => '2026-12-31',
+            'valor_total_centavos' => 3000,
+            'linhas' => [
+                ['conta_id' => $aplicacao, 'valor_centavos' => 3000],
+                ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => -3000],
+            ],
+        ])->id;
+
+        $itens = array_column($this->listar(['periodo' => '2026-12'])['itens'], null, 'id');
+
+        $this->assertSame(
+            ['Investido em Aplicação de exemplo', 'Conta inter para Aplicação de exemplo', 3000, true],
+            [$itens[$id]['titulo'], $itens[$id]['conta'], $itens[$id]['valor'], $itens[$id]['neutro']],
+        );
+    }
 }
