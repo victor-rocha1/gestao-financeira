@@ -131,10 +131,13 @@ class ListaDeMovimentacoesTest extends TestCase
 
         $salario = $itens[$this->lancamentos['salario']];
         $this->assertSame(['Salário', 'Entrada', 500000], [$salario['titulo'], $salario['detalhe'], $salario['valor']]);
+        // Entrada sobe, saída desce.
+        $this->assertSame('arrow-up', $salario['icone']);
 
         $retirada = $itens[$this->lancamentos['retirada']];
         $this->assertSame(['Retirada. Compras do mês dela', 'Conta bradesco', -28735, 'Mãe'], [$retirada['detalhe'], $retirada['conta'], $retirada['valor'], $retirada['marca']]);
         $this->assertSame('Mãe', $itens[$this->lancamentos['deposito']]['marca']);
+        $this->assertSame(['arrow-up', 'arrow-down'], [$itens[$this->lancamentos['deposito']]['icone'], $retirada['icone']]);
     }
 
     public function testRendimentoDeInvestimentoNaoEReceita(): void

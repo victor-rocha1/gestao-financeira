@@ -172,8 +172,8 @@ $this->end();
         'id' => 'mes',
         'titulo' => 'O mês de ' . $mesDeHoje,
         'conteudo' => $componentes([
-            ['arrow-down-left', 'pago', 'Receitas', $gastos['receitas'], 'O que você recebeu no mês'],
-            ['arrow-up-right', 'cartao', 'Despesas', $gastos['total'], 'O que você gastou, na conta e no cartão'],
+            ['arrow-up', 'pago', 'Receitas', $gastos['receitas'], 'O que você recebeu no mês'],
+            ['arrow-down', 'cartao', 'Despesas', $gastos['total'], 'O que você gastou, na conta e no cartão'],
             ['receipt', 'pendente', 'Falta pagar', $inicio['falta'], 'Contas, assinaturas e faturas até o fim do mês, já fora do disponível'],
         ]),
         'complemento' => $link('Ver contas a pagar', '/pessoal/contas-a-pagar'),

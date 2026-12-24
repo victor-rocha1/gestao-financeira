@@ -736,7 +736,7 @@ final class ListaDeMovimentacoes
                 return [
                     'titulo' => $categoria->nome ?? 'Entrada',
                     'detalhe' => $comDescricao('Entrada'),
-                    'icone' => 'arrow-down-left',
+                    'icone' => 'arrow-up',
                     'cor' => 'petroleo',
                     'grupo' => 'receita',
                 ] + $item;
@@ -749,7 +749,7 @@ final class ListaDeMovimentacoes
                     return [
                         'titulo' => $descricao ?? "Depósito de $nome",
                         'detalhe' => 'Entrada',
-                        'icone' => 'arrow-down-left',
+                        'icone' => 'arrow-up',
                         'cor' => 'petroleo',
                     ] + $item;
                 }
@@ -758,7 +758,7 @@ final class ListaDeMovimentacoes
                     'titulo' => "Retirada de $nome",
                     'detalhe' => $comDescricao('Retirada'),
                     'valor' => -$total,
-                    'icone' => 'arrow-up-right',
+                    'icone' => 'arrow-down',
                     'cor' => 'rosa',
                     'grupo' => 'retirada',
                 ] + $item;
@@ -776,7 +776,7 @@ final class ListaDeMovimentacoes
                         'titulo' => $categoria->nome,
                         'detalhe' => $comDescricao('Entrada'),
                         'conta' => $banco === null ? $item['conta'] : $nomeDa($banco),
-                        'icone' => 'arrow-down-left',
+                        'icone' => 'arrow-up',
                         'cor' => 'petroleo',
                         'grupo' => 'receita',
                     ] + $item;
@@ -787,7 +787,7 @@ final class ListaDeMovimentacoes
                     'detalhe' => $comDescricao($retirada ? 'Retirada' : 'Aporte'),
                     'conta' => $banco === null ? $item['conta'] : $nomeDa($banco),
                     'valor' => $entrouNoBanco ? $total : -$total,
-                    'icone' => $entrouNoBanco ? 'arrow-down-left' : 'arrow-up-right',
+                    'icone' => $entrouNoBanco ? 'arrow-up' : 'arrow-down',
                     'cor' => $entrouNoBanco ? 'petroleo' : 'rosa',
                     'grupo' => $retirada ? 'retirada' : null,
                 ] + $item;
