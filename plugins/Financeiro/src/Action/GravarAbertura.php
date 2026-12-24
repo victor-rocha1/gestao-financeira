@@ -282,8 +282,7 @@ final class GravarAbertura
     }
 
     /**
-     * @param array<int, array{saldo: int, aplicado?: int|null, livre?: bool}> $valores Investimento => centavos.
-     *   Com `livre`, marca a conta do investimento como recurso do dinheiro livre.
+     * @param array<int, array{saldo: int, aplicado?: int|null}> $valores Investimento => centavos.
      * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
      */
     public function investimentos(array $valores): void
@@ -321,10 +320,6 @@ final class GravarAbertura
                 $investimento->set('aplicado_inicial_centavos', $aplicado ?? 0);
                 $investimento->set('rendimento_anterior_centavos', $aplicado === null ? 0 : $saldo - $aplicado);
                 $tabela->saveOrFail($investimento, ['associated' => false]);
-                if (isset($numeros['livre']) && $investimento->conta !== null) {
-                    $investimento->conta->set('entra_no_livre', $numeros['livre']);
-                    $this->fetchTable('Financeiro.Contas')->saveOrFail($investimento->conta, ['associated' => false]);
-                }
             }
             $this->avancar(6);
         });

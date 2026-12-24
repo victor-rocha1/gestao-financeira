@@ -51,11 +51,7 @@ $campos = $this->Form->control('nome', [
         'label' => 'Vence em (opcional)',
         'required' => false,
     ])
-    . '</div>'
-    // HU-35: a sua parte entra como recurso no dinheiro livre, como na Abertura.
-    . '<input type="hidden" name="entra_no_livre" value="0">'
-    . '<label class="formulario__opcao"><input type="checkbox" name="entra_no_livre" value="1"' . ($investimento->conta?->entra_no_livre ? ' checked' : '') . '>'
-    . '<span>Disponível para o dinheiro livre (posso resgatar se precisar)</span></label>';
+    . '</div>';
 
 if ($parteTravada && $investimento->parte_pessoa !== null) {
     $campos .= '<p class="formulario__ajuda">' . h($investimento->parte_pessoa . '% desta aplicação é '

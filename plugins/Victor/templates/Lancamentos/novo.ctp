@@ -4,7 +4,7 @@
  * Co-lanc-ar-despesa-erro e Ce-lanc-ar-despesa).
  *
  * O formulário é o elemento formulario_gasto, o mesmo do Editar (HU-12). Com cartão
- * cadastrado, "Pagar com" troca entre conta e cartão (HU-16). Embaixo, o "Livre depois de
+ * cadastrado, "Pagar com" troca entre conta e cartão (HU-16). Embaixo, o "Disponível depois de
  * salvar" (HU-35). Vindo do Início, abre na gaveta por cima dele (HU-35 D3); o Cancelar e o
  * Fechar voltam para o Início.
  *
@@ -40,7 +40,7 @@ $conteudo = $contas === []
         'acao' => '/pessoal/lancar',
         'ocultos' => ['chave_envio' => $chave, 'voltar' => $voltar],
         'botao' => 'Salvar despesa',
-        'rodape' => $livre === null ? null : $this->element('Financeiro.livre_depois', ['rotulo' => 'Livre depois de salvar', 'livre' => $livre, 'sinal' => -1]),
+        'rodape' => $livre === null ? null : $this->element('Financeiro.livre_depois', ['rotulo' => 'Disponível depois de salvar', 'livre' => $livre, 'sinal' => -1]),
     ]);
 
 if (empty($fundo)) {

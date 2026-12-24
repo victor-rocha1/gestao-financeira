@@ -105,7 +105,7 @@ if ($grupos['falta']['faturas'] !== []) {
             'titulo' => 'Falta pagar no mês',
             'conteudo' => '<p class="pagamentos__impostos">' . h($moeda($grupos['falta']['total'])) . '</p>'
                 . $partes
-                . '<p class="pagamentos__ajuda">Tudo isso já está descontado do seu dinheiro livre.</p>',
+                . '<p class="pagamentos__ajuda">Tudo isso já está descontado do disponível no Início.</p>',
             'complemento' => '<span class="pagamentos__atalhos"><a class="botao botao--discreto" href="/pessoal/contas-a-pagar/nova">Nova conta</a>'
                 . '<a class="botao botao--discreto" href="/pessoal/contas-fixas">Contas fixas</a></span>',
             'descricao' => null,
@@ -136,4 +136,4 @@ if ($grupos['falta']['faturas'] !== []) {
     <?php endif; ?>
 </div>
 
-<?= $pagando === null ? '' : $this->element('Financeiro.confirmar_pagamento', ['lista' => '/pessoal/contas-a-pagar', 'livre' => 'O seu dinheiro livre não muda.']) ?>
+<?= $pagando === null ? '' : $this->element('Financeiro.confirmar_pagamento', ['lista' => '/pessoal/contas-a-pagar', 'livre' => 'O seu disponível no Início não muda.']) ?>

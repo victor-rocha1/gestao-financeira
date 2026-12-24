@@ -11,9 +11,9 @@
  *
  * @var \App\View\AppView $this
  * @var list<array{valor: int, cor: string}> $partes Na ordem. Valor zerado ou negativo não aparece.
- *   Cores: inter, bradesco, principal, pendentes (contas a pagar), reservas, mae ou vazia (o que
+ *   Cores: inter, bradesco, neutro (outro banco), principal, pendentes (contas a pagar), guardar (o que falta aplicar), reservas, mae ou vazia (o que
  *   sobra, em cinza).
- * @var string|null $tamanho normal (padrão, 28 px), grande (o livre no Início) ou fina (20 px).
+ * @var string|null $tamanho normal (padrão, 28 px) ou grande (o livre no Início).
  */
 $largura = 1000;
 $altura = 28;
@@ -21,7 +21,7 @@ $altura = 28;
 $tamanho ??= 'normal';
 [$inclinacao, $respiro] = $tamanho === 'grande' ? [16.0, 2.82] : [10.24, 4.57];
 
-$cores = ['inter', 'bradesco', 'principal', 'pendentes', 'reservas', 'mae', 'vazia'];
+$cores = ['inter', 'bradesco', 'neutro', 'principal', 'pendentes', 'guardar', 'reservas', 'mae', 'vazia'];
 $visiveis = [];
 foreach ($partes as $parte) {
     if (!in_array($parte['cor'], $cores, true)) {

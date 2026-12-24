@@ -7,13 +7,14 @@ use Cake\I18n\Date;
 use Cake\TestSuite\TestCase;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\LancarCompraNoCartao;
+use Financeiro\Service\ListaDeInvestimentos;
 use Financeiro\Service\PainelDoMes;
 use Financeiro\Service\SaldosDasContas;
 use Financeiro\Test\TestCase\Action\DadosDoPerfilTrait;
 
 /**
  * O resumo do mês no Início (HU-35 D2; Figma: Co-dashboard): os gastos, cada cartão e cada
- * banco com a parte da mãe, o rendimento, "Onde mais gastei" e o patrimônio. Hoje é 14 de maio
+ * banco sem o dinheiro da mãe, os investimentos, "Onde mais gastei" e o patrimônio. Hoje é 14 de maio
  * de 2027. Valores fictícios.
  */
 class PainelDoMesTest extends TestCase
@@ -110,12 +111,12 @@ class PainelDoMesTest extends TestCase
             'chave_envio' => self::chave($this->envio++),
         ]);
 
-        $gastos = $this->painel()->gastos(9000);
+        $gastos = $this->painel()->gastos();
 
         $this->assertSame(35000, $gastos['total']);
         $this->assertSame(20000, $gastos['conta']);
         $this->assertSame([15000], array_column($gastos['cartoes'], 'valor'));
-        $this->assertSame(9000, $gastos['pendente']);
+        $this->assertSame(500000, $gastos['receitas']);
         $this->assertNull($gastos['orcamento']);
         $this->assertFalse($gastos['vazio']);
 
@@ -131,10 +132,10 @@ class PainelDoMesTest extends TestCase
 
     public function testMesSemNadaEVazio(): void
     {
-        $this->assertTrue($this->painel()->gastos(0)['vazio']);
+        $this->assertTrue($this->painel()->gastos()['vazio']);
     }
 
-    public function testBancoComAParteDaMae(): void
+    public function testBancoSoComOSeuDinheiro(): void
     {
         $this->receita(175000, '2027-05-02', 'bradesco');
         $this->gasto(15000, '2027-05-04', 'bradesco');
@@ -146,24 +147,19 @@ class PainelDoMesTest extends TestCase
         $bancos = $this->painel()->bancos((new SaldosDasContas())->resumo());
 
         $bradesco = array_values(array_filter($bancos, fn(array $banco): bool => $banco['conta']->id === $this->ids['conta_bradesco']))[0];
-        $this->assertSame(175000 - 15000 + 45000 + 15000 - 28735 + 10000, $bradesco['saldo']);
-        $this->assertSame(175000 + 15000, $bradesco['entrou']);
-        $this->assertSame(15000 + 28735, $bradesco['saiu']);
-        $this->assertSame(
-            [
-                ['nome' => null, 'saldo' => 175000 - 15000 + 10000, 'entrou' => 175000, 'saiu' => 15000],
-                ['nome' => 'Conta mae', 'saldo' => 45000 + 15000 - 28735, 'entrou' => 15000, 'saiu' => 28735],
-            ],
-            $bradesco['partes'],
-        );
-        $inter = array_values(array_filter($bancos, fn(array $banco): bool => $banco['conta']->id === $this->ids['conta_inter']))[0];
-        $this->assertSame([], $inter['partes']);
+        $this->assertSame(175000 - 15000 + 10000, $bradesco['saldo']);
+        $this->assertSame(175000, $bradesco['entrou']);
+        $this->assertSame(15000, $bradesco['saiu']);
     }
 
-    public function testRendimentoDoMesSoDaSuaParte(): void
+    public function testInvestimentosSoComASuaParte(): void
     {
         $rendimentos = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'grupo' => 'rendimento', 'nome' => 'Rendimentos']);
         $conta = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'CDB Exemplo', 'banco' => 'bradesco']);
+        $id = $this->inserir('investimentos', [
+            'perfil_id' => $this->ids['perfil_pessoal'], 'conta_id' => $conta, 'tipo' => 'cdb', 'resgate' => 'no_dia',
+            'pessoa_conta_id' => $this->ids['conta_mae'], 'parte_pessoa' => 23,
+        ]);
         $this->lancar('rendimento', '2027-05-10', 8000, [
             ['conta_id' => $conta, 'valor_centavos' => 8000],
             ['conta_id' => $this->ids['conta_mae'], 'valor_centavos' => -1840, 'guardado_em_conta_id' => $conta],
@@ -174,7 +170,10 @@ class PainelDoMesTest extends TestCase
             ['categoria_id' => $rendimentos, 'valor_centavos' => -5000, 'competencia' => '2027-04-01'],
         ]);
 
-        $this->assertSame([['nome' => 'CDB Exemplo', 'banco' => 'bradesco', 'valor' => 6160]], $this->painel()->rendimentos());
+        $this->assertSame(
+            ['total' => 11160, 'rendeu' => 6160, 'itens' => [['id' => $id, 'nome' => 'CDB Exemplo', 'banco' => 'bradesco', 'saldo' => 11160, 'rendeu' => 6160]]],
+            $this->painel()->investimentos((new ListaDeInvestimentos())->ativos()),
+        );
     }
 
     public function testOndeMaisGasteiDaMaiorParaAMenor(): void

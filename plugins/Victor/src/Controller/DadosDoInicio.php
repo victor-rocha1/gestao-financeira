@@ -48,19 +48,12 @@ trait DadosDoInicio
             $saldos = (new SaldosDasContas())->resumo();
             $contasAPagar = new ContasAPagarDoMes();
             $leitura = $contasAPagar->ler($hoje);
-            $listaDeInvestimentos = new ListaDeInvestimentos();
-            $investimentos = $listaDeInvestimentos->ativos();
-            $livre = (new CalculadoraDinheiroLivre())->ler($hoje, $leitura, $saldos, $investimentos);
+            $grupos = $contasAPagar->grupos($hoje, $leitura);
+            // Antes de 2027 o checklist mostra janeiro, o primeiro mês das contas cadastradas.
+            $mesDoChecklist = DefinirLimite::primeiroMes($hoje);
+            $checklist = (new ChecklistDoMes($hoje))->ler($mesDoChecklist);
             $painel = new PainelDoMes($hoje);
-            $seu = array_sum(array_map(
-                fn(array $item): int => (int)$item['saldo'] - (int)($item['parte']['saldo'] ?? 0),
-                $investimentos,
-            ));
-            // Do mês, só as contas que vencem neste mês (as atrasadas já estão no livre).
-            $doMes = array_sum(array_map(
-                fn(array $item): int => $item['competencia']->equals($hoje->firstOfMonth()) ? (int)$item['valor'] : 0,
-                $leitura['pendentes'],
-            ));
+            $investimentos = $painel->investimentos((new ListaDeInvestimentos())->ativos());
 
             return [
                 'abertura' => false,
@@ -68,20 +61,24 @@ trait DadosDoInicio
                 // Dos passos 3 ao 7 o Início já funciona, mas lembra que falta terminar.
                 'passoDaAbertura' => $abertura['travada'] ? null : min(7, $abertura['passo']),
                 'hoje' => $hoje,
-                'livre' => $livre,
+                'livre' => (new CalculadoraDinheiroLivre())->ler(
+                    $hoje,
+                    $leitura,
+                    $saldos,
+                    $mesDoChecklist->format('Y-m') === $hoje->format('Y-m') ? $checklist : null,
+                ),
                 'problemaDaCopia' => (new CopiaDeSeguranca())->problema(DateTime::now()),
                 'avisos' => (new AvisosDeVencimento())->ler($hoje, $this->request->getAttribute('preferencias')['dias_aviso_vencimento'] ?? null, $leitura),
-                // As pessoas cadastradas: com uma só, as telas dizem "Da sua mãe".
-                'pessoas' => count($saldos['pessoas']),
-                'gastos' => $painel->gastos($doMes),
+                'gastos' => $painel->gastos(),
+                // O mesmo "Falta pagar no mês" de Contas a pagar.
+                'falta' => $grupos['falta']['total'],
                 'cartoes' => $painel->cartoes(),
                 'bancos' => $painel->bancos($saldos),
-                'rendimentos' => $painel->rendimentos(),
-                'proximos' => $painel->proximos($contasAPagar->grupos($hoje, $leitura)),
+                'proximos' => $painel->proximos($grupos),
                 'categorias' => $painel->ondeMaisGastei(),
-                'patrimonio' => $painel->patrimonio($saldos, $seu),
-                // Antes de 2027 o checklist mostra janeiro, o primeiro mês das contas cadastradas.
-                'checklist' => (new ChecklistDoMes($hoje))->ler(DefinirLimite::primeiroMes($hoje)),
+                'patrimonio' => $painel->patrimonio($saldos, $investimentos['total']),
+                'investimentos' => $investimentos,
+                'checklist' => $checklist,
             ];
         } catch (PDOException | MissingConnectionException) {
             return ['abertura' => false, 'erro' => true];

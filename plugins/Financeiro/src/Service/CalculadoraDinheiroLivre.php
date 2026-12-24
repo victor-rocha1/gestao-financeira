@@ -11,13 +11,15 @@ use Financeiro\Model\PerfilAberto;
 /**
  * Dinheiro livre do perfil aberto (HU-35 D1; Arquitetura, "Dinheiro livre"):
  *
- *   saldo das contas (bancos e carteira)
- * + as aplicações marcadas como disponíveis (a sua parte)
+ *   saldo das contas (bancos e carteira), sem o dinheiro das pessoas guardado nelas
  * − as faturas de cada cartão até a em curso, no que falta pagar
  * − as contas pendentes até o fim do mês, inclusive as atrasadas
+ * − o que falta guardar no mês (as contas fixas de "Guardar dinheiro" ainda abertas)
  * − as reservas
- * − o dinheiro das pessoas guardado nas contas
  * = livre. Pode ficar negativo: aí são os "Faltam".
+ *
+ * O que está investido nunca entra, mesmo o que dá para resgatar no dia: só volta a contar
+ * depois do resgate, quando está na conta (pedido de 24/12/2026).
  *
  * O livre precisa durar até o 5º dia útil do mês seguinte (ou o fim do mês, pelo `livre_ate` do
  * perfil), mas as contas do mês seguinte não entram (decisão de 15/12/2026). As faturas depois
@@ -36,36 +38,26 @@ final class CalculadoraDinheiroLivre
     /**
      * @param array<string, mixed>|null $contasAPagar O `ContasAPagarDoMes::ler()` já feito.
      * @param array<string, mixed>|null $saldos O `SaldosDasContas::resumo()` já feito.
-     * @param list<array<string, mixed>>|null $investimentos O `ListaDeInvestimentos::ativos()` já feito.
+     * @param array<string, mixed>|null $checklist O `ChecklistDoMes::ler()` do mês de hoje já feito.
      * @return array{
      *     ate: \Cake\I18n\Date,
      *     quinto_dia_util: bool,
-     *     contas: int,
-     *     investimentos: list<array{nome: string, valor: int}>,
      *     recursos: int,
      *     faturas: list<array{cartao_id: int, nome: string, banco: string|null, total: int, faturas: list<array{mes: \Cake\I18n\Date, vence_em: \Cake\I18n\Date, situacao: string, falta: int}>}>,
      *     pendentes: int,
+     *     guardar: int,
      *     reservas: array{total: int, nomes: list<string>},
-     *     pessoas: list<array{nome: string, valor: int, onde: list<string>}>,
      *     livre: int,
      *     adiante: list<array{mes: \Cake\I18n\Date, contas: int, cartoes: list<array{nome: string, valor: int}>, total: int}>,
      *     descontadas: list<array{nome: string, mes: \Cake\I18n\Date}>
      * }
-     *   `descontadas`: as faturas em curso que vencem depois deste mês e já saíram do livre.
+     *   `recursos`: o seu dinheiro nas contas. `descontadas`: as faturas em curso que vencem
+     *   depois deste mês e já saíram do livre.
      */
-    public function ler(Date $hoje, ?array $contasAPagar = null, ?array $saldos = null, ?array $investimentos = null): array
+    public function ler(Date $hoje, ?array $contasAPagar = null, ?array $saldos = null, ?array $checklist = null): array
     {
         $saldos ??= (new SaldosDasContas())->resumo();
-        $contas = (int)$saldos['total'];
-        $doLivre = array_values(array_filter(
-            $investimentos ?? (new ListaDeInvestimentos())->ativos(),
-            fn(array $item): bool => (bool)$item['investimento']->conta?->entra_no_livre,
-        ));
-        $disponiveis = array_values(array_filter(array_map(fn(array $item): array => [
-            'nome' => (string)$item['investimento']->conta?->nome,
-            'valor' => max(0, (int)$item['saldo'] - (int)($item['parte']['saldo'] ?? 0)),
-        ], $doLivre), fn(array $item): bool => $item['valor'] > 0));
-        $recursos = $contas + array_sum(array_column($disponiveis, 'valor'));
+        $recursos = (int)$saldos['seu'];
 
         $faturas = [];
         $adianteNoCartao = [];
@@ -103,6 +95,7 @@ final class CalculadoraDinheiroLivre
 
         $contasAPagarDoMes = new ContasAPagarDoMes();
         $pendentes = (int)($contasAPagar ?? $contasAPagarDoMes->ler($hoje))['total_pendente'];
+        $guardar = (int)($checklist ?? (new ChecklistDoMes($hoje))->ler($hoje))['guardar'];
 
         $reservas = ['total' => 0, 'nomes' => []];
         $ativas = array_map(fn(array $item): int => (int)$item['conta']->id, $saldos['contas']);
@@ -113,24 +106,6 @@ final class CalculadoraDinheiroLivre
             }
             $reservas['total'] += (int)$item['reserva']->valor_centavos;
             $reservas['nomes'][] = (string)$item['reserva']->nome;
-        }
-
-        // Só o que está nos bancos e na carteira: a parte das pessoas nas aplicações já ficou fora.
-        $nasContas = [];
-        foreach ($saldos['contas'] as $item) {
-            $nasContas[(int)$item['conta']->id] = (string)$item['conta']->nome;
-        }
-        $pessoas = [];
-        foreach ($saldos['pessoas'] as $pessoa) {
-            $guardado = array_values(array_filter($pessoa['guardado'], fn(array $onde): bool => isset($nasContas[(int)$onde['conta']->id])));
-            $valor = array_sum(array_column($guardado, 'valor'));
-            if ($valor !== 0) {
-                $pessoas[] = [
-                    'nome' => (string)$pessoa['conta']->nome,
-                    'valor' => $valor,
-                    'onde' => array_map(fn(array $onde): string => $nasContas[(int)$onde['conta']->id], $guardado),
-                ];
-            }
         }
 
         $adiante = [];
@@ -149,18 +124,16 @@ final class CalculadoraDinheiroLivre
         return [
             'ate' => $quintoDiaUtil ? Datas::diaUtil($mesDeHoje->addMonths(1), 5) : $hoje->lastOfMonth(),
             'quinto_dia_util' => $quintoDiaUtil,
-            'contas' => $contas,
-            'investimentos' => $disponiveis,
             'recursos' => $recursos,
             'faturas' => $faturas,
             'pendentes' => $pendentes,
+            'guardar' => $guardar,
             'reservas' => $reservas,
-            'pessoas' => $pessoas,
             'livre' => $recursos
                 - array_sum(array_column($faturas, 'total'))
                 - $pendentes
-                - $reservas['total']
-                - array_sum(array_column($pessoas, 'valor')),
+                - $guardar
+                - $reservas['total'],
             'adiante' => $adiante,
             'descontadas' => $descontadas,
         ];

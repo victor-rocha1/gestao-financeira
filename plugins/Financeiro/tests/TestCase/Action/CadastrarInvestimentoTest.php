@@ -72,7 +72,7 @@ class CadastrarInvestimentoTest extends TestCase
     private function linha(int $id): array
     {
         return $this->conexao->execute(
-            'SELECT i.*, c.nome, c.tipo AS tipo_da_conta, c.banco, c.arquivada_em, c.entra_no_livre
+            'SELECT i.*, c.nome, c.tipo AS tipo_da_conta, c.banco, c.arquivada_em
              FROM investimentos i JOIN contas c ON c.id = i.conta_id WHERE i.id = ?',
             [$id],
         )->fetch('assoc') ?: [];
@@ -101,7 +101,6 @@ class CadastrarInvestimentoTest extends TestCase
         $this->assertSame('no_vencimento', $linha['resgate']);
         $this->assertSame('2029-01-02', $linha['vence_em']);
         $this->assertSame($this->ids['objetivo_reserva'], (int)$linha['objetivo_id']);
-        $this->assertSame(0, (int)$linha['entra_no_livre']);
         $this->assertSame(100000, $this->saldoDaConta((int)$linha['conta_id']));
         $this->assertSame(-100000, $this->saldo('inter'));
         $aporte = $this->conexao->execute(
@@ -224,20 +223,6 @@ class CadastrarInvestimentoTest extends TestCase
         $this->assertSame($investimento->conta_id, (int)$linha['conta_id']);
         $this->assertSame(100000, $this->saldoDaConta($investimento->conta_id));
         $this->assertSame(1, $this->contar('lancamentos'));
-    }
-
-    public function testDisponivelParaOLivreMarcaEDesmarcaSoQuandoVem(): void
-    {
-        $investimento = $this->cadastrar->criar($this->dados(['entra_no_livre' => '1']));
-        $this->assertSame(1, (int)$this->linha($investimento->id)['entra_no_livre']);
-
-        $semCampo = $this->dados();
-        unset($semCampo['valor']);
-        $this->cadastrar->editar($investimento->id, $semCampo);
-        $this->assertSame(1, (int)$this->linha($investimento->id)['entra_no_livre']);
-
-        $this->cadastrar->editar($investimento->id, ['entra_no_livre' => '0'] + $semCampo);
-        $this->assertSame(0, (int)$this->linha($investimento->id)['entra_no_livre']);
     }
 
     public function testEditarComErroNaoGrava(): void

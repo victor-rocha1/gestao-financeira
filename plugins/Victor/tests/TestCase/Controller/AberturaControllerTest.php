@@ -360,26 +360,14 @@ class AberturaControllerTest extends TestCase
         );
     }
 
-    public function testPasso5MarcaAAplicacaoComoDisponivelParaOLivre(): void
+    public function testPasso5DizQueOInvestimentoNaoSomaNoDisponivel(): void
     {
         $id = $this->investimento('Reserva');
-        $livre = fn(): int => (int)$this->conexao->execute(
-            'SELECT c.entra_no_livre FROM investimentos i JOIN contas c ON c.id = i.conta_id WHERE i.id = ?',
-            [$id],
-        )->fetchColumn(0);
 
         $this->get(self::ABERTURA . '/5');
-        $this->assertSame(
-            ['Disponível para o dinheiro livre (posso resgatar se precisar)'],
-            $this->textos($this->pagina(), "//label[input[@type='checkbox'][@name='investimentos[{$id}][livre]']]"),
-        );
 
-        $this->post(self::ABERTURA . '/5', ['investimentos' => [$id => ['saldo' => '1.000,00', 'aplicado' => '', 'livre' => '1']]]);
-        $this->assertRedirect(self::ABERTURA . '/6');
-        $this->assertSame(1, $livre());
-
-        $this->post(self::ABERTURA . '/5', ['investimentos' => [$id => ['saldo' => '1.000,00', 'aplicado' => '', 'livre' => '0']]]);
-        $this->assertSame(0, $livre());
+        $this->assertResponseContains('nunca soma no dinheiro disponível do mês');
+        $this->assertCount(0, $this->nos($this->pagina(), "//input[@name='investimentos[{$id}][livre]']"));
     }
 
     public function testInvestimentoComValorInvalidoNaoGrava(): void

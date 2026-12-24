@@ -280,6 +280,8 @@ class ChecklistDoMesTest extends TestCase
         $investimento = $this->investimento();
         $this->recorrencia('Investimentos', 'aplicacao', ['investimento_id' => $investimento, 'valor_centavos' => 50000]);
         $this->assertFalse($this->item('Investimentos')['paga']);
+        // Guardar não é pagar: soma à parte.
+        $this->assertSame([0, 50000], [$this->ler()['falta'], $this->ler()['guardar']]);
 
         $this->aporte($investimento, 50000, '2027-05-12');
 

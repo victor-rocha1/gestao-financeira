@@ -79,10 +79,9 @@ final class AberturaForm
     }
 
     /**
-     * Passo 5: `investimentos[investimento][saldo|aplicado|livre]`. Aplicado vazio é "não sei" (null).
-     * `livre` marcado: a aplicação conta como recurso no dinheiro livre.
+     * Passo 5: `investimentos[investimento][saldo|aplicado]`. Aplicado vazio é "não sei" (null).
      *
-     * @return array{valores: array<int, array{saldo: int, aplicado: int|null, livre: bool}>, erros: array<string, string>}
+     * @return array{valores: array<int, array{saldo: int, aplicado: int|null}>, erros: array<string, string>}
      */
     public static function investimentos(mixed $textos): array
     {
@@ -102,7 +101,6 @@ final class AberturaForm
             $valores[(int)$investimento] = [
                 'saldo' => (int)$saldo,
                 'aplicado' => $aplicado,
-                'livre' => ($campos['livre'] ?? '0') === '1',
             ];
         }
 

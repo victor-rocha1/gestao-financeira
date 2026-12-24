@@ -301,10 +301,6 @@ final class CadastrarInvestimento
     private function preparar(array $dados, bool $novo): array
     {
         $conta = ['nome' => $dados['nome'] ?? '', 'banco' => $dados['banco'] ?? null];
-        // Disponível para o dinheiro livre (HU-35), como na Abertura: só muda se o formulário mandar.
-        if (array_key_exists('entra_no_livre', $dados)) {
-            $conta['entra_no_livre'] = !empty($dados['entra_no_livre']);
-        }
         if ($novo) {
             $conta['tipo'] = TipoConta::Investimento->value;
         }
@@ -327,7 +323,7 @@ final class CadastrarInvestimento
             'fields' => self::CAMPOS,
             'associated' => ['Contas' => [
                 'validate' => 'investimento',
-                'fields' => $novo ? ['nome', 'banco', 'tipo', 'entra_no_livre'] : ['nome', 'banco', 'entra_no_livre'],
+                'fields' => $novo ? ['nome', 'banco', 'tipo'] : ['nome', 'banco'],
             ]],
         ];
     }

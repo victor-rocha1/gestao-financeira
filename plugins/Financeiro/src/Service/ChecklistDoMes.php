@@ -57,7 +57,8 @@ final class ChecklistDoMes
      * @param \Cake\I18n\Date $mes Qualquer dia do mês.
      * @param bool $soContas Só as contas fixas e as assinaturas (Contas a pagar, HU-34): sem as
      *   faturas e as aplicações, que pedem mais consultas.
-     * @return array{mes: \Cake\I18n\Date, contas: list<Item>, assinaturas: list<Item>, total: int, pagas: int, falta: int, mensal: int, cobrado: int}
+     * @return array{mes: \Cake\I18n\Date, contas: list<Item>, assinaturas: list<Item>, total: int, pagas: int, falta: int, guardar: int, mensal: int, cobrado: int}
+     *   `falta`: o que falta pagar; `guardar`: o que falta aplicar nos investimentos.
      */
     public function ler(Date $mes, bool $soContas = false): array
     {
@@ -115,6 +116,7 @@ final class ChecklistDoMes
         usort($contas, fn(array $a, array $b): int => [$a['paga'], $a['vence_em'], $a['id']] <=> [$b['paga'], $b['vence_em'], $b['id']]);
 
         $abertas = array_filter($contas, fn(array $item): bool => !$item['paga']);
+        $guardar = array_filter($abertas, fn(array $item): bool => $item['tipo'] === TipoRecorrencia::Aplicacao);
 
         return [
             'mes' => $mes,
@@ -122,7 +124,8 @@ final class ChecklistDoMes
             'assinaturas' => $assinaturas,
             'total' => count($contas),
             'pagas' => count($contas) - count($abertas),
-            'falta' => array_sum(array_column($abertas, 'valor')),
+            'falta' => array_sum(array_column($abertas, 'valor')) - array_sum(array_column($guardar, 'valor')),
+            'guardar' => array_sum(array_column($guardar, 'valor')),
             'mensal' => array_sum(array_column($assinaturas, 'valor')),
             'cobrado' => array_sum(array_column(array_filter($assinaturas, fn(array $item): bool => $item['paga']), 'valor')),
         ];

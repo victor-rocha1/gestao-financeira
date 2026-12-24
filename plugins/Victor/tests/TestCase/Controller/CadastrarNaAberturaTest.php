@@ -362,14 +362,13 @@ class CadastrarNaAberturaTest extends TestCase
     {
         $this->post(self::ABERTURA . '/5', [
             'nome' => 'Reserva', 'banco' => 'inter', 'tipo' => 'porquinho', 'resgate' => 'no_dia', 'objetivo_id' => '', 'vence_em' => '',
-            'pessoa_conta_id' => (string)$this->ids['conta_mae'], 'parte_pessoa' => '25', 'entra_no_livre' => '1', 'novo_saldo' => '1.000,00', 'adicionar' => '1',
+            'pessoa_conta_id' => (string)$this->ids['conta_mae'], 'parte_pessoa' => '25', 'novo_saldo' => '1.000,00', 'adicionar' => '1',
         ]);
 
         $this->assertRedirect(self::ABERTURA . '/5');
         $this->guardarId('reserva', 'Reserva');
         $this->assertSame(100000, $this->saldo('reserva'));
         $this->assertSame(-25000, $this->saldo('mae'));
-        $this->assertSame(1, (int)$this->conta('Reserva')['entra_no_livre']);
 
         $id = (int)$this->conexao->execute('SELECT id FROM investimentos')->fetchColumn(0);
         $this->post(self::ABERTURA . '/5', ['tirar' => (string)$id]);

@@ -121,7 +121,6 @@ class CalculadoraDinheiroLivreTest extends TestCase
 
         $livre = $this->ler();
 
-        $this->assertSame(500000, $livre['contas']);
         $this->assertSame(500000, $livre['recursos']);
         $this->assertSame(['total' => 100000, 'nomes' => ['Seguro do carro']], $livre['reservas']);
         $this->assertSame(90000, $livre['pendentes']);
@@ -148,7 +147,7 @@ class CalculadoraDinheiroLivreTest extends TestCase
             'chave_envio' => self::chave($this->envio++),
         ]);
         $depoisDaFatura = $this->ler();
-        $this->assertSame(420000, $depoisDaFatura['contas']);
+        $this->assertSame(420000, $depoisDaFatura['recursos']);
         $this->assertSame(60000, $depoisDaFatura['faturas'][0]['total']);
         $this->assertSame(170000, $depoisDaFatura['livre']);
 
@@ -158,7 +157,7 @@ class CalculadoraDinheiroLivreTest extends TestCase
             'chave_envio' => self::chave($this->envio++),
         ]);
         $depoisDaConta = $this->ler();
-        $this->assertSame(330000, $depoisDaConta['contas']);
+        $this->assertSame(330000, $depoisDaConta['recursos']);
         $this->assertSame(0, $depoisDaConta['pendentes']);
         $this->assertSame(170000, $depoisDaConta['livre']);
     }
@@ -232,25 +231,23 @@ class CalculadoraDinheiroLivreTest extends TestCase
 
         $livre = $this->ler();
 
-        $this->assertSame(530000, $livre['contas']);
-        $this->assertSame([['nome' => 'Conta mae', 'valor' => 30000, 'onde' => ['Conta bradesco']]], $livre['pessoas']);
+        $this->assertSame(500000, $livre['recursos'], 'Só o seu, sem o dela.');
         $this->assertSame(500000, $livre['livre']);
     }
 
-    public function testAplicacaoDisponivelEntraComoRecurso(): void
+    public function testInvestimentoNuncaEntraNoLivre(): void
     {
         $cadastrar = new CadastrarInvestimento($this->gravar(), new Date(self::HOJE), $this->ids['usuario']);
-        $dados = ['banco' => 'inter', 'tipo' => 'cdb', 'objetivo_id' => '', 'resgate' => 'no_dia', 'vence_em' => '',
-            'conta_origem_id' => (string)$this->ids['conta_inter'], 'data' => '2027-05-10'];
-        $cadastrar->criar(['nome' => 'Aplicação disponível', 'valor' => '1.000,00', 'entra_no_livre' => '1', 'chave_envio' => self::chave($this->envio++)] + $dados);
+        $investimento = $cadastrar->criar(['nome' => 'Aplicação de resgate no dia', 'banco' => 'inter', 'tipo' => 'cdb', 'objetivo_id' => '',
+            'resgate' => 'no_dia', 'vence_em' => '', 'conta_origem_id' => (string)$this->ids['conta_inter'], 'data' => '2027-05-10',
+            'valor' => '1.000,00', 'chave_envio' => self::chave($this->envio++)]);
+        // A marca antiga, de quando dava para somar a aplicação, não vale mais.
+        $this->conexao->update('contas', ['entra_no_livre' => 1], ['id' => $investimento->conta_id]);
 
         $livre = $this->ler();
-        $this->assertSame(400000, $livre['contas']);
-        $this->assertSame([['nome' => 'Aplicação disponível', 'valor' => 100000]], $livre['investimentos']);
-        $this->assertSame(500000, $livre['livre'], 'Aplicar numa disponível não muda o livre.');
 
-        $cadastrar->criar(['nome' => 'Aplicação guardada', 'valor' => '500,00', 'chave_envio' => self::chave($this->envio++)] + $dados);
-        $this->assertSame(450000, $this->ler()['livre'], 'A que não está disponível sai do livre.');
+        $this->assertSame(400000, $livre['recursos']);
+        $this->assertSame(400000, $livre['livre']);
     }
 
     public function testLivreNegativo(): void
@@ -278,7 +275,7 @@ class CalculadoraDinheiroLivreTest extends TestCase
 
         $livre = $this->ler();
 
-        $this->assertSame(0, $livre['contas']);
+        $this->assertSame(0, $livre['recursos']);
         $this->assertSame([], $livre['faturas']);
     }
     private function internet(): int
@@ -354,9 +351,9 @@ class CalculadoraDinheiroLivreTest extends TestCase
         $this->assertSame($antes - 2000, $depois['livre']);
     }
 
-    public function testAplicacaoDisponivelComParteDaPessoaSoEntraASuaParte(): void
+    public function testAplicacaoComParteDaPessoaNaoEntraNoLivre(): void
     {
-        $conta = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Aplicação dividida', 'entra_no_livre' => 1]);
+        $conta = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Aplicação dividida']);
         $this->inserir('investimentos', [
             'perfil_id' => $this->ids['perfil_pessoal'], 'conta_id' => $conta, 'tipo' => 'cdb', 'resgate' => 'no_dia',
             'pessoa_conta_id' => $this->ids['conta_mae'], 'parte_pessoa' => 50,
@@ -375,9 +372,9 @@ class CalculadoraDinheiroLivreTest extends TestCase
 
         $livre = $this->ler();
 
-        $this->assertSame([['nome' => 'Aplicação dividida', 'valor' => 20000]], $livre['investimentos']);
-        $this->assertSame([], $livre['pessoas'], 'A parte dela na aplicação não está nos bancos.');
-        $this->assertSame(500000, $livre['livre']);
+        // Os 200 que ele aplicou saíram da conta; a parte dela na aplicação não está nos bancos.
+        $this->assertSame(480000, $livre['recursos']);
+        $this->assertSame(480000, $livre['livre']);
     }
 
     public function testReservaDeContaArquivadaNaoDesconta(): void
@@ -389,5 +386,40 @@ class CalculadoraDinheiroLivreTest extends TestCase
 
         $this->assertSame(0, $livre['reservas']['total']);
         $this->assertSame(500000, $livre['livre']);
+    }
+
+    public function testGuardarOPlanejadoDoMesNaoMudaOLivre(): void
+    {
+        $cadastrar = new CadastrarInvestimento($this->gravar(), new Date(self::HOJE), $this->ids['usuario']);
+        $investimento = $cadastrar->criar(['nome' => 'Aplicação de teste', 'banco' => 'inter', 'tipo' => 'cdb', 'objetivo_id' => '',
+            'resgate' => 'no_dia', 'vence_em' => '', 'valor' => '', 'chave_envio' => self::chave($this->envio++)]);
+        $this->assertSame([], $investimento->getErrors());
+        $this->inserir('recorrencias', [
+            'perfil_id' => $this->ids['perfil_pessoal'],
+            'tipo' => 'aplicacao',
+            'nome' => 'Guardar todo mês',
+            'valor_centavos' => 30000,
+            'dia_vencimento' => 20,
+            'investimento_id' => $investimento->id,
+            'inicia_em' => '2027-05-01',
+            'created_at' => '2027-05-01 09:00:00',
+        ]);
+
+        $antes = $this->ler();
+        $this->assertSame([30000, 0, 470000], [$antes['guardar'], $antes['pendentes'], $antes['livre']]);
+
+        $this->gravar()->criar([
+            'chave_envio' => self::chave($this->envio++),
+            'tipo' => 'aporte',
+            'data' => '2027-05-12',
+            'valor_total_centavos' => 30000,
+            'linhas' => [
+                ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => -30000],
+                ['conta_id' => $investimento->conta_id, 'valor_centavos' => 30000],
+            ],
+        ]);
+
+        $depois = $this->ler();
+        $this->assertSame([0, 470000], [$depois['guardar'], $depois['livre']]);
     }
 }

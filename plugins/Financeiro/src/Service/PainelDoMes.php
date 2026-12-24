@@ -12,8 +12,9 @@ use Financeiro\Model\Entity\Cartao;
 
 /**
  * O resumo do mês no Início do Pessoal (HU-35 D2; Figma: Co-dashboard), no perfil aberto: os
- * gastos do mês, cada cartão e cada banco, o rendimento, os próximos vencimentos, "Onde mais
- * gastei" e o patrimônio. O dinheiro livre é da CalculadoraDinheiroLivre.
+ * gastos do mês, cada cartão e cada banco, os investimentos, os próximos vencimentos, "Onde mais
+ * gastei" e o patrimônio. Só o seu: o dinheiro de outras pessoas fica nas telas de cada conta.
+ * O dinheiro livre é da CalculadoraDinheiroLivre.
  */
 final class PainelDoMes
 {
@@ -46,19 +47,19 @@ final class PainelDoMes
     }
 
     /**
-     * Os gastos do mês (Figma: "Seus gastos em maio"): o total, o orçamento, o que saiu da conta,
-     * o que foi no crédito de cada cartão e as contas ainda pendentes (fora do total).
+     * Os gastos do mês (Figma: "Seus gastos em maio"): o total, o orçamento, o que saiu da conta e
+     * o que foi no crédito de cada cartão; e as receitas do mês.
      *
-     * @param int $pendente O total das contas do mês ainda não pagas.
-     * @return array{total: int, orcamento: array{gasto: int, limite: int, porcentagem: int, faixa: \Financeiro\Enum\FaixaDoOrcamento}|null, conta: int, cartoes: list<array{nome: string, cor: string, valor: int}>, pendente: int, vazio: bool}
+     * @return array{receitas: int, total: int, orcamento: array{gasto: int, limite: int, porcentagem: int, faixa: \Financeiro\Enum\FaixaDoOrcamento}|null, conta: int, cartoes: list<array{nome: string, cor: string, valor: int}>, vazio: bool}
      */
-    public function gastos(int $pendente): array
+    public function gastos(): array
     {
         $mes = $this->hoje->firstOfMonth();
         $relatorio = (new Relatorio($this->hoje))->doMes($mes);
         $orcamento = $this->orcamento()['total'];
 
         return [
+            'receitas' => $relatorio['receitas'],
             'total' => $relatorio['despesas'],
             'orcamento' => $orcamento === null ? null : [
                 // Só o das categorias com limite, que é o que a porcentagem conta.
@@ -69,7 +70,6 @@ final class PainelDoMes
             ],
             'conta' => $relatorio['pagamento']['conta'],
             'cartoes' => $relatorio['pagamento']['cartoes'],
-            'pendente' => $pendente,
             'vazio' => $relatorio['vazio'],
         ];
     }
@@ -121,11 +121,11 @@ final class PainelDoMes
     }
 
     /**
-     * Cada banco (Figma: o bloco do Bradesco): o saldo, o que entrou e saiu no mês e, se houver
-     * dinheiro de pessoas nele, a sua parte e a delas, cada uma com o que entrou e saiu.
+     * Cada banco (Figma: o bloco do Bradesco): o seu saldo e o que entrou e saiu no mês, sem o
+     * dinheiro das pessoas guardado nele (esse aparece em Contas bancárias e no extrato).
      *
      * @param array<string, mixed> $saldos O `SaldosDasContas::resumo()`.
-     * @return list<array{conta: \Financeiro\Model\Entity\Conta, saldo: int, entrou: int, saiu: int, partes: list<array{nome: string|null, saldo: int, entrou: int, saiu: int}>}>
+     * @return list<array{conta: \Financeiro\Model\Entity\Conta, saldo: int, entrou: int, saiu: int}>
      */
     public function bancos(array $saldos): array
     {
@@ -141,62 +141,62 @@ final class PainelDoMes
         }
         // A linha da pessoa guardada na conta: negativa quando o dinheiro dela entra.
         $dela = [];
-        $nomes = [];
-        foreach ($saldos['pessoas'] as $pessoa) {
-            $nomes[(int)$pessoa['conta']->id] = (string)$pessoa['conta']->nome;
-        }
         $daPessoa = $this->linhasDoMes()
             ->select(['LinhasLancamento.guardado_em_conta_id'])
             ->where(['LinhasLancamento.guardado_em_conta_id IN' => $ids]);
         foreach ($daPessoa->all() as $linha) {
             $valor = (int)$linha['valor_centavos'];
+            $id = (int)$linha['guardado_em_conta_id'];
             $chave = $valor < 0 ? 'entrou' : 'saiu';
-            $dela[(int)$linha['guardado_em_conta_id']][(int)$linha['conta_id']][$chave] = ($dela[(int)$linha['guardado_em_conta_id']][(int)$linha['conta_id']][$chave] ?? 0) + abs($valor);
-        }
-        $guardado = [];
-        foreach ($saldos['pessoas'] as $pessoa) {
-            foreach ($pessoa['guardado'] as $onde) {
-                $guardado[(int)$onde['conta']->id][(int)$pessoa['conta']->id] = (int)$onde['valor'];
-            }
+            $dela[$id][$chave] = ($dela[$id][$chave] ?? 0) + abs($valor);
         }
 
         $lista = [];
         foreach ($bancos as $item) {
             $id = (int)$item['conta']->id;
-            $entrou = $movimento[$id]['entrou'] ?? 0;
-            $saiu = $movimento[$id]['saiu'] ?? 0;
-            $pessoas = [];
-            foreach (array_unique([...array_keys($guardado[$id] ?? []), ...array_keys($dela[$id] ?? [])]) as $pessoa) {
-                $pessoas[] = [
-                    'nome' => $nomes[$pessoa] ?? '',
-                    'saldo' => $guardado[$id][$pessoa] ?? 0,
-                    'entrou' => $dela[$id][$pessoa]['entrou'] ?? 0,
-                    'saiu' => $dela[$id][$pessoa]['saiu'] ?? 0,
-                ];
-            }
-            $partes = [];
-            if ($pessoas !== []) {
-                $partes[] = [
-                    'nome' => null,
-                    'saldo' => $item['saldo'] - array_sum(array_column($pessoas, 'saldo')),
-                    'entrou' => $entrou - array_sum(array_column($pessoas, 'entrou')),
-                    'saiu' => $saiu - array_sum(array_column($pessoas, 'saiu')),
-                ];
-                array_push($partes, ...$pessoas);
-            }
-            $lista[] = ['conta' => $item['conta'], 'saldo' => $item['saldo'], 'entrou' => $entrou, 'saiu' => $saiu, 'partes' => $partes];
+            $lista[] = [
+                'conta' => $item['conta'],
+                'saldo' => (int)$item['saldo'] - (int)$item['daPessoa'],
+                'entrou' => ($movimento[$id]['entrou'] ?? 0) - ($dela[$id]['entrou'] ?? 0),
+                'saiu' => ($movimento[$id]['saiu'] ?? 0) - ($dela[$id]['saiu'] ?? 0),
+            ];
         }
 
         return $lista;
     }
 
     /**
-     * O que cada aplicação rendeu no mês, só a sua parte, da que mais rendeu (Figma: "CDB
-     * Bradesco rendeu em maio").
+     * Os investimentos, à parte do dinheiro do mês: a sua parte em cada aplicação ativa e o que
+     * ela rendeu no mês (Figma: "CDB Bradesco rendeu em maio"), da maior para a menor.
      *
-     * @return list<array{nome: string, banco: string|null, valor: int}>
+     * @param list<array<string, mixed>> $ativos O `ListaDeInvestimentos::ativos()`.
+     * @return array{total: int, rendeu: int, itens: list<array{id: int, nome: string, banco: string|null, saldo: int, rendeu: int}>}
      */
-    public function rendimentos(): array
+    public function investimentos(array $ativos): array
+    {
+        $rendimentos = $this->rendimentos();
+        $itens = array_map(fn(array $item): array => [
+            'id' => (int)$item['investimento']->id,
+            'nome' => (string)$item['investimento']->conta?->nome,
+            'banco' => $item['investimento']->conta?->banco,
+            'saldo' => (int)$item['saldo'] - (int)($item['parte']['saldo'] ?? 0),
+            'rendeu' => $rendimentos[(int)$item['investimento']->conta_id] ?? 0,
+        ], $ativos);
+        usort($itens, fn(array $a, array $b): int => [$b['saldo'], $a['nome']] <=> [$a['saldo'], $b['nome']]);
+
+        return [
+            'total' => array_sum(array_column($itens, 'saldo')),
+            'rendeu' => array_sum(array_column($itens, 'rendeu')),
+            'itens' => $itens,
+        ];
+    }
+
+    /**
+     * O que cada aplicação rendeu no mês, só a sua parte.
+     *
+     * @return array<int, int> Conta da aplicação => centavos.
+     */
+    private function rendimentos(): array
     {
         $investimentos = $this->fetchTable('Financeiro.Contas')->find()
             ->where(['Contas.tipo' => TipoConta::Investimento->value])
@@ -224,15 +224,8 @@ final class PainelDoMes
                 $porConta[$id] = ($porConta[$id] ?? 0) + $valor;
             }
         }
-        arsort($porConta);
-        $lista = [];
-        foreach ($porConta as $id => $valor) {
-            if ($valor !== 0) {
-                $lista[] = ['nome' => (string)$investimentos[$id]->nome, 'banco' => $investimentos[$id]->banco, 'valor' => $valor];
-            }
-        }
 
-        return $lista;
+        return $porConta;
     }
 
     /**
@@ -335,7 +328,7 @@ final class PainelDoMes
         // O que se deve a pessoas fora das contas e das aplicações (raro) fecha a conta.
         $outras = $acumulado - array_sum(array_column($partes, 'valor'));
         if ($outras !== 0) {
-            $partes[] = ['nome' => 'Com outras pessoas', 'valor' => $outras];
+            $partes[] = ['nome' => $outras > 0 ? 'A receber' : 'A devolver', 'valor' => $outras];
         }
 
         return ['total' => $acumulado, 'partes' => $partes, 'evolucao' => $evolucao];

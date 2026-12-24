@@ -357,6 +357,7 @@ $titulos = [
 
         <?php elseif ($passo === 5) : ?>
             <p class="abertura__texto">O dinheiro aplicado, que não está no saldo da conta: CDB, porquinho, reserva de emergência, ações. Adicione cada um com o saldo que o banco mostrava em 31/12/2026. Se não tem, é só salvar e continuar.</p>
+            <p class="abertura__nota">Investimento fica separado: nunca soma no dinheiro disponível do mês. No passo 1, a conta deve ter só o que está fora das aplicações.</p>
             <p class="abertura__nota">O valor aplicado é opcional: com ele, o que rendeu antes de 2027 fica separado do que vai render.</p>
             <?php
             $campos = '';
@@ -377,13 +378,6 @@ $titulos = [
                     $enviado('investimentos', $investimento->id, 'aplicado'),
                     (int)$investimento->aplicado_inicial_centavos,
                 );
-                $marcado = $textos === []
-                    ? (bool)$investimento->conta?->entra_no_livre
-                    : $enviado('investimentos', $investimento->id, 'livre') === '1';
-                $nome = "investimentos[{$investimento->id}][livre]";
-                $dela .= '<input type="hidden" name="' . h($nome) . '" value="0">'
-                    . '<label class="abertura__opcao"><input type="checkbox" name="' . h($nome) . '" value="1"' . ($marcado ? ' checked' : '') . '>'
-                    . '<span>Disponível para o dinheiro livre (posso resgatar se precisar)</span></label>';
                 $campos .= $itemDoPasso($dela . '</fieldset>', $investimento->id, (string)$investimento->conta?->nome);
             }
             if ($adicionar !== null) {

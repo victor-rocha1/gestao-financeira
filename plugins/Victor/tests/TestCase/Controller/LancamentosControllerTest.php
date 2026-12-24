@@ -192,7 +192,7 @@ class LancamentosControllerTest extends TestCase
 
         // HU-35: o livre de agora vem do banco; o Alpine tira o valor digitado. "Pagar com" só
         // aparece com um cartão cadastrado (HU-16).
-        $this->assertSame(['Livre depois de salvar'], $this->textos($this->pagina(), "//p[@class='livre-depois__rotulo']"));
+        $this->assertSame(['Disponível depois de salvar'], $this->textos($this->pagina(), "//p[@class='livre-depois__rotulo']"));
         $this->assertCount(1, $this->nos($this->pagina(), "//*[@x-data='livreDepois'][@data-livre='100000'][@data-sinal='-1']"));
         $this->assertSame(['Agora são R$ 1.000,00'], $this->textos($this->pagina(), "//p[@class='livre-depois__agora']"));
         $this->assertStringNotContainsString('Pagar com', $this->pagina());
@@ -244,7 +244,7 @@ class LancamentosControllerTest extends TestCase
         // O Início fica por baixo, com o título e o menu dele; o formulário vai na gaveta.
         $this->assertSame(['Maio de 2027'], $this->textos($html, '//h1'));
         $this->assertSame(['Início'], array_values(array_unique($this->textos($html, "//*[@aria-current='page']"))));
-        $this->assertStringContainsString('Livre até o 5º dia útil de junho (7)', $html);
+        $this->assertStringContainsString('Disponível para usar em maio', $html);
         $this->assertSame(['Lançar despesa'], $this->textos($html, "//dialog[@id='lancar']//h2[@class='gaveta__titulo']"));
         $this->assertCount(1, $this->nos($html, "//dialog[@id='lancar']//form[@action='/pessoal/lancar']"));
         $this->assertCount(1, $this->nos($html, "//dialog[@id='lancar']//*[@x-data='livreDepois']"));

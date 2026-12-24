@@ -101,7 +101,7 @@ $pagas = array_filter($checklist['contas'], fn(array $item): bool => $item['paga
         <div class="checklist__progresso">
             <p class="checklist__numeros">
                 <span><strong><?= h($checklist['pagas'] . ' de ' . $checklist['total']) ?></strong> pagas</span>
-                <span>Falta pagar <strong><?= h($moeda($checklist['falta'])) ?></strong></span>
+                <span>Falta pagar <strong><?= h($moeda($checklist['falta'])) ?></strong><?php if ($checklist['guardar'] > 0) : ?> e guardar <strong><?= h($moeda($checklist['guardar'])) ?></strong><?php endif; ?></span>
             </p>
             <?= $this->element('Financeiro.medidor', ['valor' => $checklist['pagas'], 'total' => $checklist['total'], 'cor' => 'tranquilo', 'tamanho' => 'normal']) ?>
         </div>

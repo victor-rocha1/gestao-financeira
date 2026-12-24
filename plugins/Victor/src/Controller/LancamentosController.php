@@ -11,7 +11,7 @@ use Financeiro\Service\CalculadoraDinheiroLivre;
 /**
  * Lançar gasto (HU-09), com conta ou cartão de crédito (HU-16), e o Desfazer do aviso, no
  * perfil Pessoal. A lógica é a do trait TelaDeLancar, a mesma da empresa. Vindo do Início, o
- * Lançar abre na gaveta por cima dele (HU-35 D3), com o "Livre depois de salvar".
+ * Lançar abre na gaveta por cima dele (HU-35 D3), com o "Disponível depois de salvar".
  */
 class LancamentosController extends AppController
 {

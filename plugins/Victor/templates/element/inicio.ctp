@@ -1,9 +1,12 @@
 <?php
 /**
  * Início do Pessoal (HU-35; Figma: Co-dashboard, Co-dashboard-faturas-abertas e as variações
- * Co-estado-*). É um elemento para o Lançar poder abrir por cima dele (D3). Blocos: o dinheiro
- * livre com a composição, os gastos do mês, cada cartão e cada banco, os próximos vencimentos,
- * "Onde mais gastei", o patrimônio, o "Comprometido adiante" e o checklist (HU-31).
+ * Co-estado-*). É um elemento para o Lançar poder abrir por cima dele (D3). Primeiro o mês: o
+ * dinheiro disponível com a composição, receitas, despesas e o que falta pagar, os gastos, cada
+ * cartão e cada banco, os próximos vencimentos, "Onde mais gastei" e o checklist (HU-31). Depois,
+ * separado, os investimentos, o patrimônio e o "Comprometido adiante".
+ *
+ * Só o dinheiro do Victor: o de outras pessoas aparece nos detalhes de cada conta (24/12/2026).
  *
  * @var \App\View\AppView $this
  * @var array<string, mixed> $inicio O `DadosDoInicio::dadosDoInicio()`.
@@ -62,24 +65,30 @@ $juntar = function (array $nomes): string {
 
     return $nomes === [] ? (string)$ultimo : implode(', ', $nomes) . ' e ' . $ultimo;
 };
-$umaPessoa = $inicio['pessoas'] === 1;
 $icone = fn(?string $nome, string $cor): string => '<span class="cartao-painel__icone cartao-painel__icone--' . h($cor) . '">'
     . $this->element('icone', ['nome' => $nome ?? 'tag', 'preenchido' => true]) . '</span>';
-// O rendimento de cada aplicação: no primeiro painel do banco dela; o resto, num bloco à parte.
-$rendimento = fn(array $item): string => '<p class="inicio__rendimento">' . $this->element('icone', ['nome' => 'trend-up']) . '<span>' . h($item['nome'] . ' rendeu em ' . $mesDeHoje) . '</span>'
-    . '<strong class="' . ($item['valor'] < 0 ? 'inicio__saiu' : 'inicio__entrou') . '">' . h(($item['valor'] < 0 ? '− ' : '+ ') . $moeda(abs($item['valor']))) . '</strong></p>';
-$rendimentosSoltos = $inicio['rendimentos'];
+// Os números do mês, com o ícone, o rótulo, o valor e a nota.
+$componentes = function (array $itens) use ($moeda): string {
+    $lista = '';
+    foreach ($itens as [$desenho, $tipo, $rotulo, $valorDoItem, $nota]) {
+        $lista .= '<li class="inicio__componente"><span class="inicio__icone inicio__icone--' . $tipo . '" aria-hidden="true">' . $this->element('icone', ['nome' => $desenho, 'preenchido' => true]) . '</span>'
+            . '<span><span class="inicio__rotulo inicio__rotulo--forte">' . h($rotulo) . '</span>'
+            . '<span class="inicio__valor">' . h($moeda($valorDoItem)) . '</span>'
+            . '<span class="inicio__rotulo">' . h($nota) . '</span></span></li>';
+    }
 
-// Dinheiro livre (D1).
+    return '<ul class="inicio__composicao">' . $lista . '</ul>';
+};
+
+// O dinheiro disponível no mês (D1).
 $prazo = $livre['quinto_dia_util']
     ? sprintf('até o 5º dia útil de %s (%d)', $nomeDoMes($livre['ate']), $livre['ate']->day)
     : 'até o fim de ' . $mesDeHoje;
 $negativo = $livre['livre'] < 0;
 $quadro = $this->element('Financeiro.valor_livre', ['livre' => $livre['livre']]);
-$recursos = $livre['investimentos'] === [] ? 'das contas' : 'das contas e das aplicações disponíveis';
 $quadro .= '<p class="inicio__ajuda">' . h($negativo
-    ? sprintf('Os compromissos passam dos %s que há %s.', $moeda($livre['recursos']), $livre['investimentos'] === [] ? 'nas contas' : 'nas contas e nas aplicações disponíveis')
-    : sprintf('É o que sobra dos %s %s depois de separar o que já tem destino%s', $moeda($livre['recursos']), $recursos, $livre['livre'] === $livre['recursos'] ? '.' : ':')) . '</p>';
+    ? sprintf('Os compromissos passam dos %s que você tem nas contas.', $comSinal($livre['recursos']))
+    : sprintf('É o que sobra dos %s que você tem nas contas depois de separar o que já tem destino%s', $moeda($livre['recursos']), $livre['livre'] === $livre['recursos'] ? '.' : ':')) . '</p>';
 
 $legenda = [];
 foreach ($livre['faturas'] as $fatura) {
@@ -104,24 +113,18 @@ foreach ($livre['faturas'] as $fatura) {
         'rotulo' => 'Faturas ' . $fatura['nome'],
         'valor' => $fatura['total'],
         'nota' => $juntar(array_values(array_unique($meses))),
-        'cor' => $cor === 'principal' ? 'inter' : $cor,
+        'cor' => $cor,
         'detalhe' => '<p class="inicio__detalhe-titulo">O que entra nas faturas</p>' . $detalhe,
     ];
 }
 if ($livre['pendentes'] > 0) {
     $legenda[] = ['rotulo' => 'Contas', 'valor' => $livre['pendentes'], 'nota' => 'ainda não pagas', 'cor' => 'pendentes', 'detalhe' => null];
 }
+if ($livre['guardar'] > 0) {
+    $legenda[] = ['rotulo' => 'Para guardar', 'valor' => $livre['guardar'], 'nota' => 'nos investimentos, este mês', 'cor' => 'guardar', 'detalhe' => null];
+}
 if ($livre['reservas']['total'] > 0) {
     $legenda[] = ['rotulo' => 'Reservado', 'valor' => $livre['reservas']['total'], 'nota' => mb_strtolower($juntar($livre['reservas']['nomes'])), 'cor' => 'reservas', 'detalhe' => null];
-}
-foreach ($livre['pessoas'] as $pessoa) {
-    $legenda[] = [
-        'rotulo' => $umaPessoa ? 'Da sua mãe' : 'De ' . $pessoa['nome'],
-        'valor' => $pessoa['valor'],
-        'nota' => 'guardado no ' . $juntar(array_map(fn(string $nome): string => preg_replace('/^Conta\s+/u', '', $nome), $pessoa['onde'])),
-        'cor' => 'mae',
-        'detalhe' => null,
-    ];
 }
 if ($legenda !== []) {
     $quadro .= $this->element('Financeiro.barra_dividida', ['partes' => array_merge(
@@ -141,14 +144,8 @@ if ($legenda !== []) {
     }
     $quadro .= '</ul>';
 }
-if ($livre['investimentos'] !== []) {
-    $quadro .= '<p class="inicio__ajuda">' . h(sprintf(
-        'Inclui %s de %s, %s.',
-        $moeda(array_sum(array_column($livre['investimentos'], 'valor'))),
-        $juntar(array_column($livre['investimentos'], 'nome')),
-        count($livre['investimentos']) === 1 ? 'marcada como disponível' : 'marcadas como disponíveis',
-    )) . '</p>';
-}
+$quadro .= '<p class="inicio__rotulo">' . h(($negativo ? 'A conta vai ' : 'Precisa durar ') . $prazo . '.'
+    . ($inicio['investimentos']['itens'] === [] ? '' : ' O que está investido não entra.')) . '</p>';
 $this->start('acoes');
 echo $this->element('olho', ['ocultos' => $ocultos, 'url' => '/pessoal/configuracoes/valores']);
 $this->end();
@@ -166,9 +163,20 @@ $this->end();
     <?= $this->element('Financeiro.avisos_de_vencimento', ['avisos' => $inicio['avisos'], 'hoje' => $hoje, 'lista' => '/pessoal/contas-a-pagar']) ?>
     <?= $this->element('secao', [
         'id' => 'livre',
-        'titulo' => ($negativo ? 'Faltam ' : 'Livre ') . $prazo,
+        'titulo' => ($negativo ? 'Faltam para fechar ' : 'Disponível para usar em ') . $mesDeHoje,
         'conteudo' => $quadro,
         'complemento' => null,
+        'descricao' => null,
+    ]) ?>
+    <?= $this->element('secao', [
+        'id' => 'mes',
+        'titulo' => 'O mês de ' . $mesDeHoje,
+        'conteudo' => $componentes([
+            ['arrow-down-left', 'pago', 'Receitas', $gastos['receitas'], 'O que você recebeu no mês'],
+            ['arrow-up-right', 'cartao', 'Despesas', $gastos['total'], 'O que você gastou, na conta e no cartão'],
+            ['receipt', 'pendente', 'Falta pagar', $inicio['falta'], 'Contas, assinaturas e faturas até o fim do mês, já fora do disponível'],
+        ]),
+        'complemento' => $link('Ver contas a pagar', '/pessoal/contas-a-pagar'),
         'descricao' => null,
     ]) ?>
 
@@ -192,19 +200,10 @@ $this->end();
         }
         $cartoesDoMes = array_sum(array_column($gastos['cartoes'], 'valor'));
         $nomesDosCartoes = array_column($gastos['cartoes'], 'nome');
-        $corpo .= '<ul class="inicio__composicao">';
-        foreach ([
+        $corpo .= $componentes([
             ['check-circle', 'pago', 'Já pago da conta', $gastos['conta'], 'Saiu do saldo'],
             ['credit-card', 'cartao', 'No cartão de crédito', $cartoesDoMes, $nomesDosCartoes === [] ? 'Nenhuma compra' : 'Compras no ' . $juntar($nomesDosCartoes)],
-            ['receipt', 'pendente', 'Ainda pendente', $gastos['pendente'], 'Contas do mês, fora do total'],
-        ] as [$desenho, $tipo, $rotulo, $valorDoItem, $nota]) {
-            $corpo .= '<li class="inicio__componente"><span class="inicio__icone inicio__icone--' . $tipo . '" aria-hidden="true">' . $this->element('icone', ['nome' => $desenho, 'preenchido' => true]) . '</span>'
-                . '<span><span class="inicio__rotulo inicio__rotulo--forte">' . h($rotulo) . '</span>'
-                . '<span class="inicio__valor">' . h($moeda($valorDoItem)) . '</span>'
-                . '<span class="inicio__rotulo">' . h($nota) . '</span></span></li>';
-        }
-        $corpo .= '</ul><p class="inicio__rotulo">Compra no crédito conta uma vez, no mês da compra. Pagar a fatura não soma de novo.'
-            . ($livre['pessoas'] === [] ? '' : ($umaPessoa ? ' O que sua mãe retira' : ' O que as pessoas retiram') . ' das contas fica fora deste total.') . '</p>';
+        ]) . '<p class="inicio__rotulo">Compra no crédito conta uma vez, no mês da compra. Pagar a fatura não soma de novo.</p>';
         echo $this->element('secao', [
             'id' => 'gastos',
             'titulo' => 'Seus gastos em ' . $mesDeHoje,
@@ -251,46 +250,15 @@ $this->end();
                         . $this->element('Financeiro.arte_cartao', ['banco' => $conta->banco, 'marca' => $conta->banco ?? $nome, 'tamanho' => 'pequena'])
                         . '<span class="inicio__conta"><span class="inicio__nome">' . h($nome) . '</span><span class="inicio__rotulo">Entradas e retiradas</span></span>'
                         . '<span class="inicio__direita"><span class="inicio__valor">' . h($comSinal($banco['saldo'])) . '</span>'
-                        . '<span class="inicio__rotulo">de saldo</span></span></a>'
+                        . '<span class="inicio__rotulo">seu saldo</span></span></a>'
                         . '<dl class="inicio__movimento">'
                         . '<div><dt class="inicio__rotulo">Entrou em ' . h($mesDeHoje) . '</dt><dd class="inicio__entrou">' . h('+ ' . $moeda($banco['entrou'])) . '</dd></div>'
                         . '<div><dt class="inicio__rotulo">Saiu em ' . h($mesDeHoje) . '</dt><dd>' . h($menos($banco['saiu'])) . '</dd></div></dl>';
-                    if ($banco['partes'] !== []) {
-                        $corpo .= $this->element('Financeiro.barra_dividida', ['partes' => array_map(
-                            fn(array $parte): array => ['valor' => $parte['saldo'], 'cor' => $parte['nome'] === null ? Banco::cor($conta->banco) : 'mae'],
-                            $banco['partes'],
-                        ), 'tamanho' => 'fina']);
-                        $corpo .= '<ul class="inicio__lista inicio__lista--partes">';
-                        foreach ($banco['partes'] as $parte) {
-                            $dono = $parte['nome'] === null ? 'Seu' : ($umaPessoa ? 'Da sua mãe' : 'De ' . $parte['nome']);
-                            $corpo .= '<li><span class="inicio__cor inicio__cor--' . h($parte['nome'] === null ? Banco::cor($conta->banco) : 'mae') . '" aria-hidden="true"></span>'
-                                . '<span class="inicio__conta"><span class="inicio__nome inicio__nome--parte">' . h($dono) . '</span>'
-                                . '<span class="inicio__rotulo">' . h(sprintf('Entrou %s, saiu %s', $moeda($parte['entrou']), $moeda($parte['saiu']))) . '</span></span>'
-                                . '<strong>' . h($comSinal($parte['saldo'])) . '</strong></li>';
-                        }
-                        $corpo .= '</ul>';
-                    }
-                    foreach ($rendimentosSoltos as $posicao => $item) {
-                        if ($item['banco'] !== null && $item['banco'] === $conta->banco) {
-                            $corpo .= $rendimento($item);
-                            unset($rendimentosSoltos[$posicao]);
-                        }
-                    }
                     ?>
                     <section class="secao inicio__painel" aria-label="<?= h($nome) ?>"><?= $corpo ?></section>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
-    <?php endif; ?>
-
-    <?php if ($rendimentosSoltos !== []) : ?>
-        <?= $this->element('secao', [
-            'id' => 'rendimento',
-            'titulo' => 'Rendimento em ' . $mesDeHoje,
-            'conteudo' => implode('', array_map($rendimento, $rendimentosSoltos)),
-            'complemento' => $link('Ver investimentos', '/pessoal/investimentos'),
-            'descricao' => null,
-        ]) ?>
     <?php endif; ?>
 
     <div class="inicio__duas">
@@ -353,6 +321,48 @@ $this->end();
         ?>
     </div>
 
+    <?php if ($inicio['checklist'] !== null && ($inicio['checklist']['contas'] !== [] || $inicio['checklist']['assinaturas'] !== [])) : ?>
+        <?= $this->element('checklist', ['checklist' => $inicio['checklist']]) ?>
+    <?php else : ?>
+        <?= $this->element('estado_vazio', [
+            'titulo' => 'Nenhuma conta fixa ainda',
+            'texto' => 'Cadastre as contas que você paga todo mês e as assinaturas para conferir aqui o que já foi pago.',
+            'acao' => $botao(['texto' => 'Cadastrar contas fixas', 'icone' => 'plus', 'url' => '/pessoal/contas-fixas/nova']),
+        ]) ?>
+    <?php endif; ?>
+
+    <?php if ($inicio['investimentos']['itens'] !== []) : ?>
+        <?php
+        // Os investimentos, separados do dinheiro do mês.
+        $rendeu = fn(int $centavos): string => ($centavos < 0 ? '− ' : '+ ') . $moeda(abs($centavos));
+        $corpo = $this->element('resumo', ['itens' => [
+            ['rotulo' => 'Total investido', 'valor' => $moeda($inicio['investimentos']['total'])],
+            ['rotulo' => 'Rendeu em ' . $mesDeHoje, 'valor' => $rendeu($inicio['investimentos']['rendeu']), 'cor' => $inicio['investimentos']['rendeu'] > 0 ? 'sucesso' : 'texto'],
+        ]]);
+        foreach ($inicio['investimentos']['itens'] as $item) {
+            $corDaLinha = Banco::cor($item['banco']);
+            $corpo .= $this->element('linha', [
+                'titulo' => $item['nome'],
+                'descricao' => null,
+                'icone' => 'trend-up',
+                'cor' => $corDaLinha === 'neutro' ? 'cinza' : $corDaLinha,
+                'valor' => $moeda($item['saldo']),
+                'complemento' => $item['rendeu'] === 0 ? null : $rendeu($item['rendeu']) . ' em ' . $mesDeHoje,
+                'url' => '/pessoal/investimentos/' . $item['id'],
+                'tipo' => null,
+                'atributos' => [],
+            ]);
+        }
+        echo $this->element('secao', [
+            'id' => 'investimentos',
+            'titulo' => 'Investimentos',
+            'conteudo' => $corpo,
+            'complemento' => $link('Ver investimentos', '/pessoal/investimentos'),
+            'descricao' => 'Dinheiro guardado. Não entra no disponível do mês.',
+        ]);
+        ?>
+    <?php endif; ?>
+
     <div class="inicio__duas">
         <?php
         // Patrimônio, com o gráfico de janeiro até hoje.
@@ -368,7 +378,8 @@ $this->end();
             $corpo .= '<div><dt class="inicio__rotulo">' . h($parte['nome']) . '</dt><dd>' . h($comSinal($parte['valor'])) . '</dd></div>';
         }
         $corpo .= '</dl>';
-        echo $this->element('secao', ['id' => 'patrimonio', 'titulo' => 'Patrimônio', 'conteudo' => $corpo, 'complemento' => null, 'descricao' => null]);
+        echo $this->element('secao', ['id' => 'patrimonio', 'titulo' => 'Patrimônio', 'conteudo' => $corpo, 'complemento' => null,
+            'descricao' => 'Tudo o que você tem, com os investimentos, menos o que deve nos cartões. Não é dinheiro para gastar no mês.']);
 
         // Comprometido adiante: as contas fixas e as parcelas de cada cartão nos próximos meses.
         $cartoesAdiante = [];
@@ -379,8 +390,8 @@ $this->end();
         }
         $maior = max([1, ...array_column($livre['adiante'], 'total')]);
         $corpo = '<ul class="inicio__chaves"><li><span class="inicio__chave inicio__chave--pendentes" aria-hidden="true"></span>Contas fixas</li>';
-        foreach (array_keys($cartoesAdiante) as $nome) {
-            $corpo .= '<li><span class="inicio__chave inicio__chave--inter" aria-hidden="true"></span>' . h('Parcelas ' . $nome) . '</li>';
+        if ($cartoesAdiante !== []) {
+            $corpo .= '<li><span class="inicio__chave" aria-hidden="true"></span>' . h('Parcelas no ' . $juntar(array_keys($cartoesAdiante))) . '</li>';
         }
         $corpo .= '</ul><ol class="inicio__adiante">';
         foreach ($livre['adiante'] as $mes) {
@@ -396,19 +407,10 @@ $this->end();
         }
         $corpo .= '</ol>';
         foreach ($livre['descontadas'] as $fatura) {
-            $corpo .= '<p class="inicio__rotulo">' . h(sprintf('A fatura de %s do %s já foi descontada do livre.', $nomeDoMes($fatura['mes']), $fatura['nome'])) . '</p>';
+            $corpo .= '<p class="inicio__rotulo">' . h(sprintf('A fatura de %s do %s já foi descontada do disponível.', $nomeDoMes($fatura['mes']), $fatura['nome'])) . '</p>';
         }
-        echo $this->element('secao', ['id' => 'adiante', 'titulo' => 'Comprometido adiante', 'conteudo' => $corpo, 'complemento' => null, 'descricao' => null]);
+        echo $this->element('secao', ['id' => 'adiante', 'titulo' => 'Comprometido adiante', 'conteudo' => $corpo, 'complemento' => null,
+            'descricao' => 'O que já está marcado para os próximos meses. Ainda não saiu do disponível.']);
         ?>
     </div>
-
-    <?php if ($inicio['checklist'] !== null && ($inicio['checklist']['contas'] !== [] || $inicio['checklist']['assinaturas'] !== [])) : ?>
-        <?= $this->element('checklist', ['checklist' => $inicio['checklist']]) ?>
-    <?php else : ?>
-        <?= $this->element('estado_vazio', [
-            'titulo' => 'Nenhuma conta fixa ainda',
-            'texto' => 'Cadastre as contas que você paga todo mês e as assinaturas para conferir aqui o que já foi pago.',
-            'acao' => $botao(['texto' => 'Cadastrar contas fixas', 'icone' => 'plus', 'url' => '/pessoal/contas-fixas/nova']),
-        ]) ?>
-    <?php endif; ?>
 </div>

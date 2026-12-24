@@ -74,7 +74,7 @@ foreach ([
 if (!empty($prazoDoLivre)) {
     // Trocar já guarda (Alpine `filtros`); sem JavaScript, o botão.
     $ajustes .= $this->Form->create(null, ['url' => $guardar, 'x-data' => 'filtros', 'x-on:change' => 'enviar'])
-        . '<div class="campo configuracoes__prazo"><label class="campo__rotulo" for="livre-ate">Calcular o livre até</label>'
+        . '<div class="campo configuracoes__prazo"><label class="campo__rotulo" for="livre-ate">Calcular o disponível até</label>'
         . $this->Form->select('livre_ate', [
             'quinto_dia_util' => 'O 5º dia útil do mês seguinte',
             'fim_do_mes' => 'O fim do mês',

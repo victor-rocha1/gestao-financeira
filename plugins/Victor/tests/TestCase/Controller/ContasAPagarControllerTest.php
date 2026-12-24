@@ -95,7 +95,7 @@ class ContasAPagarControllerTest extends TestCase
         $this->assertStringContainsString('Depois, R$ 150,00', $html);
         $this->assertStringContainsString('Falta pagar no mês', $html);
         $this->assertStringContainsString('R$ 849,80', $html);
-        $this->assertStringContainsString('Tudo isso já está descontado do seu dinheiro livre.', $html);
+        $this->assertStringContainsString('Tudo isso já está descontado do disponível no Início.', $html);
         $this->assertLessThan(strpos($html, 'Próximos 7 dias'), strpos($html, 'Atrasada'));
         $this->assertLessThan(strpos($html, 'Depois'), strpos($html, 'Próximos 7 dias'));
     }
