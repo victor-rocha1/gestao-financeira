@@ -192,7 +192,7 @@ $this->end();
         $corpo = '<div class="inicio__total"><div class="inicio__conta"><p class="inicio__valor">' . h($moeda($gastos['total'])) . '</p>';
         if ($gastos['orcamento'] !== null) {
             $faixa = $gastos['orcamento']['faixa'];
-            $corpo .= '<p class="inicio__rotulo">' . h(sprintf('%d%% do orçamento de %s', $gastos['orcamento']['porcentagem'], $moeda($gastos['orcamento']['limite']))) . '</p></div>'
+            $corpo .= '<p class="inicio__rotulo">' . h(sprintf('Nas categorias com limite: %s de %s (%d%%)', $moeda($gastos['orcamento']['gasto']), $moeda($gastos['orcamento']['limite']), $gastos['orcamento']['porcentagem'])) . '</p></div>'
                 . '<span class="faixa faixa--' . h($faixa->value) . '">' . h($faixa->rotulo()) . '</span></div>'
                 . $this->element('Financeiro.medidor', ['valor' => $gastos['orcamento']['gasto'], 'total' => $gastos['orcamento']['limite'], 'cor' => $faixa->value, 'tamanho' => 'grande']);
         } else {

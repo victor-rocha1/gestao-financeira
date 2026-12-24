@@ -345,7 +345,7 @@ class InicioControllerTest extends TestCase
 
         $this->get('/pessoal');
 
-        $this->assertResponseContains('0% do orçamento de R$ 900,00');
+        $this->assertResponseContains('Nas categorias com limite: R$ 0,00 de R$ 900,00 (0%)');
         $this->assertCount(0, $this->nos($this->pagina(), "//*[@aria-labelledby='gastos-titulo']//*[contains(@class,'medidor__valor')]"));
     }
 
