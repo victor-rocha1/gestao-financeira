@@ -8,6 +8,7 @@
  * @var array<int, string> $contas
  * @var \Cake\I18n\Date $hoje
  * @var string $lista Endereço da lista (o "Ainda não" e o Fechar voltam para ela).
+ * @var string $enderecoDoPerfil /pessoal ou /vr.
  * @var string $livre A frase do livre, como "O livre da empresa não muda.".
  */
 use App\Apoio\Formatador;
@@ -16,7 +17,12 @@ use Financeiro\Service\ContasAPagarDoMes;
 $moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
 $item = $pagando['item'];
 $erro = fn(string $campo): string => isset($pagando['erros'][$campo]) ? '<p class="campo__erro">' . h($pagando['erros'][$campo]) . '</p>' : '';
+// O valor cadastrado errado se corrige daqui, e volta para cá.
+$corrigir = ($item['recorrencia_id'] === null
+    ? $lista . '/avulsas/' . $item['id'] . '/editar'
+    : $enderecoDoPerfil . '/contas-fixas/' . $item['recorrencia_id'] . '/editar') . '?volta=' . $lista;
 $conteudo = '<p class="pagar__valor">' . h($moeda($item['valor'])) . '</p>'
+    . '<p class="pagar__corrigir"><a class="botao botao--discreto" href="' . h($corrigir) . '">' . $this->element('icone', ['nome' => 'pencil-simple']) . '<span>Corrigir valor ou vencimento</span></a></p>'
     . '<p class="pagar__ajuda">O sistema só registra. O pagamento é feito no aplicativo do banco.</p>'
     . $this->Form->create(null, ['url' => ContasAPagarDoMes::caminhoDoPagar($lista, $item, $hoje), 'class' => 'lancar', 'novalidate' => true])
     . $this->Form->hidden('chave_envio', ['value' => $pagando['chave']])

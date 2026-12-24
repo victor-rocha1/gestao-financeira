@@ -61,7 +61,7 @@ class RotasTest extends TestCase
             'configuracoes/preferencias', 'configuracoes/valores', 'configuracoes/copia',
             'configuracoes/restaurar', 'configuracoes/restaurar/{nome}',
             // Saldo inicial da empresa (HU-33 F1).
-            'saldo-inicial',
+            'saldo-inicial', 'saldo-inicial/corrigir',
             // Faturas da empresa e o cadastro de cartão (HU-33 F8).
             'faturas/novo',
             // Categorias da empresa (HU-33 F8).
@@ -95,7 +95,7 @@ class RotasTest extends TestCase
             'contas-fixas/{id}/marcar', 'contas-fixas/{id}/desmarcar',
             // Contas a pagar (HU-34): o "Já paguei" de cada conta.
             'contas-a-pagar/{id}/pagar', 'contas-a-pagar/recorrentes', 'contas-a-pagar/nova',
-            'contas-a-pagar/avulsas/{id}/pagar', 'contas-a-pagar/avulsas/{id}/cancelar', 'contas-a-pagar/{id}/ja-estava-paga',
+            'contas-a-pagar/avulsas/{id}/editar', 'contas-a-pagar/avulsas/{id}/pagar', 'contas-a-pagar/avulsas/{id}/cancelar', 'contas-a-pagar/{id}/ja-estava-paga',
             // Lançar gasto (HU-09): o Desfazer do aviso.
             'lancamentos/{id}/desfazer',
             // Movimentar conta (HU-10): uma aba por endereço.

@@ -427,4 +427,41 @@ class ContasFixasControllerTest extends TestCase
         // Não some sem aviso: aparece escolhida, marcada como arquivada, e o salvar pede outra.
         $this->assertSame(['Conta inter (arquivada)'], $this->textos("//select[@name='conta_id']//option[@selected]"));
     }
+
+    public function testInicioCorrigeOValorDaContaEDaAssinatura(): void
+    {
+        $conta = $this->conta('Internet');
+        $assinatura = $this->conta('Filmes', ['tipo' => 'assinatura']);
+
+        $this->get('/pessoal');
+
+        foreach ([$conta, $assinatura] as $id) {
+            $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/contas-fixas/$id/editar?volta=/pessoal']"));
+        }
+    }
+
+    /**
+     * Como o navegador envia: os campos que a tela desenhou, inclusive os escondidos.
+     */
+    public function testOFormularioDeEdicaoComoOsCamposDaTelaGrava(): void
+    {
+        $id = $this->conta('Internet', ['valor_centavos' => 100000]);
+        $this->get(self::LISTA . "/$id/editar");
+        $envio = [];
+        foreach ($this->nos($this->pagina(), "//form[contains(@class,'formulario')][.//input[@name='valor']]//input[@name]") as $campo) {
+            // O token do teste é o do enableCsrfToken().
+            if ($campo->getAttribute('type') !== 'checkbox' && $campo->getAttribute('name') !== '_csrfToken') {
+                $envio[$campo->getAttribute('name')] = $campo->getAttribute('value');
+            }
+        }
+        foreach ($this->nos($this->pagina(), "//select[@name]//option[@selected]") as $opcao) {
+            $envio[$opcao->parentNode->nodeName === 'optgroup' ? $opcao->parentNode->parentNode->getAttribute('name') : $opcao->parentNode->getAttribute('name')] = $opcao->getAttribute('value');
+        }
+        $this->assertArrayNotHasKey('_method', $envio);
+
+        $this->post(self::LISTA . "/$id/editar", ['valor' => '100,00'] + $envio);
+
+        $this->assertRedirect(self::LISTA);
+        $this->assertSame(10000, (int)$this->conexao->execute('SELECT valor_centavos FROM recorrencias WHERE id = ?', [$id])->fetchColumn(0));
+    }
 }

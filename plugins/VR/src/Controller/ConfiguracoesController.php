@@ -16,12 +16,12 @@ class ConfiguracoesController extends AppController
     use TelaDeRestauracao;
 
     /**
-     * O saldo inicial só aparece na primeira vez, e sem ele esta tela não abre: aqui já está feito.
+     * Sem o saldo inicial esta tela não abre: aqui ele já está feito, e dá para corrigir.
      *
      * @return array{titulo: string, descricao: string, url: string|null}
      */
     protected function situacaoDaAbertura(): array
     {
-        return ['titulo' => 'Saldo inicial de janeiro de 2027', 'descricao' => 'Concluído', 'url' => null];
+        return ['titulo' => 'Saldo inicial de janeiro de 2027', 'descricao' => 'Concluído. Toque para corrigir', 'url' => $this->telaDaAbertura()];
     }
 }

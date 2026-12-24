@@ -207,4 +207,22 @@ class PagarFaturaTest extends TestCase
         }
         $this->assertSame($antes, $this->contar('lancamentos'));
     }
+
+    public function testCorrigirOValorRefazORestanteEOsJuros(): void
+    {
+        $id = $this->pagar('2027-05-01', 4000, ['juros_centavos' => 1250, 'juros_categoria_id' => $this->juros])['pagamento']->id;
+
+        (new PagarFatura($this->gravar()))->editarValor($id, 1, 40000);
+
+        $this->assertSame(-40000, $this->saldo('inter'));
+        $faturas = $this->faturas();
+        $this->assertSame([59910, 40000, 0, 'parcial'], $faturas['2027-05']);
+        $this->assertSame(8200 + 19910 + 1250, $faturas['2027-06'][0]);
+
+        // Paga por inteiro, não há restante nem juros.
+        (new PagarFatura($this->gravar()))->editarValor($id, 2, 59910);
+        $faturas = $this->faturas();
+        $this->assertSame([59910, 59910, 0, 'paga'], $faturas['2027-05']);
+        $this->assertSame(8200, $faturas['2027-06'][0]);
+    }
 }

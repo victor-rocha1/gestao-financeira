@@ -81,4 +81,12 @@ class AppController extends BaseController
     {
         return $this->fetchTable('Financeiro.Perfis')->get(PerfilAberto::id())->get('abertura_concluida_em') !== null;
     }
+
+    /**
+     * O saldo de 31/12/2026 da empresa se corrige numa tela só dele.
+     */
+    protected function telaDaAbertura(): string
+    {
+        return '/vr/saldo-inicial/corrigir';
+    }
 }

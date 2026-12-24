@@ -3,7 +3,8 @@
  * O checklist do mês no Início (HU-31; protótipo em docs/prototipos/HU-31): "Contas fixas", com
  * a caixa de cada uma, e "Assinaturas", cobradas sozinhas. As abertas primeiro. A caixa é um
  * botão de formulário (marcar ou desmarcar à mão); a do item que o lançamento marcou não muda.
- * Tocar no item aberto leva ao que paga: o Lançar já preenchido, a fatura ou o aplicar.
+ * Tocar no item aberto leva ao que paga: o Lançar já preenchido, a fatura ou o aplicar. O lápis
+ * dele e o toque na assinatura corrigem o cadastro (o valor, o dia) e voltam ao Início.
  *
  * @var \App\View\AppView $this
  * @var array<string, mixed> $checklist ChecklistDoMes::ler()
@@ -30,6 +31,7 @@ $endereco = function (array $item) use ($mes): ?string {
             : '/pessoal/lancar?recorrencia=' . $item['id'],
     };
 };
+$corrigir = fn(array $item): string => $this->Url->build("/pessoal/contas-fixas/{$item['id']}/editar?volta=/pessoal");
 $descricao = function (array $item) use ($data): array {
     if ($item['origem'] === 'mao') {
         return ['Marcada à mão em ' . $data($item['quando']), ''];
@@ -51,7 +53,7 @@ $descricao = function (array $item) use ($data): array {
     return [$texto . $data($item['vence_em']), $item['vencida'] ? 'checklist__desc--atrasada' : ''];
 };
 
-$linhaDaConta = function (array $item) use ($moeda, $endereco, $descricao): string {
+$linhaDaConta = function (array $item) use ($moeda, $endereco, $descricao, $corrigir): string {
     [$texto, $classe] = $descricao($item);
     $onde = ChecklistDoMes::onde($item['conta'], $item['conta_tipo']);
     $complemento = !$item['paga'] && $onde !== null ? '<span class="checklist__longo">' . h(", $onde") . '</span>' : '';
@@ -74,6 +76,11 @@ $linhaDaConta = function (array $item) use ($moeda, $endereco, $descricao): stri
     $abrir = $url === null
         ? '<span class="checklist__abrir">' . $conteudo . '</span>'
         : '<a class="checklist__abrir" href="' . h($this->Url->build($url)) . '">' . $conteudo . $this->element('icone', ['nome' => 'caret-right']) . '</a>';
+    // O valor da fatura vem das compras: não se corrige no cadastro.
+    if (!$item['paga'] && $item['tipo'] !== TipoRecorrencia::Fatura) {
+        $abrir .= '<a class="checklist__corrigir" href="' . h($corrigir($item)) . '" aria-label="' . h('Corrigir ' . $item['nome']) . '">'
+            . $this->element('icone', ['nome' => 'pencil-simple']) . '</a>';
+    }
 
     return '<li class="checklist__item' . ($item['paga'] ? ' checklist__item--paga' : '') . '">' . $marca . $abrir . '</li>';
 };
@@ -124,7 +131,7 @@ $pagas = array_filter($checklist['contas'], fn(array $item): bool => $item['paga
             <?php foreach ($checklist['assinaturas'] as $item) : ?>
                 <?php $onde = ChecklistDoMes::onde($item['conta'], $item['conta_tipo']); ?>
             <li class="checklist__item">
-                <span class="checklist__abrir">
+                <a class="checklist__abrir" href="<?= h($corrigir($item)) ?>">
                     <?php if ($item['cor'] !== null) : ?>
                     <span class="linha__icone linha__icone--<?= h($item['cor']) ?>"><?= $this->element('icone', ['nome' => $item['icone'] ?? 'tag', 'preenchido' => true]) ?></span>
                     <?php endif; ?>
@@ -136,7 +143,8 @@ $pagas = array_filter($checklist['contas'], fn(array $item): bool => $item['paga
                         <span class="checklist__valor"><?= h($moeda($item['valor'])) ?></span>
                         <span class="situacao situacao--<?= $item['paga'] ? 'paga' : 'futura' ?>"><?= $item['paga'] ? 'Cobrada' : 'A cobrar' ?></span>
                     </span>
-                </span>
+                    <?= $this->element('icone', ['nome' => 'caret-right']) ?>
+                </a>
             </li>
             <?php endforeach; ?>
         </ul>

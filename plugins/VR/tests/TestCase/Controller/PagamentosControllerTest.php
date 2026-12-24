@@ -152,4 +152,16 @@ class PagamentosControllerTest extends TestCase
         $this->assertFlashMessage('Informe um valor como 1.234,56.');
         $this->assertSame(0, $this->contar('reservas'));
     }
+
+    public function testTiraDosImpostosOQueFoiSeparadoAMais(): void
+    {
+        $this->inserir('reservas', ['perfil_id' => $this->ids['perfil_vr'], 'conta_id' => $this->ids['conta_vr'], 'nome' => 'Impostos', 'valor_centavos' => 50000]);
+
+        $this->post('/vr/pagamentos/impostos', ['valor' => '450,00', 'operacao' => 'tirar']);
+        $this->assertFlashMessage('R$ 450,00 de volta ao livre');
+        $this->post('/vr/pagamentos/impostos', ['valor' => '50,01', 'operacao' => 'tirar']);
+        $this->assertFlashMessage('Maior que o separado para impostos: R$ 50,00.');
+
+        $this->assertSame(5000, (int)$this->conexao->execute('SELECT valor_centavos FROM reservas')->fetchColumn(0));
+    }
 }

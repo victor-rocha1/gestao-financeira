@@ -16,7 +16,7 @@ use Financeiro\Model\Entity\Recorrencia;
  * avulsas ainda abertas de meses anteriores entram como atrasadas, e as contas fixas que não
  * foram pagas nos últimos meses também (HU-34 C3).
  *
- * @phpstan-type Item array{recorrencia_id: int|null, id: int|null, nome: string, valor: int, vence_em: \Cake\I18n\Date, competencia: \Cake\I18n\Date, pago_em: \Cake\I18n\Date|null, categoria_id: int, conta_id: int|null}
+ * @phpstan-type Item array{recorrencia_id: int|null, id: int|null, nome: string, valor: int, vence_em: \Cake\I18n\Date, competencia: \Cake\I18n\Date, pago_em: \Cake\I18n\Date|null, lancamento_id: int|null, categoria_id: int, conta_id: int|null}
  */
 final class ContasAPagarDoMes
 {
@@ -73,6 +73,8 @@ final class ContasAPagarDoMes
                 'vence_em' => $linha->vence_em,
                 'competencia' => $linha->competencia,
                 'pago_em' => $pago,
+                // Paga pelo "Já paguei": o lançamento, onde o valor pago se corrige.
+                'lancamento_id' => $pago === null ? null : (int)$linha->lancamento_id,
                 'categoria_id' => (int)$linha->categoria_id,
                 'conta_id' => $linha->conta_id === null ? null : (int)$linha->conta_id,
             ];
@@ -107,6 +109,7 @@ final class ContasAPagarDoMes
                     'vence_em' => self::vencimento($recorrencia, $competencia),
                     'competencia' => $competencia,
                     'pago_em' => $pago,
+                    'lancamento_id' => null,
                     'categoria_id' => (int)$recorrencia->categoria_id,
                     'conta_id' => $recorrencia->conta_id === null ? null : (int)$recorrencia->conta_id,
                 ];

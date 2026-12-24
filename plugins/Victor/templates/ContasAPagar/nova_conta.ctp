@@ -1,12 +1,13 @@
 <?php
 /**
- * Nova conta avulsa (HU-34 C5): a que não se repete, como o IPVA ou uma consulta. Entra em
+ * Nova conta avulsa e a correção dela (HU-34 C5): a que não se repete, como o IPVA ou uma consulta. Entra em
  * Contas a pagar no mês do vencimento.
  *
  * @var \App\View\AppView $this
  * @var \Financeiro\Model\Entity\ContaAPagar $conta
  * @var array<string, array<int, string>> $categorias
  * @var array<int, string> $contas
+ * @var string $voltar A lista ou a tela de onde veio (`?volta=`).
  */
 use App\Apoio\Formatador;
 
@@ -23,7 +24,9 @@ $botao = fn(array $dados): string => $this->element('botao', $dados + [
     'carregando' => false,
     'atributos' => [],
 ]);
-$campos = $this->Form->create($conta, ['url' => $lista . '/nova', 'class' => 'formulario', 'novalidate' => true])
+$nova = $conta->isNew();
+$campos = $this->Form->create($conta, ['url' => $lista . ($nova ? '/nova' : '/avulsas/' . $conta->id . '/editar'), 'class' => 'formulario', 'novalidate' => true])
+    . $this->Form->hidden('volta', ['value' => $voltar])
     . $this->Form->control('nome', ['label' => 'Nome', 'maxlength' => 80, 'placeholder' => 'Exemplo: IPVA', 'autocomplete' => 'off'])
     . '<div class="formulario__dupla">'
     . $this->Form->control('valor', [
@@ -40,8 +43,8 @@ $campos = $this->Form->create($conta, ['url' => $lista . '/nova', 'class' => 'fo
     . $this->Form->control('conta_id', ['type' => 'select', 'label' => 'De onde vai sair', 'options' => $contas, 'empty' => 'Não sei ainda', 'required' => false])
     . $this->Form->control('descricao', ['label' => 'Observação', 'maxlength' => 160, 'required' => false, 'autocomplete' => 'off'])
     . '<div class="formulario__acoes">'
-    . $botao(['texto' => 'Cadastrar', 'tipo' => 'submit'])
-    . $botao(['texto' => 'Cancelar', 'variacao' => 'secundario', 'url' => $lista])
+    . $botao(['texto' => $nova ? 'Cadastrar' : 'Salvar', 'tipo' => 'submit'])
+    . $botao(['texto' => 'Cancelar', 'variacao' => 'secundario', 'url' => $voltar])
     . '</div>'
     . $this->Form->end();
 ?>

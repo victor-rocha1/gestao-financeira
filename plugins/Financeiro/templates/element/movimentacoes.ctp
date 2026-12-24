@@ -171,6 +171,19 @@ foreach ($itens as $item) {
             'voltar' => $lista . '/' . $devolucao['id'],
         ]),
     ]) ?>
+<?php elseif ($edicao !== null && $edicao['forma'] === 'valor') : ?>
+    <?= $this->element('gaveta', [
+        'id' => 'editar-movimentacao',
+        'titulo' => 'Corrigir valor',
+        'fechar' => $lista . '/' . $edicao['id'],
+        'conteudo' => $this->Form->create(null, ['url' => $lista . '/' . $edicao['id'] . '/editar', 'class' => 'lancar', 'novalidate' => true, 'x-data' => 'movimentarConta'])
+            . $this->Form->hidden('versao', ['value' => (string)$edicao['versao']])
+            . $this->element('valor_grande', ['nome' => 'valor', 'rotulo' => 'Valor certo', 'valor' => $edicao['valor'], 'erro' => $edicao['erro'], 'autofocus' => true])
+            . '<p class="formulario__ajuda">' . h($edicao['ajuda']) . '</p>'
+            . '<div class="lancar__acoes"><a class="botao botao--secundario" href="' . h($lista . '/' . $edicao['id']) . '">Cancelar</a>'
+            . '<button type="submit" class="botao botao--principal">Salvar valor</button></div>'
+            . $this->Form->end(),
+    ]) ?>
 <?php elseif ($edicao !== null && $edicao['forma'] !== 'gasto') : ?>
     <?php $titulos = ['transferir' => 'Editar transferência', 'entrada' => 'Editar entrada', 'retirada' => 'Editar retirada', 'ajustar' => 'Editar ajuste', 'aplicar' => 'Editar aplicação', 'resgatar' => 'Editar resgate']; ?>
     <?= $this->element('gaveta', [

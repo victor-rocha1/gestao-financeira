@@ -543,4 +543,82 @@ class ContasAPagarControllerTest extends TestCase
 
         $this->assertResponseCode(404);
     }
+
+    public function testDoJaPagueiSeCorrigeOValorDaContaFixaEVolta(): void
+    {
+        $id = $this->conta('Doação', 25, 90000);
+        $this->get("/pessoal/contas-a-pagar/$id/pagar");
+        $corrigir = "/pessoal/contas-fixas/$id/editar?volta=/pessoal/contas-a-pagar";
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='$corrigir']"));
+
+        $this->get($corrigir);
+        $this->assertResponseOk();
+        $this->assertCount(1, $this->nos($this->pagina(), "//input[@name='volta'][@value='/pessoal/contas-a-pagar']"));
+        $this->post("/pessoal/contas-fixas/$id/editar", [
+            'volta' => '/pessoal/contas-a-pagar',
+            'nome' => 'Doação',
+            'valor' => '90,00',
+            'dia_vencimento' => '25',
+            'categoria_id' => (string)$this->ids['categoria_refeicao'],
+            'conta_id' => (string)$this->ids['conta_inter'],
+        ]);
+
+        $this->assertRedirect('/pessoal/contas-a-pagar');
+        $this->assertFlashMessage('Doação salva: R$ 90,00.');
+        $this->assertSame(9000, (int)$this->conexao->execute('SELECT valor_centavos FROM recorrencias WHERE id = ?', [$id])->fetchColumn(0));
+        // O valor novo aparece em todo lugar que mostra a conta.
+        $this->conexao->update('perfis', ['abertura_passo' => 8], ['id' => $this->ids['perfil_pessoal']]);
+        foreach (['/pessoal', '/pessoal/contas-a-pagar', '/pessoal/contas-a-pagar/recorrentes', '/pessoal/contas-fixas', "/pessoal/lancar?recorrencia=$id"] as $tela) {
+            $this->get($tela);
+            $this->assertStringContainsString('90,00', $this->pagina(), $tela);
+            $this->assertStringNotContainsString('900,00', $this->pagina(), $tela);
+        }
+    }
+
+    public function testVoltaSoParaTelaDoPerfil(): void
+    {
+        $id = $this->conta('Doação', 25, 90000);
+        foreach (['https://exemplo.invalido', '//exemplo.invalido', '/vr', '/pessoalx', '/pessoal/../vr', "/pessoal\n"] as $volta) {
+            $this->post("/pessoal/contas-fixas/$id/editar", [
+                'volta' => $volta, 'nome' => 'Doação', 'valor' => '90,00', 'dia_vencimento' => '25',
+                'categoria_id' => (string)$this->ids['categoria_refeicao'],
+            ]);
+            $this->assertRedirect('/pessoal/contas-fixas', $volta);
+        }
+    }
+
+    public function testCorrigeAContaAvulsaAberta(): void
+    {
+        $this->post('/pessoal/contas-a-pagar/nova', [
+            'nome' => 'Consulta', 'valor' => '2.500,00', 'vence_em' => '2027-05-20',
+            'categoria_id' => (string)$this->ids['categoria_refeicao'],
+        ]);
+        $id = (int)$this->conexao->execute('SELECT id FROM contas_a_pagar')->fetchColumn(0);
+        $editar = "/pessoal/contas-a-pagar/avulsas/$id/editar";
+        $this->get("/pessoal/contas-a-pagar/avulsas/$id/pagar");
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[starts-with(@href,'$editar')]"));
+        $this->get($editar);
+        $this->assertResponseOk();
+        $this->assertCount(1, $this->nos($this->pagina(), "//form[@action='$editar']//input[@name='valor'][@value='2.500,00']"));
+
+        $dados = ['nome' => 'Consulta', 'vence_em' => '2027-05-21', 'categoria_id' => (string)$this->ids['categoria_refeicao']];
+        $this->post($editar, $dados + ['valor' => '1.00,00']);
+        $this->assertResponseOk();
+        $this->assertStringContainsString('Informe um valor maior que zero.', $this->pagina());
+
+        $this->post($editar, $dados + ['valor' => '250,00']);
+        $this->assertRedirect('/pessoal/contas-a-pagar');
+        $this->assertFlashMessage('Consulta salva: R$ 250,00.');
+        $this->get('/pessoal/contas-a-pagar');
+        $this->assertStringContainsString('Próximos 7 dias, R$ 250,00', $this->pagina());
+        $this->assertSame(1, $this->contar('contas_a_pagar'));
+
+        // Paga, o valor se corrige pelo lançamento: a linha das Pagas leva a ele.
+        $this->post("/pessoal/contas-a-pagar/avulsas/$id/pagar", ['chave_envio' => self::chave(70), 'conta_id' => (string)$this->ids['conta_inter'], 'data' => '2027-05-14']);
+        $lancamento = (int)$this->conexao->execute('SELECT lancamento_id FROM contas_a_pagar')->fetchColumn(0);
+        $this->get('/pessoal/contas-a-pagar');
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/movimentacoes/$lancamento']"));
+        $this->post($editar, $dados + ['valor' => '1,00']);
+        $this->assertFlashMessage('Esta conta já foi paga: corrija o valor em Movimentações.');
+    }
 }

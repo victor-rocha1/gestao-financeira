@@ -24,6 +24,7 @@ return function (RouteBuilder $routes): void {
             ->setMethods(['GET', 'POST']);
         // Saldo inicial (HU-33 F1): a primeira tela do perfil, até ser concluída.
         $rotas->connect('/saldo-inicial', ['controller' => 'SaldoInicial', 'action' => 'index', 'perfil' => 'vr'])->setMethods(['GET', 'POST']);
+        $rotas->connect('/saldo-inicial/corrigir', ['controller' => 'SaldoInicial', 'action' => 'corrigir', 'perfil' => 'vr'])->setMethods(['GET', 'POST']);
         // Faturas e cadastro de cartão da empresa (HU-33 F8).
         $rotas->get('/faturas', ['controller' => 'Faturas', 'action' => 'index', 'perfil' => 'vr']);
         $rotas->connect('/faturas/novo', ['controller' => 'Faturas', 'action' => 'novo', 'perfil' => 'vr'])->setMethods(['GET', 'POST']);

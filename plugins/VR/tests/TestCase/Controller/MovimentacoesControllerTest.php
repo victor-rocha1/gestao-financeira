@@ -135,4 +135,20 @@ class MovimentacoesControllerTest extends TestCase
         $this->assertFlashMessage('Esta retirada ou aporte também está no outro perfil: mude pela tela da empresa, que muda os dois.');
         $this->assertSame(29000, $this->saldo('inter'));
     }
+
+    public function testCorrigirOValorDaRetiradaMudaOsDoisPerfis(): void
+    {
+        $id = $this->ids['retirada'];
+        $this->get("/vr/movimentacoes/$id");
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/vr/movimentacoes/$id/editar'][contains(.,'Corrigir valor')]"));
+
+        $this->post("/vr/movimentacoes/$id/editar", ['versao' => '1', 'valor' => '30,00']);
+
+        $this->assertRedirect('/vr/movimentacoes');
+        $this->assertSame(97000, $this->saldo('vr'));
+        $this->assertSame(3000 - 1000, $this->saldo('inter'));
+        // Uma tela antiga não grava por cima.
+        $this->post("/vr/movimentacoes/$id/editar", ['versao' => '1', 'valor' => '50,00']);
+        $this->assertSame(97000, $this->saldo('vr'));
+    }
 }

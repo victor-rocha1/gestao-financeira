@@ -38,4 +38,12 @@ class AppController extends BaseController
     {
         return null;
     }
+
+    /**
+     * O saldo de 31/12/2026 se corrige na Abertura (reabrindo, se já começou).
+     */
+    protected function telaDaAbertura(): string
+    {
+        return '/pessoal/abertura';
+    }
 }

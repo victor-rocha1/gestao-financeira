@@ -122,6 +122,7 @@ if ($grupos['falta']['faturas'] !== []) {
                 'icone' => 'check-circle',
                 'cor' => 'sucesso',
                 'valor' => $moeda($item['valor']),
+                'url' => $item['lancamento_id'] === null ? null : '/pessoal/movimentacoes/' . $item['lancamento_id'],
             ]);
         }
         echo $this->element('secao', [

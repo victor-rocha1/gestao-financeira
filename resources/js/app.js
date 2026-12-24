@@ -4,6 +4,7 @@ import abertura from './componentes/abertura.js';
 import atualizarSaldo from './componentes/atualizar-saldo.js';
 import aviso from './componentes/aviso.js';
 import barra from './componentes/barra.js';
+import camposDeValor from './componentes/campo-de-valor.js';
 import formularioConta from './componentes/formulario-conta.js';
 import filtros from './componentes/filtros.js';
 import formularioGasto from './componentes/formulario-gasto.js';
@@ -24,5 +25,6 @@ Alpine.data('livreDepois', livreDepois);
 Alpine.data('movimentarConta', movimentarConta);
 Alpine.data('modal', modal);
 
+camposDeValor();
 window.Alpine = Alpine;
 Alpine.start();

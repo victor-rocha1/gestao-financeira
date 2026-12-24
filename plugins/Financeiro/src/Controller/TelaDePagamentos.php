@@ -17,6 +17,7 @@ use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\MarcarRecorrencia;
 use Financeiro\Action\PagarConta;
+use Financeiro\Model\Entity\ContaAPagar;
 use Financeiro\Model\Entity\Lancamento;
 use Financeiro\Service\ContasAPagarDoMes;
 use Financeiro\Service\ListaDeCategorias;
@@ -32,10 +33,7 @@ use Financeiro\Service\SaldosDasContas;
  */
 trait TelaDePagamentos
 {
-    /**
-     * O endereço do perfil, como `/pessoal` ou `/vr` (no AppController de cada perfil).
-     */
-    abstract protected function enderecoDoPerfil(): string;
+    use VoltaParaATela;
 
     /**
      * @return array{lista: string, titulo: string, secao: string}
@@ -121,15 +119,49 @@ trait TelaDePagamentos
             }
             $this->Flash->erro('Não foi salvo. Confira os campos.');
         }
+        $this->formularioDaAvulsa($conta, 'Nova conta');
+
+        return null;
+    }
+
+    /**
+     * Corrige a conta avulsa ainda aberta (HU-34 C5): o valor, o vencimento e o resto. A já paga
+     * se corrige pelo lançamento, em Movimentações.
+     */
+    public function editarAvulsa(string $id): ?Response
+    {
+        $cadastrar = new CadastrarContaAvulsa(Date::today());
+        try {
+            $conta = $cadastrar->aberta((int)$id);
+            if ($this->request->is('post')) {
+                $conta = $cadastrar->editar((int)$id, (array)$this->request->getData());
+                if (!$conta->hasErrors()) {
+                    $this->Flash->sucesso(sprintf('%s salva: %s.', $conta->get('nome'), Formatador::formatarMoeda((int)$conta->get('valor_centavos'))));
+
+                    return $this->redirect($this->telaDeVolta($this->telaDePagamentos()['lista']));
+                }
+                $this->Flash->erro('Não foi salvo. Confira os campos.');
+            }
+        } catch (LancamentoRecusadoException $recusado) {
+            $this->Flash->erro($recusado->getMessage());
+
+            return $this->redirect($this->telaDePagamentos()['lista']);
+        }
+        $this->formularioDaAvulsa($conta, 'Corrigir conta');
+
+        return null;
+    }
+
+    private function formularioDaAvulsa(ContaAPagar $conta, string $titulo): void
+    {
         $this->set($this->dadosDaLista(Date::today()) + [
-            'titulo' => 'Nova conta',
+            'titulo' => $titulo,
             'secao' => $this->telaDePagamentos()['secao'],
-            'voltar' => $this->telaDePagamentos()['lista'],
+            'voltar' => $this->telaDeVolta($this->telaDePagamentos()['lista']),
             'conta' => $conta,
             'categorias' => (new ListaDeCategorias())->opcoesDeGasto(),
         ]);
-
-        return null;
+        $this->render('nova_conta');
     }
 
     /**
@@ -243,13 +275,15 @@ trait TelaDePagamentos
     }
 
     /**
-     * Separa um valor para os impostos (reserva "Impostos"), só por POST.
+     * Separa um valor para os impostos (reserva "Impostos") ou, com `operacao` tirar, corrige o que
+     * foi separado a mais. Só por POST.
      */
     public function impostos(): Response
     {
         $this->request->allowMethod('post');
         $hoje = Date::today();
         $valor = Dinheiro::deTexto((string)$this->request->getData('valor'));
+        $tirar = $this->request->getData('operacao') === 'tirar';
         $contas = (new SaldosDasContas())->resumo()['contas'];
         try {
             if ($valor === null || $valor <= 0) {
@@ -258,9 +292,9 @@ trait TelaDePagamentos
             if ($contas === []) {
                 throw new LancamentoRecusadoException('Cadastre uma conta antes de separar.');
             }
-            (new PagarConta(new GravarLancamento($hoje, $this->usuarioId()), $hoje))
-                ->separarParaImpostos((int)($contas[0]['conta']->id ?? 0), $valor);
-            $this->Flash->sucesso(sprintf('%s separado para impostos', Formatador::formatarMoeda($valor)));
+            $acao = new PagarConta(new GravarLancamento($hoje, $this->usuarioId()), $hoje);
+            $tirar ? $acao->tirarDosImpostos($valor) : $acao->separarParaImpostos((int)($contas[0]['conta']->id ?? 0), $valor);
+            $this->Flash->sucesso(sprintf($tirar ? '%s de volta ao livre' : '%s separado para impostos', Formatador::formatarMoeda($valor)));
         } catch (LancamentoRecusadoException $recusado) {
             $this->Flash->erro($recusado->getMessage());
         }

@@ -193,4 +193,23 @@ class ReceberDeVoltaTest extends TestCase
         $this->expectExceptionMessage('Escolha em qual conta o dinheiro entrou.');
         $this->devolver($gasto, ['conta_id' => null]);
     }
+
+    public function testCorrigirOValorRecebidoDeVolta(): void
+    {
+        $gasto = $this->gasto(30000, 10000);
+        $this->devolver($gasto, ['pessoa_id' => $this->ids['conta_mae'], 'valor_centavos' => 400]);
+        $reembolso = (int)$this->conexao->execute('SELECT MAX(id) FROM lancamentos')->fetchColumn(0);
+        $this->devolver($gasto, ['valor_centavos' => 500]);
+        $estorno = (int)$this->conexao->execute('SELECT MAX(id) FROM lancamentos')->fetchColumn(0);
+        $receber = new ReceberDeVolta($this->gravar());
+
+        $receber->editarValor($reembolso, 1, 4000);
+        $receber->editarValor($estorno, 1, 5000);
+
+        $this->assertSame(6000, (new SaldosDasContas())->aReceber($this->ids['conta_mae']));
+        $this->assertSame(-30000 + 4000 + 5000, $this->saldo('inter'));
+        $this->assertSame(20000 - 5000, $this->naCategoria());
+        $this->expectExceptionMessage('Maior que o que Conta mae deve: R$ 100,00.');
+        (new ReceberDeVolta($this->gravar()))->editarValor($reembolso, 2, 10001);
+    }
 }

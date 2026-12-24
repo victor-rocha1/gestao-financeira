@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Financeiro\Controller;
 
+use App\Apoio\Dinheiro;
 use App\Apoio\Formatador;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
@@ -16,6 +17,7 @@ use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\LancarGasto;
 use Financeiro\Action\MovimentarConta;
 use Financeiro\Action\MovimentarSocio;
+use Financeiro\Action\PagarFatura;
 use Financeiro\Action\ReceberDeVolta;
 use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoLancamento;
@@ -37,7 +39,8 @@ use Financeiro\Service\SugestoesDeGasto;
  *
  * Ver, editar e excluir (HU-12) abrem numa gaveta sobre a lista. Editam-se o gasto simples e,
  * desde a HU-36, a transferência, a entrada, a retirada, o ajuste, a aplicação e o resgate, cada
- * um pela Action que o criou. A retirada e o aporte do sócio se excluem pela MovimentarSocio,
+ * um pela Action que o criou. O pagamento de fatura, o estorno, o reembolso e a retirada ou o
+ * aporte do sócio corrigem só o valor. A retirada e o aporte do sócio se excluem pela MovimentarSocio,
  * que tira os dois lados; a compra no cartão e o saldo de investimento, pela tela deles.
  */
 trait TelaDeMovimentacoes
@@ -53,6 +56,11 @@ trait TelaDeMovimentacoes
      * A Action da retirada e do aporte (no AppController de cada perfil; null no que não tem).
      */
     abstract protected function movimentarSocio(GravarLancamento $gravar): ?MovimentarSocio;
+
+    /**
+     * Onde se corrige o saldo de 31/12/2026 (no AppController de cada perfil).
+     */
+    abstract protected function telaDaAbertura(): string;
 
     /**
      * Onde se abre a compra no cartão para editar ou excluir.
@@ -102,7 +110,76 @@ trait TelaDeMovimentacoes
             throw new NotFoundException();
         }
 
-        return $forma === 'gasto' ? $this->editarGasto($lancamento, $hoje) : $this->editarMovimento($lancamento, $forma, $hoje);
+        return match ($forma) {
+            'gasto' => $this->editarGasto($lancamento, $hoje),
+            'valor' => $this->corrigirValor($lancamento, $hoje),
+            default => $this->editarMovimento($lancamento, $forma, $hoje),
+        };
+    }
+
+    /**
+     * Corrige só o valor do que tem as contas presas a outra coisa: o pagamento de uma fatura, o
+     * recebido de volta de um gasto e a retirada ou o aporte do sócio (nos dois perfis). Cada um
+     * pela Action que o criou, com as regras dela.
+     */
+    private function corrigirValor(Lancamento $lancamento, Date $hoje): ?Response
+    {
+        $pagamento = $lancamento->tipo === TipoLancamento::PagamentoFatura->value;
+        // No pagamento, o total do lançamento tem o restante e os juros: vale o que saiu da conta.
+        $atual = $lancamento->valor_total_centavos;
+        foreach ($pagamento ? $lancamento->linhas : [] as $linha) {
+            if ($linha->conta_id !== null && $linha->fatura_id === null) {
+                $atual = abs($linha->valor_centavos);
+            }
+        }
+        $texto = Formatador::formatarCampo($atual);
+        $versao = $lancamento->versao;
+        $erro = null;
+        if ($this->request->is('post')) {
+            $texto = (string)$this->request->getData('valor');
+            $versao = (int)$this->request->getData('versao');
+            $valor = Dinheiro::deTexto($texto);
+            if ($valor === null || $valor <= 0) {
+                $erro = 'Informe um valor como 1.234,56.';
+                $this->Flash->erro('Não foi salvo. Confira 1 campo.');
+            } else {
+                $gravar = new GravarLancamento($hoje, $this->usuarioId());
+                $socio = MovimentarSocio::doSocio($lancamento->tipo);
+                try {
+                    match (true) {
+                        $pagamento => (new PagarFatura($gravar))->editarValor($lancamento->id, $versao, $valor),
+                        $socio => $this->movimentarSocio($gravar)?->editarValor($lancamento->id, $versao, $valor),
+                        default => (new ReceberDeVolta($gravar))->editarValor($lancamento->id, $versao, $valor),
+                    };
+                    // Os dois lados do sócio mudam juntos: o Desfazer de um lado só não vale.
+                    $this->Flash->sucesso('Valor corrigido: ' . Formatador::formatarMoeda($valor), $socio ? [] : [
+                        'params' => ['desfazer' => $this->enderecoDoPerfil() . '/lancamentos/' . $lancamento->id . '/desfazer-edicao'],
+                    ]);
+
+                    return $this->redirect($this->enderecoDaLista());
+                } catch (LancamentoRecusadoException $recusado) {
+                    $erro = $recusado->getMessage();
+                    $this->Flash->erro($erro);
+                }
+            }
+        }
+        $this->set(array_merge($this->lista(), [
+            'edicao' => [
+                'id' => $lancamento->id,
+                'forma' => 'valor',
+                'valor' => $texto,
+                'erro' => $erro,
+                'versao' => $versao,
+                'ajuda' => match (true) {
+                    $pagamento => 'A conta e a data ficam. O que faltar da fatura fechada passa para a próxima, e o que já tinha passado se acerta.',
+                    MovimentarSocio::doSocio($lancamento->tipo) => 'O valor muda nos dois perfis. As contas e a data ficam.',
+                    default => 'A conta, a categoria e a data ficam.',
+                },
+            ],
+        ]));
+        $this->render('index');
+
+        return null;
     }
 
     private function editarGasto(Lancamento $lancamento, Date $hoje): ?Response
@@ -338,6 +415,15 @@ trait TelaDeMovimentacoes
      */
     private function outraTela(Lancamento $lancamento): ?array
     {
+        if ($lancamento->tipo === TipoLancamento::Abertura->value) {
+            return [
+                'url' => $this->telaDaAbertura(),
+                'botao' => 'Corrigir saldo inicial',
+                'icone' => 'pencil-simple',
+                'ajuda' => 'É o saldo de 31/12/2026, de onde o sistema começa a contar. Ele se corrige na tela do saldo inicial.',
+                'recusa' => 'O saldo inicial se corrige na tela dele.',
+            ];
+        }
         $investimento = $this->investimentoDoSaldo($lancamento);
         if ($investimento !== null) {
             return [
@@ -387,8 +473,9 @@ trait TelaDeMovimentacoes
     /**
      * Como a movimentação se edita aqui (HU-36): `gasto` (o simples, uma conta e uma categoria),
      * `transferir`, `entrada`, `retirada`, `ajustar`, `aplicar` ou `resgatar`, pelas linhas que a
-     * Action de cada uma grava. Nulo: não se edita aqui (a compra no cartão, o pagamento da
-     * fatura, o saldo de investimento, a abertura, o sócio).
+     * Action de cada uma grava; `valor` corrige só o valor (o pagamento da fatura, o recebido de
+     * volta e, na empresa, o sócio). Nulo: não se edita aqui (a compra no cartão, o saldo de
+     * investimento, a abertura e o lado pessoal do sócio).
      */
     private function forma(Lancamento $lancamento): ?string
     {
@@ -413,6 +500,8 @@ trait TelaDeMovimentacoes
             },
             in_array($lancamento->tipo, [TipoLancamento::Aporte->value, TipoLancamento::Resgate->value], true)
                 => $this->investimentoDaAplicacao($lancamento) === null ? null : ($lancamento->tipo === TipoLancamento::Aporte->value ? 'aplicar' : 'resgatar'),
+            in_array($lancamento->tipo, [TipoLancamento::PagamentoFatura->value, TipoLancamento::Estorno->value, TipoLancamento::Reembolso->value], true) => 'valor',
+            MovimentarSocio::doSocio($lancamento->tipo) => $this->movimentarSocio(new GravarLancamento(Date::today(), $this->usuarioId())) === null ? null : 'valor',
             default => null,
         };
     }

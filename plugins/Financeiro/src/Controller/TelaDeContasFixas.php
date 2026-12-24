@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Financeiro\Controller;
 
+use App\Apoio\Formatador;
 use Cake\Http\Response;
 use Cake\I18n\Date;
 use Financeiro\Action\CadastrarRecorrencia;
@@ -21,10 +22,7 @@ use Financeiro\Service\OpcoesDaContaFixa;
  */
 trait TelaDeContasFixas
 {
-    /**
-     * O endereço do perfil, como `/pessoal` ou `/vr` (no AppController de cada perfil).
-     */
-    abstract protected function enderecoDoPerfil(): string;
+    use VoltaParaATela;
 
     private function enderecoDaLista(): string
     {
@@ -81,6 +79,8 @@ trait TelaDeContasFixas
     }
 
     /**
+     * Aberta do Início ou de Contas a pagar (`?volta=`), volta para lá ao salvar.
+     *
      * @param string $id
      * @return \Cake\Http\Response|null
      */
@@ -91,9 +91,10 @@ trait TelaDeContasFixas
         if ($this->request->is('post')) {
             $recorrencia = $this->cadastrar()->editar((int)$id, (array)$this->request->getData());
             if (!$recorrencia->hasErrors()) {
-                $this->Flash->sucesso($recorrencia->get('nome') . ' salva.');
+                $valor = $tipo === TipoRecorrencia::Fatura ? '' : ': ' . Formatador::formatarMoeda((int)$recorrencia->get('valor_centavos'));
+                $this->Flash->sucesso($recorrencia->get('nome') . ' salva' . $valor . '.');
 
-                return $this->redirect($this->enderecoDaLista());
+                return $this->redirect($this->telaDeVolta($this->enderecoDaLista()));
             }
             $this->avisarErros($recorrencia);
         }
@@ -177,7 +178,7 @@ trait TelaDeContasFixas
             'enderecoDoPerfil' => $this->enderecoDoPerfil(),
             'titulo' => $titulo,
             'secao' => 'configuracoes',
-            'voltar' => $this->enderecoDaLista(),
+            'voltar' => $this->telaDeVolta($this->enderecoDaLista()),
             'recorrencia' => $recorrencia,
             // Não `tipo`: o element() junta as variáveis da tela, e `tipo` é parâmetro dos elementos.
             'escolhido' => $tipo,

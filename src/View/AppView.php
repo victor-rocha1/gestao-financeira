@@ -94,7 +94,7 @@ class AppView extends View
     }
 
     /**
-     * Helpers das telas. O FormHelper usa os templates do Figma (config/formulario.php) e não
+     * Helpers das telas. O FormHelper (o do sistema, sempre por POST) usa os templates do Figma (config/formulario.php) e não
      * escreve JavaScript inline nos campos obrigatórios (oninvalid, oninput), que a política de
      * conteúdo bloqueia: a mensagem do erro vem do servidor.
      *

@@ -104,14 +104,7 @@ final class ReceberDeVolta
             if ($pessoa !== $this->pessoaDoGasto($original)) {
                 throw new LancamentoRecusadoException('Este gasto não foi dividido com esta pessoa.');
             }
-            $deve = (new SaldosDasContas())->aReceber($pessoa);
-            if ($valor > $deve) {
-                throw new LancamentoRecusadoException(sprintf(
-                    'Maior que o que %s deve: %s.',
-                    $contas->get($pessoa)->nome,
-                    Formatador::formatarMoeda(max(0, $deve)),
-                ));
-            }
+            $this->conferirDivida($pessoa, $valor);
             if (!$contas->guardaDinheiro($dados['conta_id'])) {
                 throw new LancamentoRecusadoException('Escolha em qual conta o dinheiro entrou.');
             }
@@ -151,6 +144,61 @@ final class ReceberDeVolta
             ['conta_id' => $dados['conta_id'], 'valor_centavos' => $valor],
             $abate,
         ]);
+    }
+
+    /**
+     * Corrige o valor recebido de volta: a mesma conta (ou fatura), pessoa, categoria e data. A
+     * pessoa não devolve mais do que deve, contando sem esta devolução.
+     *
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     */
+    public function editarValor(int $id, int $versao, int $valor): Lancamento
+    {
+        if ($valor <= 0) {
+            throw new LancamentoRecusadoException('Informe um valor maior que zero.');
+        }
+        /** @var \Financeiro\Model\Entity\Lancamento $atual */
+        $atual = $this->fetchTable('Financeiro.Lancamentos')->find()->contain(['Linhas'])
+            ->where(['Lancamentos.id' => $id, 'Lancamentos.tipo IN' => [TipoLancamento::Estorno->value, TipoLancamento::Reembolso->value]])
+            ->firstOrFail();
+
+        return $this->gravar->substituir($id, $versao, function () use ($atual, $valor): Lancamento {
+            $linhas = [];
+            foreach ($atual->linhas as $linha) {
+                $sai = $linha->valor_centavos < 0;
+                if ($sai && $linha->conta_id !== null) {
+                    $this->conferirDivida($linha->conta_id, $valor);
+                }
+                $linhas[] = ['valor_centavos' => $sai ? -$valor : $valor] + array_filter([
+                    'conta_id' => $linha->conta_id,
+                    'categoria_id' => $linha->categoria_id,
+                    'fatura_id' => $linha->fatura_id,
+                    'competencia' => $linha->competencia,
+                ], fn(mixed $campo): bool => $campo !== null);
+            }
+
+            return $this->criar(TipoLancamento::from($atual->tipo), [
+                'valor_centavos' => $valor,
+                'data' => $atual->data,
+                'descricao' => $atual->descricao,
+                'chave_envio' => $atual->chave_envio,
+            ], $linhas);
+        });
+    }
+
+    /**
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException Maior que o que a pessoa deve.
+     */
+    private function conferirDivida(int $pessoa, int $valor): void
+    {
+        $deve = (new SaldosDasContas())->aReceber($pessoa);
+        if ($valor > $deve) {
+            throw new LancamentoRecusadoException(sprintf(
+                'Maior que o que %s deve: %s.',
+                $this->fetchTable('Financeiro.Contas')->get($pessoa)->nome,
+                Formatador::formatarMoeda(max(0, $deve)),
+            ));
+        }
     }
 
     /**

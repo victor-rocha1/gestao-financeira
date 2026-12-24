@@ -407,7 +407,8 @@ $titulos = [
                     'descricao' => $tipo->rotulo() . ', todo dia ' . $recorrencia->get('dia_vencimento'),
                     'icone' => null,
                     'cor' => 'principal',
-                    'url' => null,
+                    // Travada, a conta fixa continua corrigível pelo cadastro: não é valor de 31/12/2026.
+                    'url' => $travada ? '/pessoal/contas-fixas/' . $recorrencia->id . '/editar?volta=' . $abertura . '/6' : null,
                     'tipo' => null,
                     'valor' => $tipo === TipoRecorrencia::Fatura ? 'Valor da fatura' : $moeda((int)$recorrencia->get('valor_centavos')),
                     'complemento' => null,

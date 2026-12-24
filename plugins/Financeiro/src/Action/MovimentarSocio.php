@@ -5,6 +5,7 @@ namespace Financeiro\Action;
 
 use App\Apoio\Formatador;
 use Cake\ORM\Locator\LocatorAwareTrait;
+use Financeiro\Action\Exception\LancamentoDesatualizadoException;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoLancamento;
@@ -71,6 +72,40 @@ final class MovimentarSocio
         $dados['chave_envio'] = (string)$par['empresa']->chave_envio;
 
         return $this->gravarOsDois(TipoLancamento::from($par['empresa']->tipo), $dados, $par);
+    }
+
+    /**
+     * Corrige só o valor, nos dois lados: as contas, a data e a descrição ficam.
+     *
+     * @param int $versao A versão que a tela mostrou, do lado do perfil aberto.
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     * @throws \Financeiro\Action\Exception\LancamentoDesatualizadoException
+     */
+    public function editarValor(int $id, int $versao, int $valor): Lancamento
+    {
+        $par = $this->par($id);
+        $daqui = $par[$par['empresa']->id === $id ? 'empresa' : 'pessoal'];
+        if ($daqui->versao !== $versao) {
+            throw new LancamentoDesatualizadoException('Esta movimentação mudou em outro aparelho. Confira e salve de novo.');
+        }
+        // A linha do dinheiro: a retirada sai da empresa e entra no pessoal; o aporte, ao contrário.
+        $sinal = $par['empresa']->tipo === TipoLancamento::RetiradaSocio->value ? -1 : 1;
+        $conta = function (Lancamento $lado, int $sinal): int {
+            foreach ($lado->linhas as $linha) {
+                if ($linha->conta_id !== null && $linha->valor_centavos * $sinal > 0) {
+                    return $linha->conta_id;
+                }
+            }
+            throw new LancamentoRecusadoException('Retirada ou aporte sem a conta do dinheiro.');
+        };
+
+        return $this->editar($id, [
+            'valor_centavos' => $valor,
+            'data' => $par['empresa']->data,
+            'descricao' => $par['empresa']->descricao,
+            'conta_id' => $conta($par['empresa'], $sinal),
+            'pessoal_conta_id' => $conta($par['pessoal'], -$sinal),
+        ]);
     }
 
     /**

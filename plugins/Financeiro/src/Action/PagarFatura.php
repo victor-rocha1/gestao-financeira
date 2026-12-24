@@ -9,6 +9,7 @@ use Cake\ORM\Locator\LocatorAwareTrait;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoLancamento;
+use Financeiro\Model\Entity\Lancamento;
 use Financeiro\Service\FaturasDoCartao;
 
 /**
@@ -102,6 +103,50 @@ final class PagarFatura
             ]);
 
             return ['pagamento' => $lancamento, 'restante' => $restante];
+        });
+    }
+
+    /**
+     * Corrige o valor pago: refaz o pagamento com a mesma conta, data e categoria dos juros, como
+     * se ele não existisse. O restante que passou para a fatura seguinte muda junto, e os juros
+     * saem se a fatura ficar paga por inteiro.
+     *
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     */
+    public function editarValor(int $id, int $versao, int $valor): Lancamento
+    {
+        /** @var \Financeiro\Model\Entity\Lancamento $atual */
+        $atual = $this->fetchTable('Financeiro.Lancamentos')->find()->contain(['Linhas'])
+            ->where(['Lancamentos.id' => $id, 'Lancamentos.tipo' => TipoLancamento::PagamentoFatura->value])
+            ->firstOrFail();
+        $fatura = null;
+        $conta = null;
+        $juros = null;
+        foreach ($atual->linhas as $linha) {
+            if ($linha->categoria_id !== null) {
+                $juros = $linha;
+            } elseif ($linha->fatura_id === null) {
+                $conta = $linha->conta_id;
+            } elseif ($linha->valor_centavos > 0) {
+                $fatura = $linha->fatura_id;
+            }
+        }
+        /** @var \Financeiro\Model\Entity\Fatura $fatura */
+        $fatura = $this->fetchTable('Financeiro.Faturas')->get($fatura);
+        /** @var \Financeiro\Model\Entity\Cartao $cartao */
+        $cartao = $this->fetchTable('Financeiro.Cartoes')->get($fatura->cartao_id);
+
+        return $this->gravar->substituir($id, $versao, function () use ($atual, $valor, $fatura, $cartao, $conta, $juros): Lancamento {
+            $falta = (new FaturasDoCartao())->fatura($cartao, $fatura->mes, $atual->data)['falta'];
+
+            return $this->executar((int)$cartao->id, $fatura->mes, [
+                'valor_centavos' => $valor,
+                'conta_id' => (int)$conta,
+                'data' => $atual->data,
+                'juros_centavos' => $valor < $falta ? (int)$juros?->valor_centavos : 0,
+                'juros_categoria_id' => $juros?->categoria_id,
+                'chave_envio' => (string)$atual->chave_envio,
+            ])['pagamento'];
         });
     }
 

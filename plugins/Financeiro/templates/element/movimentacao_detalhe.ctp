@@ -13,6 +13,7 @@
  * @var string $lista
  */
 use App\Apoio\Formatador;
+use Financeiro\Action\MovimentarSocio;
 use Financeiro\Enum\TipoLancamento;
 
 $lancamento = $detalhe['lancamento'];
@@ -29,6 +30,7 @@ $editar = [
     'ajustar' => 'Editar ajuste',
     'aplicar' => 'Editar aplicação',
     'resgatar' => 'Editar resgate',
+    'valor' => 'Corrigir valor',
 ];
 $botao = fn(array $dados): string => $this->element('botao', $dados + [
     'variacao' => 'principal',
@@ -92,7 +94,7 @@ ob_start();
         </div>
     <?php else : ?>
     <?php if ($editavel === null) : ?>
-        <p class="formulario__ajuda">Para corrigir, exclua e lance de novo.</p>
+        <p class="formulario__ajuda"><?= MovimentarSocio::doSocio($lancamento->tipo) ? 'Este valor também está no perfil da empresa: corrija por lá, que muda os dois.' : 'Para corrigir, exclua e lance de novo.' ?></p>
     <?php endif; ?>
     <?php if ($devolve) : ?>
         <div class="detalhe__acoes"><?= $recebiDeVolta() ?></div>

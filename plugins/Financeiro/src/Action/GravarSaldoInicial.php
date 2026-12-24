@@ -6,6 +6,7 @@ namespace Financeiro\Action;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Enum\TipoConta;
+use Financeiro\Service\PosicaoDeAbertura;
 
 /**
  * Saldo inicial de um perfil de uma conta só (HU-33 F1): a Abertura num passo.
@@ -58,6 +59,31 @@ final class GravarSaldoInicial
                 return true;
             },
         );
+    }
+
+    /**
+     * Corrige o saldo de 31/12/2026 de um perfil já começado: destrava, acerta e trava de novo. O
+     * separado para impostos se corrige em Pagamentos.
+     *
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     */
+    public function corrigir(int $saldo, string $nomeDaConta): void
+    {
+        $this->fetchTable('Financeiro.Lancamentos')->getConnection()->transactional(function () use ($saldo, $nomeDaConta): bool {
+            $this->abertura->reabrir();
+            $this->abertura->saldos([$this->contaDoBanco($nomeDaConta) => $saldo]);
+            $this->abertura->travar();
+
+            return true;
+        });
+    }
+
+    /**
+     * O saldo de 31/12/2026 gravado, em centavos.
+     */
+    public function saldo(string $nomeDaConta): int
+    {
+        return (new PosicaoDeAbertura())->ler()['saldos'][$this->contaDoBanco($nomeDaConta)] ?? 0;
     }
 
     /**

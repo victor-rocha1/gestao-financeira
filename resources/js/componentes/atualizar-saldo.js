@@ -3,7 +3,7 @@
 // traz, por categoria, o saldo de agora (centavos), a data ("10 de maio") e, se ela tiver mais
 // de uma aplicação, a nota de que o rendimento se reparte. Com "Sim" na pergunta,
 // mostra o pedido para lançar antes. Sem JavaScript, o texto vem pronto do servidor.
-import { formatarValor } from './formulario-gasto.js';
+import { mascarar } from './campo-de-valor.js';
 import { centavos, moeda } from './movimentar-conta.js';
 
 export default () => ({
@@ -12,12 +12,7 @@ export default () => ({
         this.atualizar();
     },
 
-    mascarar(evento) {
-        // Zero vale (a aplicação perdeu tudo). Ao apagar, o campo fica vazio.
-        const digitado = evento.target.value;
-        const zero = /\d/.test(digitado) && !/[1-9]/.test(digitado) && !String(evento.inputType).startsWith('delete');
-        evento.target.value = zero ? '0,00' : formatarValor(digitado);
-    },
+    mascarar,
 
     valor(nome) {
         return this.$root.elements.namedItem(nome)?.value ?? '';

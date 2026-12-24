@@ -12,6 +12,7 @@
  * @var array<string, array<int, string>> $ondePaga Contas e cartões ativos.
  * @var array<int, string> $cartoes Pela conta do cartão.
  * @var array<int, string> $investimentos
+ * @var string $voltar A tela de onde veio (a lista ou, com `?volta=`, o Início ou Contas a pagar).
  */
 $tipo = $escolhido;
 
@@ -36,10 +37,11 @@ $secao = fn(string $id, string $titulo, string $conteudo): string => $this->elem
 ]);
 
 $campos = $this->Form->create($recorrencia, ['url' => $this->request->getPath() . ($novo ? '?tipo=' . $tipo->value : ''), 'class' => 'formulario', 'novalidate' => true])
+    . $this->Form->hidden('volta', ['value' => $voltar])
     . $this->element('Financeiro.campos_conta_fixa', compact('recorrencia', 'escolhido', 'categorias', 'ondePaga', 'cartoes', 'investimentos') + ['enderecoDoTipo' => $lista . '/nova']);
 $campos .= '<div class="formulario__acoes">'
     . $botao(['texto' => $novo ? 'Cadastrar' : 'Salvar', 'tipo' => 'submit'])
-    . $botao(['texto' => 'Cancelar', 'variacao' => 'secundario', 'url' => $lista])
+    . $botao(['texto' => 'Cancelar', 'variacao' => 'secundario', 'url' => $voltar])
     . '</div>'
     . $this->Form->end();
 ?>

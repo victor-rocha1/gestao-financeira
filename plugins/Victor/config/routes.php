@@ -232,9 +232,14 @@ return function (RouteBuilder $routes): void {
         $rotas->post('/contas-a-pagar/{id}/ja-estava-paga', $contasAPagar + ['action' => 'jaEstavaPaga'])
             ->setPatterns(['id' => '[0-9]+'])
             ->setPass(['id']);
-        // Conta avulsa (HU-34 C5): a nova, o "Já paguei" e o cancelar (só por POST).
+        // Conta avulsa (HU-34 C5): a nova, o "Já paguei", o corrigir e o cancelar (só por POST).
         $rotas->connect('/contas-a-pagar/nova', $contasAPagar + ['action' => 'novaConta'], ['_method' => ['GET', 'POST']]);
         $rotas->connect('/contas-a-pagar/avulsas/{id}/pagar', $contasAPagar + ['action' => 'pagarAvulsa'], [
+            '_method' => ['GET', 'POST'],
+            'id' => '[0-9]+',
+            'pass' => ['id'],
+        ]);
+        $rotas->connect('/contas-a-pagar/avulsas/{id}/editar', $contasAPagar + ['action' => 'editarAvulsa'], [
             '_method' => ['GET', 'POST'],
             'id' => '[0-9]+',
             'pass' => ['id'],

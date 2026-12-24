@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Financeiro\Action;
 
+use App\Apoio\Formatador;
+use Cake\Datasource\EntityInterface;
 use Cake\I18n\Date;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
@@ -106,6 +108,34 @@ final class PagarConta
         });
     }
 
+    /**
+     * Corrige o que foi separado a mais: tira da reserva "Impostos", e o valor volta ao livre.
+     */
+    public function tirarDosImpostos(int $valor): void
+    {
+        if ($valor <= 0) {
+            throw new LancamentoRecusadoException('Informe um valor maior que zero.');
+        }
+        $reservas = $this->fetchTable('Financeiro.Reservas');
+        $reservas->getConnection()->transactional(function () use ($reservas, $valor): void {
+            $reserva = $this->reservaDosImpostos();
+            $separado = (int)$reserva?->get('valor_centavos');
+            if ($reserva === null || $valor > $separado) {
+                throw new LancamentoRecusadoException('Maior que o separado para impostos: ' . Formatador::formatarMoeda($separado) . '.');
+            }
+            $reserva->set('valor_centavos', $separado - $valor);
+            $reservas->saveOrFail($reserva);
+        });
+    }
+
+    private function reservaDosImpostos(): ?EntityInterface
+    {
+        return $this->fetchTable('Financeiro.Reservas')->find()
+            ->where(['Reservas.nome' => GravarSaldoInicial::RESERVA, 'Reservas.encerrada_em IS' => null])
+            ->orderBy(['Reservas.id' => 'ASC'])
+            ->first();
+    }
+
     private function somarNaReserva(int $conta, int $valor): void
     {
         $livre = (new LivreNoCaixa())->ler($this->hoje)['livre'];
@@ -113,10 +143,7 @@ final class PagarConta
             throw new LancamentoRecusadoException('Maior que o livre no caixa.');
         }
         $reservas = $this->fetchTable('Financeiro.Reservas');
-        $reserva = $reservas->find()
-            ->where(['Reservas.nome' => GravarSaldoInicial::RESERVA, 'Reservas.encerrada_em IS' => null])
-            ->orderBy(['Reservas.id' => 'ASC'])
-            ->first();
+        $reserva = $this->reservaDosImpostos();
         if ($reserva === null) {
             $reserva = $reservas->newEntity(['conta_id' => $conta, 'nome' => GravarSaldoInicial::RESERVA, 'valor_centavos' => 0], ['accessibleFields' => ['*' => true]]);
         }

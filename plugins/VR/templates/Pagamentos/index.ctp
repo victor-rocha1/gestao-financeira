@@ -72,6 +72,7 @@ foreach ($pagamentos['pagas'] as $item) {
         'icone' => 'check-circle',
         'cor' => 'sucesso',
         'valor' => $moeda($item['valor']),
+        'url' => $item['lancamento_id'] === null ? null : '/vr/movimentacoes/' . $item['lancamento_id'],
     ]);
 }
 ?>
@@ -98,8 +99,9 @@ foreach ($pagamentos['pagas'] as $item) {
     $separar = '<p class="pagamentos__impostos">' . h($moeda($impostos)) . '</p>'
         . '<p class="pagamentos__ajuda">Guardado para os próximos meses. Já está fora do livre.</p>'
         . $this->Form->create(null, ['url' => '/vr/pagamentos/impostos', 'class' => 'pagamentos__separar'])
-        . $this->Form->control('valor', ['label' => 'Separar mais', 'placeholder' => '0,00', 'inputmode' => 'decimal', 'autocomplete' => 'off', 'required' => false])
-        . '<button type="submit" class="botao botao--secundario">Separar</button>'
+        . $this->Form->control('valor', ['label' => 'Valor', 'placeholder' => '0,00', 'inputmode' => 'decimal', 'autocomplete' => 'off', 'required' => false])
+        . '<button type="submit" class="botao botao--secundario">Separar mais</button>'
+        . ($impostos > 0 ? '<button type="submit" name="operacao" value="tirar" class="botao botao--discreto">Tirar do separado</button>' : '')
         . $this->Form->end();
     echo $this->element('secao', [
         'id' => 'impostos',

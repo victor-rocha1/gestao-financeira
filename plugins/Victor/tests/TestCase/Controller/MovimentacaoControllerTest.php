@@ -11,6 +11,7 @@ use Financeiro\Action\AplicarOuResgatar;
 use Financeiro\Action\CadastrarInvestimento;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\LancarCompraNoCartao;
+use Financeiro\Action\PagarFatura;
 use Financeiro\Action\LancarGasto;
 use Financeiro\Action\MovimentarConta;
 use Financeiro\Model\PerfilAberto;
@@ -505,5 +506,57 @@ class MovimentacaoControllerTest extends TestCase
         $this->assertStringNotContainsString('Recebi de volta', $this->pagina());
         $this->get(self::LISTA . "/$id/devolver");
         $this->assertResponseCode(404);
+    }
+
+    /**
+     * O pagamento de fatura se corrige pelo valor: o restante que passou para a próxima se acerta.
+     */
+    public function testCorrigeOValorDoPagamentoDaFatura(): void
+    {
+        PerfilAberto::definir($this->ids['perfil_pessoal']);
+        $conta = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'cartao', 'nome' => 'Cartão de exemplo']);
+        $cartao = $this->inserir('cartoes', [
+            'perfil_id' => $this->ids['perfil_pessoal'], 'conta_id' => $conta, 'conta_pagamento_id' => $this->ids['conta_inter'],
+            'limite_centavos' => 150000, 'dia_fechamento' => 8, 'dia_vencimento' => 16,
+        ]);
+        $gravar = new GravarLancamento(new Date('2027-05-14'));
+        (new LancarCompraNoCartao($gravar))->executar([
+            'valor_centavos' => 60000, 'categoria_id' => $this->ids['refeicao'], 'cartao_id' => $cartao, 'parcelas' => 1,
+            'data' => new Date('2027-05-05'), 'descricao' => null, 'chave_envio' => self::chave(41),
+        ]);
+        $antes = $this->saldo('inter');
+        $id = (new PagarFatura($gravar))->executar($cartao, new Date('2027-05-01'), [
+            'valor_centavos' => 4000, 'conta_id' => $this->ids['conta_inter'], 'data' => new Date('2027-05-14'),
+            'juros_centavos' => 0, 'juros_categoria_id' => null, 'chave_envio' => self::chave(42),
+        ])['pagamento']->id;
+        PerfilAberto::limpar();
+
+        $this->get(self::LISTA . "/$id/editar");
+        $this->assertResponseOk();
+        $this->assertSame('40,00', $this->nos($this->pagina(), "//input[@name='valor']")[0]->getAttribute('value'));
+        $this->post(self::LISTA . "/$id/editar", ['versao' => '1', 'valor' => '900,00']);
+        $this->assertResponseOk();
+        $this->assertStringContainsString('Maior que o que falta pagar: R$ 600,00.', $this->pagina());
+        $this->post(self::LISTA . "/$id/editar", ['versao' => '1', 'valor' => '400,00']);
+
+        $this->assertRedirect(self::LISTA);
+        $this->assertFlashMessage('Valor corrigido: R$ 400,00');
+        $this->assertSame($antes - 40000, $this->saldo('inter'));
+        $this->post("/pessoal/lancamentos/$id/desfazer-edicao");
+        $this->assertSame($antes - 4000, $this->saldo('inter'));
+    }
+
+    public function testSaldoDeAberturaLevaATelaDele(): void
+    {
+        $id = $this->inserir('lancamentos', [
+            'perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'abertura', 'data' => '2026-12-31', 'valor_total_centavos' => 1000,
+            'chave_envio' => self::chave(43), 'versao' => 1, 'parcelas' => 1,
+        ]);
+
+        $this->get(self::LISTA . "/$id");
+
+        $this->assertResponseOk();
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/abertura'][contains(.,'Corrigir saldo inicial')]"));
+        $this->assertStringNotContainsString('exclua e lance de novo', $this->pagina());
     }
 }

@@ -2271,6 +2271,22 @@ a.checklist__abrir > i {
     color: var(--cor-texto-secundario);
 }
 
+.checklist__corrigir {
+    display: grid;
+    flex: 0 0 44px;
+    place-items: center;
+    height: 44px;
+    margin-right: -10px;
+    border-radius: 10px;
+    font-size: 18px;
+    color: var(--cor-principal);
+}
+
+.checklist__corrigir:focus-visible {
+    outline: 3px solid var(--cor-principal);
+    outline-offset: -4px;
+}
+
 .checklist__texto {
     display: flex;
     flex: 1;
@@ -2462,6 +2478,10 @@ a.contas-fixas__tipo:focus-visible {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+}
+
+.pagar__corrigir {
+    margin: 0 0 4px -12px;
 }
 
 .pagar__cancelar {

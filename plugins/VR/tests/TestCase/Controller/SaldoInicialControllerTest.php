@@ -124,4 +124,25 @@ class SaldoInicialControllerTest extends TestCase
         $this->assertRedirect('/vr');
         $this->assertSame(0, $this->saldo('vr'));
     }
+
+    public function testCorrigeOSaldoDepoisDeComecar(): void
+    {
+        $this->get(self::TELA . '/corrigir');
+        $this->assertRedirect(self::TELA);
+        $this->post(self::TELA, ['saldo' => '1.500,00', 'impostos' => '0']);
+
+        $this->get(self::TELA . '/corrigir');
+        $this->assertResponseOk();
+        $this->assertCount(1, $this->nos($this->pagina(), "//input[@name='saldo'][@value='1.500,00']"));
+        $this->assertCount(0, $this->nos($this->pagina(), "//input[@name='impostos']"));
+        $this->post(self::TELA . '/corrigir', ['saldo' => '1.50,00']);
+        $this->assertResponseOk();
+        $this->assertSame(150000, $this->saldo('vr'));
+
+        $this->post(self::TELA . '/corrigir', ['saldo' => '150,00']);
+
+        $this->assertRedirect('/vr/configuracoes');
+        $this->assertSame(15000, $this->saldo('vr'));
+        $this->assertTrue($this->comecada());
+    }
 }
