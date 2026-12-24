@@ -41,8 +41,9 @@ trait DadosDoInicio
     {
         try {
             // Enquanto os passos 1 e 2 da Abertura (HU-14) não estiverem feitos, o Início leva até ela.
-            if ((new PosicaoDeAbertura())->ler()['passo'] < 3) {
-                return ['abertura' => true];
+            $abertura = (new PosicaoDeAbertura())->ler();
+            if ($abertura['passo'] < 3) {
+                return ['abertura' => true, 'passo' => $abertura['passo'], 'comecou' => $abertura['passo'] > 1 || $abertura['saldos'] !== []];
             }
             $saldos = (new SaldosDasContas())->resumo();
             $contasAPagar = new ContasAPagarDoMes();
@@ -64,6 +65,8 @@ trait DadosDoInicio
             return [
                 'abertura' => false,
                 'erro' => false,
+                // Dos passos 3 ao 7 o Início já funciona, mas lembra que falta terminar.
+                'passoDaAbertura' => $abertura['travada'] ? null : min(7, $abertura['passo']),
                 'hoje' => $hoje,
                 'livre' => $livre,
                 'problemaDaCopia' => (new CopiaDeSeguranca())->problema(DateTime::now()),

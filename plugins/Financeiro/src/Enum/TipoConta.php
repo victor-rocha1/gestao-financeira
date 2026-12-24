@@ -37,6 +37,31 @@ enum TipoConta: string
     }
 
     /**
+     * O que é cada um, embaixo do nome na escolha do tipo.
+     */
+    public function ajuda(): string
+    {
+        return match ($this) {
+            self::Banco => 'Conta corrente, digital ou poupança',
+            self::Carteira => 'Dinheiro vivo, em notas e moedas',
+            self::Pessoa => 'Dinheiro de outra pessoa guardado com você',
+            default => '',
+        };
+    }
+
+    /**
+     * O que é, ao lado do nome da conta: "Inter (banco)".
+     */
+    public function aposto(): string
+    {
+        return match ($this) {
+            self::Carteira => 'dinheiro vivo',
+            self::Cartao => 'cartão de crédito',
+            default => mb_strtolower($this->rotulo()),
+        };
+    }
+
+    /**
      * Nome no formulário.
      */
     public function rotulo(): string

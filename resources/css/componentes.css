@@ -1155,6 +1155,80 @@ button.linha {
     color: var(--cor-texto-secundario);
 }
 
+/* Campos que quase ninguém muda: fechados até a pessoa abrir. */
+.formulario__mais > summary {
+    min-height: 44px;
+    padding: 10px 0;
+    border-radius: 8px;
+    font: 600 14px/24px var(--font-sans);
+    color: var(--cor-principal);
+    cursor: pointer;
+}
+
+/* Escolha com explicação: um cartão por opção, com o nome e o que ela é. */
+.escolha {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.escolha .campo__rotulo {
+    margin-bottom: 6px;
+    padding: 0;
+}
+
+.escolha__opcoes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 8px;
+}
+
+.escolha__opcao {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--cor-painel);
+    box-shadow: inset 0 0 0 1px var(--cor-borda-controle);
+    color: var(--cor-texto);
+    cursor: pointer;
+}
+
+.escolha__opcao:has(input:checked) {
+    background: var(--cor-principal-suave);
+    box-shadow: inset 0 0 0 2px var(--cor-principal);
+}
+
+.escolha__opcao:has(input:focus-visible) {
+    outline: 3px solid var(--cor-principal);
+    outline-offset: 2px;
+}
+
+.escolha__opcao input {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    outline: none;
+    accent-color: var(--cor-principal);
+}
+
+.escolha__texto {
+    display: flex;
+    flex-direction: column;
+}
+
+.escolha__rotulo {
+    font: 600 14px/20px var(--font-sans);
+}
+
+.escolha__ajuda {
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
 /* Embaixo de um campo, a ajuda fica perto dele. */
 .campo + .formulario__ajuda {
     margin-top: -10px;

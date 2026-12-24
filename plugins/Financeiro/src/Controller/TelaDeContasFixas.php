@@ -9,12 +9,9 @@ use Financeiro\Action\CadastrarRecorrencia;
 use Financeiro\Action\DefinirLimite;
 use Financeiro\Action\Exception\MarcaRecusadaException;
 use Financeiro\Action\MarcarRecorrencia;
-use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoRecorrencia;
 use Financeiro\Model\Entity\Recorrencia;
-use Financeiro\Service\ListaDeCartoes;
-use Financeiro\Service\ListaDeCategorias;
-use Financeiro\Service\ListaDeInvestimentos;
+use Financeiro\Service\OpcoesDaContaFixa;
 
 /**
  * Contas fixas e assinaturas do checklist do mês (HU-31; na empresa, as dos Pagamentos, HU-33
@@ -174,37 +171,8 @@ trait TelaDeContasFixas
         $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', max(1, $erros), $erros > 1 ? 'campos' : 'campo'));
     }
 
-    /**
-     * As opções dos selects: categorias de gasto (a principal e as subcategorias), contas e
-     * cartões ativos, os cartões para a fatura e os investimentos ativos.
-     */
     private function formulario(Recorrencia $recorrencia, TipoRecorrencia $tipo, string $titulo): void
     {
-        $categorias = (new ListaDeCategorias())->opcoesDeGasto();
-        $contas = $this->fetchTable('Financeiro.Contas')->find('list', valueField: 'nome')
-            ->where(['Contas.tipo IN' => [TipoConta::Banco->value, TipoConta::Carteira->value], 'Contas.arquivada_em IS' => null])
-            ->orderBy(['Contas.id' => 'ASC'])
-            ->toArray();
-        $cartoes = [];
-        foreach ((new ListaDeCartoes())->ativos() as $cartao) {
-            $cartoes[(int)$cartao->conta_id] = (string)$cartao->conta?->nome;
-        }
-        // A conta (ou o cartão) já arquivada continua na lista, para não sumir sem aviso ao
-        // salvar: aparece escolhida, e o salvar pede uma ativa.
-        $atual = $recorrencia->get('conta');
-        if ($atual !== null && !isset($contas[(int)$atual->id]) && !isset($cartoes[(int)$atual->id])) {
-            $nome = $atual->nome . ' (arquivada)';
-            if ($atual->tipo === TipoConta::Cartao->value) {
-                $cartoes[(int)$atual->id] = $nome;
-            } else {
-                $contas[(int)$atual->id] = $nome;
-            }
-        }
-        $investimentos = [];
-        foreach ((new ListaDeInvestimentos())->ativos() as $item) {
-            $investimentos[(int)$item['investimento']->id] = (string)$item['investimento']->conta?->nome;
-        }
-
         $this->set([
             'enderecoDoPerfil' => $this->enderecoDoPerfil(),
             'titulo' => $titulo,
@@ -213,11 +181,7 @@ trait TelaDeContasFixas
             'recorrencia' => $recorrencia,
             // Não `tipo`: o element() junta as variáveis da tela, e `tipo` é parâmetro dos elementos.
             'escolhido' => $tipo,
-            'categorias' => $categorias,
-            'ondePaga' => array_filter(['Contas' => $contas, 'Cartões' => $cartoes]),
-            'cartoes' => $cartoes,
-            'investimentos' => $investimentos,
-        ]);
+        ] + (new OpcoesDaContaFixa())->ler($recorrencia));
         $this->render('formulario');
     }
 }

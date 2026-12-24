@@ -14,12 +14,12 @@ use Financeiro\Action\Exception\EnvioRepetidoException;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\MovimentarConta;
-use Financeiro\Enum\Banco;
 use Financeiro\Enum\TipoConta;
 use Financeiro\Form\MovimentoForm;
 use Financeiro\Model\Entity\Conta;
 use Financeiro\Service\ListaDeCategorias;
 use Financeiro\Service\ListaDeMovimentacoes;
+use Financeiro\Service\OpcoesDaConta;
 use Financeiro\Service\SaldosDasContas;
 
 /**
@@ -239,29 +239,11 @@ class ContasController extends AppController
      */
     private function formulario(Conta $conta, string $titulo): void
     {
-        $tipos = [];
-        foreach ($conta->isNew() ? TipoConta::cadastraveis() : TipoConta::cases() as $tipo) {
-            $tipos[$tipo->value] = $tipo->rotulo();
-        }
-        $bancos = [];
-        foreach (Banco::cases() as $banco) {
-            $bancos[$banco->value] = $banco->rotulo();
-        }
-        $guardaDinheiro = $this->fetchTable('Financeiro.Contas')->find('comSaldo')
-            ->find('list', valueField: 'nome')
-            ->orderBy(['Contas.id' => 'ASC']);
-        if (!$conta->isNew()) {
-            $guardaDinheiro->where(['Contas.id !=' => $conta->id]);
-        }
-
         $this->set([
             'titulo' => $titulo,
             'secao' => 'contas-bancarias',
             'conta' => $conta,
-            'tipos' => $tipos,
-            'bancos' => $bancos,
-            'guardaDinheiro' => $guardaDinheiro->toArray(),
-        ]);
+        ] + (new OpcoesDaConta())->ler($conta, TipoConta::cadastraveis()));
         $this->viewBuilder()->setTemplate('formulario');
     }
 }

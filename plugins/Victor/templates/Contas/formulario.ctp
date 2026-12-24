@@ -8,7 +8,7 @@
  *
  * @var \App\View\AppView $this
  * @var \Financeiro\Model\Entity\Conta $conta
- * @var array<string, string> $tipos
+ * @var array<string, array{rotulo: string, ajuda: string}> $tipos
  * @var array<string, string> $bancos
  * @var array<int, string> $guardaDinheiro Bancos e carteira ativos do perfil.
  */
@@ -28,40 +28,9 @@ $nova = $conta->isNew();
 $campos = $this->Form->create($conta, [
     'url' => $this->request->getPath(),
     'class' => 'formulario',
-    'x-data' => 'formularioConta',
     'novalidate' => true,
 ])
-    . $this->Form->control('nome', [
-        'label' => 'Nome',
-        'maxlength' => 80,
-        'placeholder' => 'Exemplo: Conta Inter',
-        'autocomplete' => 'off',
-    ])
-    . $this->Form->control('tipo', [
-        'type' => 'select',
-        'label' => 'Tipo',
-        'options' => $tipos,
-        'disabled' => !$nova,
-        'x-on:change' => 'trocarTipo',
-    ])
-    . ($nova ? '' : '<p class="formulario__ajuda">O tipo não muda depois de criado.</p>')
-    . '<div class="formulario__grupo" x-show="ehBanco">'
-    . $this->Form->control('banco', [
-        'type' => 'select',
-        'label' => 'Banco',
-        'options' => $bancos,
-        'empty' => 'Outro banco',
-    ])
-    . '</div>'
-    . '<div class="formulario__grupo" x-show="ehPessoa">'
-    . $this->Form->control('guardado_em_conta_id', [
-        'type' => 'select',
-        'label' => 'Onde o dinheiro dela fica',
-        'options' => $guardaDinheiro,
-        'empty' => 'Escolha o banco ou a carteira',
-    ])
-    . ($guardaDinheiro === [] ? '<p class="formulario__ajuda">Cadastre antes o banco ou a carteira onde o dinheiro fica.</p>' : '')
-    . '</div>'
+    . $this->element('campos_conta', compact('conta', 'tipos', 'bancos', 'guardaDinheiro'))
     . '<div class="formulario__acoes">'
     . $botao(['texto' => $nova ? 'Cadastrar conta' : 'Salvar', 'tipo' => 'submit'])
     . $botao(['texto' => 'Cancelar', 'variacao' => 'secundario', 'url' => $lista])
@@ -71,7 +40,16 @@ $campos = $this->Form->create($conta, [
 <div class="contas-formulario">
     <?= $this->element('secao', ['id' => 'dados-da-conta', 'titulo' => 'Dados da conta', 'conteudo' => $campos, 'complemento' => null, 'descricao' => null]) ?>
 
-    <?php if (!$nova) : ?>
+    <?php if ($nova) : ?>
+        <?php
+        $outros = '<div class="formulario"><p class="formulario__ajuda">Cartão de crédito não guarda dinheiro: mostra o que você deve na fatura. Investimento é o dinheiro aplicado, como CDB, porquinho e ações. Cada um tem o cadastro dele.</p>'
+            . '<div class="formulario__acoes">'
+            . $botao(['texto' => 'Cadastrar cartão', 'variacao' => 'secundario', 'icone' => 'credit-card', 'url' => '/pessoal/cartoes/novo'])
+            . $botao(['texto' => 'Cadastrar investimento', 'variacao' => 'secundario', 'icone' => 'trend-up', 'url' => '/pessoal/investimentos/novo'])
+            . '</div></div>';
+        ?>
+        <?= $this->element('secao', ['id' => 'outros-cadastros', 'titulo' => 'É cartão ou investimento?', 'conteudo' => $outros, 'complemento' => null, 'descricao' => null]) ?>
+    <?php else : ?>
         <?php
         $endereco = "$lista/{$conta->id}";
         $arquivada = $conta->arquivada_em !== null;

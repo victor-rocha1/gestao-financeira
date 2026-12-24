@@ -65,7 +65,7 @@ class AberturaControllerTest extends TestCase
 
         $this->assertResponseOk();
         $this->assertSame(
-            ['Contas e saldos', 'Reservas e terceiros', 'Cartões', 'Parcelas em andamento', 'Investimentos', 'Contas fixas', 'Conferir e começar'],
+            ['Contas e saldos', 'Dinheiro de outras pessoas', 'Cartões', 'Parcelas em andamento', 'Investimentos', 'Contas fixas', 'Conferir e começar'],
             $this->textos($this->pagina(), "//*[contains(@class,'passos')]//*[contains(@class,'passos__titulo')]"),
         );
         $this->assertSame(
@@ -109,7 +109,7 @@ class AberturaControllerTest extends TestCase
         $this->assertSame(2, $this->passo());
         // Voltar à Abertura abre no passo onde parou.
         $this->get(self::ABERTURA);
-        $this->assertSame(['Passo 2 de 7: reservas e terceiros'], $this->textos($this->pagina(), "//h2[@id='passo-titulo']"));
+        $this->assertSame(['Passo 2 de 7: dinheiro de outras pessoas'], $this->textos($this->pagina(), "//h2[@id='passo-titulo']"));
     }
 
     public function testValorInvalidoMostraOErroENaoGrava(): void
@@ -411,7 +411,8 @@ class AberturaControllerTest extends TestCase
         $this->assertSame(['R$ 1.500,00'], $this->textos($this->pagina(), "//section[@aria-labelledby='contas-fixas-titulo']//*[contains(@class,'linha__valor')]"));
 
         $this->assertSame(['Passo 6 de 7: contas fixas'], $this->textos($this->pagina(), "//h2[@id='passo-titulo']"));
-        $this->assertCount(1, $this->nos($this->pagina(), "//*[contains(@class,'abertura__passo')]//a[@href='/pessoal/contas-fixas/nova']"));
+        // O cadastro é aqui mesmo.
+        $this->assertCount(1, $this->nos($this->pagina(), "//*[contains(@class,'abertura__passo')]//details[@id='adicionar']//input[@name='nome']"));
 
         $this->post(self::ABERTURA . '/6');
 

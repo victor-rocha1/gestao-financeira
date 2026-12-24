@@ -20,9 +20,9 @@ enum TipoRecorrencia: string
     public function rotulo(): string
     {
         return match ($this) {
-            self::ContaFixa => 'Conta',
+            self::ContaFixa => 'Conta do mês',
             self::Fatura => 'Fatura do cartão',
-            self::Aplicacao => 'Aplicação',
+            self::Aplicacao => 'Guardar dinheiro',
             self::Assinatura => 'Assinatura',
         };
     }
@@ -33,10 +33,10 @@ enum TipoRecorrencia: string
     public function ajuda(): string
     {
         return match ($this) {
-            self::ContaFixa => 'Eu pago: luz, internet, escola',
-            self::Fatura => 'Marca quando a fatura é paga',
-            self::Aplicacao => 'Marca quando há aporte no mês',
-            self::Assinatura => 'Cobrada sozinha, sem marcar',
+            self::ContaFixa => 'Você paga: aluguel, luz, internet',
+            self::Fatura => 'O pagamento do cartão, todo mês',
+            self::Aplicacao => 'O que você aplica todo mês num investimento',
+            self::Assinatura => 'Cobrada sozinha: filmes, música, aplicativos',
         };
     }
 

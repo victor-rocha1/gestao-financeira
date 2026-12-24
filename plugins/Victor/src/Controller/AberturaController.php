@@ -4,21 +4,35 @@ declare(strict_types=1);
 namespace Victor\Controller;
 
 use App\Apoio\Formatador;
+use Cake\Datasource\EntityInterface;
 use Cake\Http\Response;
 use Cake\I18n\Date;
 use Cake\Utility\Text;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
+use Financeiro\Action\CadastrarInvestimento;
+use Financeiro\Action\CadastrarNaAbertura;
+use Financeiro\Action\DefinirLimite;
 use Financeiro\Action\GravarAbertura;
 use Financeiro\Action\GravarLancamento;
+use Financeiro\Enum\ResgateInvestimento;
 use Financeiro\Enum\TipoConta;
+use Financeiro\Enum\TipoRecorrencia;
 use Financeiro\Form\AberturaForm;
 use Financeiro\Form\CompraDaAberturaForm;
+use Financeiro\Model\Entity\Cartao;
+use Financeiro\Model\Entity\Investimento;
+use Financeiro\Model\Entity\Recorrencia;
+use Financeiro\Service\OpcoesDaConta;
+use Financeiro\Service\OpcoesDaContaFixa;
+use Financeiro\Service\OpcoesDoCartao;
+use Financeiro\Service\OpcoesDoInvestimento;
 use Financeiro\Service\PosicaoDeAbertura;
 
 /**
  * Abertura do perfil Pessoal (HU-14 e HU-32): a posição de 31/12/2026 em 7 passos. Contas e
- * saldos, reservas e terceiros, cartões, parcelas em andamento, investimentos, contas fixas e
- * o conferir, que trava. Quem grava é a GravarAbertura.
+ * saldos, dinheiro de outras pessoas, cartões, parcelas em andamento, investimentos, contas fixas e
+ * o conferir, que trava. Tudo se cadastra dentro do passo. Quem grava são a GravarAbertura e a
+ * CadastrarNaAbertura.
  */
 class AberturaController extends AppController
 {
@@ -35,58 +49,124 @@ class AberturaController extends AppController
     }
 
     /**
-     * GET mostra o passo; POST grava e segue (ou, com "Continuar depois", volta ao Início).
-     * O 4 e o 6 só seguem; o 7 trava.
+     * GET mostra o passo; POST grava. Cada botão do passo manda o que fazer depois:
+     * - "Salvar e continuar" vai para o próximo e "Continuar depois", para o Início;
+     * - "Adicionar" (e o Enter) guarda e fica; "Corrigir" abre o item no formulário; "Tirar" o apaga.
+     * O que estiver preenchido no bloco de adicionar entra junto em qualquer um deles.
      */
     public function passo(string $passo): ?Response
     {
         $numero = (int)$passo;
-        $erros = [];
-        $textos = [];
-        if ($this->request->is('post')) {
-            $lidos = match ($numero) {
-                1 => AberturaForm::saldos($this->request->getData('saldos')),
-                2 => AberturaForm::terceiros($this->request->getData('terceiros')),
-                3 => AberturaForm::cartoes($this->request->getData('cartoes')),
-                5 => AberturaForm::investimentos($this->request->getData('investimentos')),
-                default => ['valores' => [], 'erros' => []],
-            };
-            $erros = $lidos['erros'];
-            $textos = (array)$this->request->getData();
-            if ($erros === []) {
-                try {
-                    $abertura = $this->abertura();
-                    match ($numero) {
-                        1 => $abertura->saldos($lidos['valores']),
-                        2 => $abertura->terceiros($lidos['valores']),
-                        3 => $abertura->cartoes($lidos['valores']),
-                        4 => $abertura->parcelas(),
-                        5 => $abertura->investimentos($lidos['valores']),
-                        6 => $abertura->contasFixas(),
-                        default => $abertura->travar(),
-                    };
-                    if ($numero === 7) {
-                        $this->Flash->sucesso('Abertura concluída. Os saldos de 31/12/2026 estão travados.');
-
-                        return $this->redirect('/pessoal');
-                    }
-                    if ($this->request->getData('depois')) {
-                        $this->Flash->sucesso('Abertura guardada. Continue quando quiser.');
-
-                        return $this->redirect('/pessoal');
-                    }
-
-                    return $this->redirect(self::ABERTURA . '/' . ($numero + 1));
-                } catch (LancamentoRecusadoException $recusado) {
-                    $this->Flash->erro($recusado->getMessage());
+        if (!$this->request->is('post')) {
+            return $this->mostrar($numero, [], [], $this->corrigir($numero));
+        }
+        $dados = (array)$this->request->getData();
+        if ($numero === 7) {
+            return $this->travar();
+        }
+        $tirar = is_numeric($dados['tirar'] ?? null) ? (int)$dados['tirar'] : null;
+        if ($tirar !== null) {
+            // O valor digitado no item que sai não importa mais.
+            foreach (['saldos', 'terceiros', 'cartoes', 'investimentos'] as $grupo) {
+                if (is_array($dados[$grupo] ?? null)) {
+                    unset($dados[$grupo][$tirar]);
                 }
-            } else {
-                $quantos = count($erros);
-                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $quantos, $quantos === 1 ? 'campo' : 'campos'));
             }
         }
+        $lidos = match ($numero) {
+            1 => AberturaForm::saldos($dados['saldos'] ?? null),
+            2 => AberturaForm::terceiros($dados['terceiros'] ?? null),
+            3 => AberturaForm::cartoes($dados['cartoes'] ?? null),
+            5 => AberturaForm::investimentos($dados['investimentos'] ?? null),
+            default => ['valores' => [], 'erros' => []],
+        };
+        $novo = AberturaForm::novo($dados);
+        $erros = $lidos['erros'] + $novo['erros'];
+        $item = null;
+        if ($erros === []) {
+            $cadastrar = ($dados['adicionar'] ?? null) === '1' || AberturaForm::temNovo($dados);
+            $corrigindo = is_numeric($dados['corrigindo'] ?? null);
+            // O cartão novo ainda precisa da fatura: não passa do passo 3 sem ela.
+            $fica = array_intersect_key($dados, ['adicionar' => 1, 'corrigir' => 1, 'tirar' => 1]) !== []
+                || ($numero === 3 && $cadastrar && !$corrigindo);
+            try {
+                $item = $this->cadastro()->salvar($numero, $dados, $lidos['valores'], $novo['valor'], $cadastrar, !$fica);
+                if ($item === null || !$item->hasErrors()) {
+                    return $this->depoisDeSalvar($numero, $dados, $item, $fica, $tirar);
+                }
+                $quantos = max(1, count(array_filter($item->getErrors(), fn(string $campo): bool => array_key_exists($campo, $dados), ARRAY_FILTER_USE_KEY)));
+            } catch (LancamentoRecusadoException $recusado) {
+                $this->Flash->erro($recusado->getMessage());
 
-        return $this->mostrar($numero, $erros, $textos, $this->corrigir($numero));
+                return $this->mostrar($numero, [], $dados, $this->corrigir($numero));
+            }
+        } else {
+            $quantos = count($erros);
+        }
+        $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $quantos, $quantos === 1 ? 'campo' : 'campos'));
+
+        return $this->mostrar($numero, $erros, $dados, $this->corrigir($numero), $item);
+    }
+
+    /**
+     * Para onde vai o passo guardado, com o aviso do que mudou.
+     *
+     * @param array<string, mixed> $dados
+     */
+    private function depoisDeSalvar(int $numero, array $dados, ?EntityInterface $item, bool $fica, ?int $tirar): ?Response
+    {
+        $endereco = self::ABERTURA . '/' . $numero;
+        if ($item !== null) {
+            $nome = (string)($numero === 3 || $numero === 5 ? $item->get('conta')?->get('nome') : $item->get('nome'));
+            $this->Flash->sucesso(match (true) {
+                is_numeric($dados['corrigindo'] ?? null) => "Corrigido: $nome.",
+                $numero === 3 => "Adicionado: $nome. Agora informe quanto ele devia.",
+                default => "Adicionado: $nome.",
+            });
+        }
+        if ($tirar !== null) {
+            try {
+                $this->Flash->sucesso('Tirado da Abertura: ' . $this->cadastro()->tirar($numero, $tirar) . '.');
+            } catch (LancamentoRecusadoException $recusado) {
+                $this->Flash->erro($recusado->getMessage());
+            }
+
+            return $this->redirect($endereco);
+        }
+        if (is_numeric($dados['corrigir'] ?? null)) {
+            return $this->redirect($endereco . '?corrigir=' . (int)$dados['corrigir'] . '#adicionar');
+        }
+        if (!empty($dados['depois'])) {
+            $this->Flash->sucesso('Abertura guardada. Continue quando quiser.');
+
+            return $this->redirect('/pessoal');
+        }
+        if ($fica) {
+            if ($item === null) {
+                $this->Flash->sucesso('Guardado.');
+            }
+
+            return $this->redirect($endereco);
+        }
+
+        return $this->redirect(self::ABERTURA . '/' . ($numero + 1));
+    }
+
+    /**
+     * O passo 7: começa a usar e trava os saldos.
+     */
+    private function travar(): ?Response
+    {
+        try {
+            $this->abertura()->travar();
+        } catch (LancamentoRecusadoException $recusado) {
+            $this->Flash->erro($recusado->getMessage());
+
+            return $this->mostrar(7, [], [], new CompraDaAberturaForm());
+        }
+        $this->Flash->sucesso('Abertura concluída. Os saldos de 31/12/2026 estão travados.');
+
+        return $this->redirect('/pessoal');
     }
 
     /**
@@ -175,11 +255,70 @@ class AberturaController extends AppController
         return new GravarAbertura(new GravarLancamento(Date::today(), $this->usuarioId()));
     }
 
+    private function cadastro(): CadastrarNaAbertura
+    {
+        return new CadastrarNaAbertura(new GravarLancamento(Date::today(), $this->usuarioId()), Date::today());
+    }
+
+    /**
+     * O bloco de adicionar do passo: o item (novo, com erro ou o de `?corrigir=id`) e as escolhas
+     * dos campos dele. Os elementos dos campos são os mesmos das telas de cada cadastro.
+     *
+     * @return array{item: \Cake\Datasource\EntityInterface, corrigindo: int|null, campos: array<string, mixed>}|null
+     */
+    private function blocoDeAdicionar(int $numero, ?EntityInterface $item): ?array
+    {
+        if (!in_array($numero, CadastrarNaAbertura::PASSOS, true)) {
+            return null;
+        }
+        $id = $this->request->getData('corrigindo') ?? $this->request->getQuery('corrigir');
+        $corrigir = is_numeric($id) ? $this->cadastro()->buscar($numero, (int)$id) : null;
+        $comErro = $item !== null && $item->hasErrors() ? $item : null;
+        $tabela = [1 => 'Contas', 2 => 'Contas', 3 => 'Cartoes', 5 => 'Investimentos', 6 => 'Recorrencias'][$numero];
+        $item = $comErro ?? $corrigir ?? $this->fetchTable("Financeiro.$tabela")->newEmptyEntity();
+        if ($comErro === null && $corrigir !== null && in_array($numero, [3, 5], true)) {
+            $item->patch(['nome' => $item->get('conta')?->nome, 'banco' => $item->get('conta')?->banco]);
+        }
+        if ($item instanceof Cartao) {
+            if ($comErro === null && $corrigir !== null) {
+                $item->patch(['limite' => Formatador::formatarCampo($item->limite_centavos)]);
+            }
+            $campos = ['cartao' => $item] + (new OpcoesDoCartao())->ler();
+        } elseif ($item instanceof Investimento) {
+            if ($comErro === null && $corrigir === null) {
+                $item->patch(['resgate' => ResgateInvestimento::NoDia->value]);
+            }
+            $campos = ['investimento' => $item, 'parteTravada' => $corrigir !== null && $this->temRegistros($item)]
+                + (new OpcoesDoInvestimento())->ler($item);
+        } elseif ($item instanceof Recorrencia) {
+            $pedido = $corrigir?->get('tipo') ?? $this->request->getData('tipo') ?? $this->request->getQuery('tipo');
+            $tipo = TipoRecorrencia::tryFrom(is_string($pedido) ? $pedido : '') ?? TipoRecorrencia::ContaFixa;
+            if ($comErro === null && $corrigir === null) {
+                $item->patch(['tipo' => $tipo->value, 'inicia_em' => DefinirLimite::primeiroMes(Date::today())]);
+            }
+            $campos = ['recorrencia' => $item, 'escolhido' => $tipo] + (new OpcoesDaContaFixa())->ler($item);
+        } else {
+            /** @var \Financeiro\Model\Entity\Conta $item */
+            if ($numero === 2) {
+                $item->set('tipo', TipoConta::Pessoa->value);
+            }
+            $campos = ['conta' => $item] + (new OpcoesDaConta())->ler($item, $numero === 1 ? TipoConta::comSaldo() : []);
+        }
+
+        return ['item' => $item, 'corrigindo' => $corrigir === null ? null : (int)$id, 'campos' => $campos];
+    }
+
+    private function temRegistros(Investimento $investimento): bool
+    {
+        return (new CadastrarInvestimento(new GravarLancamento(Date::today(), $this->usuarioId()), Date::today()))->temRegistros($investimento);
+    }
+
     /**
      * @param array<string, string> $erros
      * @param array<string, mixed> $textos
+     * @param \Cake\Datasource\EntityInterface|null $item O item recusado, com os erros nos campos.
      */
-    private function mostrar(int $numero, array $erros, array $textos, CompraDaAberturaForm $compra): ?Response
+    private function mostrar(int $numero, array $erros, array $textos, CompraDaAberturaForm $compra, ?EntityInterface $item = null): ?Response
     {
         $posicao = (new PosicaoDeAbertura())->ler();
         $contas = $this->fetchTable('Financeiro.Contas')->find()
@@ -218,6 +357,8 @@ class AberturaController extends AppController
                 ->toList(),
             'categorias' => $this->categoriasDeGasto(),
             'compra' => $compra,
+            'adicionar' => $posicao['travada'] ? null : $this->blocoDeAdicionar($numero, $item),
+            'pedidoDoTipo' => $this->request->getQuery('tipo') !== null,
             'chave' => Text::uuid(),
             'recorrencias' => $recorrencias,
             'erros' => $erros,

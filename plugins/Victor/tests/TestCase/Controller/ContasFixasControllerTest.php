@@ -296,7 +296,7 @@ class ContasFixasControllerTest extends TestCase
         $this->assertSame(['Contas fixas', 'Assinaturas'], $this->textos('//main//h2'));
         $this->assertSame(['2 por mês, R$ 119,90 sem a fatura', '1 por mês, R$ 39,90'], $this->textos("//*[contains(@class,'secao__descricao')]"));
         $this->assertSame(
-            ['Conta, todo dia 5, conta inter', 'Fatura do cartão, vence dia 16, cartão de exemplo', 'Assinatura, todo dia 2'],
+            ['Conta do mês, todo dia 5, conta inter', 'Fatura do cartão, vence dia 16, cartão de exemplo', 'Assinatura, todo dia 2'],
             $this->textos("//*[contains(@class,'linha__descricao')]"),
         );
         $this->assertResponseContains('Valor da fatura');

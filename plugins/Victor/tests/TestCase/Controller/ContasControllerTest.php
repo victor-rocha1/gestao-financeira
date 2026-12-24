@@ -302,7 +302,8 @@ class ContasControllerTest extends TestCase
         $this->get($endereco);
         $this->assertResponseOk();
         $this->assertSame(['Editar conta'], $this->textos($this->pagina(), '//h1'));
-        $this->assertCount(1, $this->nos($this->pagina(), "//select[@name='tipo'][@disabled]"));
+        $this->assertCount(0, $this->nos($this->pagina(), "//*[@name='tipo']"), 'O tipo não muda.');
+        $this->assertResponseContains('O tipo não muda depois de criado.');
 
         $this->post($endereco, ['nome' => 'Inter', 'tipo' => 'pessoa', 'banco' => 'inter']);
 

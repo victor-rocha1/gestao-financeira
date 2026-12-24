@@ -27,9 +27,11 @@ $botao = fn(array $dados): string => $this->element('botao', $dados + [
 
 if (!empty($inicio['abertura'])) {
     echo $this->element('estado_vazio', [
-        'titulo' => 'Comece pela Abertura',
-        'texto' => 'Informe quanto tinha em cada conta em 31 de dezembro de 2026, para janeiro começar com o saldo certo.',
-        'acao' => $botao(['texto' => 'Fazer a Abertura', 'icone' => 'flag', 'url' => '/pessoal/abertura']),
+        'titulo' => $inicio['comecou'] ? 'Falta terminar a Abertura' : 'Comece pela Abertura',
+        'texto' => $inicio['comecou']
+            ? 'Você parou no passo ' . $inicio['passo'] . ' de 7. O que já preencheu está guardado.'
+            : 'São 7 passos numa tela só: contas, cartões, investimentos e contas fixas, com quanto tinha em 31 de dezembro de 2026.',
+        'acao' => $botao(['texto' => $inicio['comecou'] ? 'Continuar a Abertura' : 'Fazer a Abertura', 'icone' => 'flag', 'url' => '/pessoal/abertura']),
     ]);
 
     return;
@@ -152,6 +154,14 @@ echo $this->element('olho', ['ocultos' => $ocultos, 'url' => '/pessoal/configura
 $this->end();
 ?>
 <div class="inicio">
+    <?php if ($inicio['passoDaAbertura'] !== null) : ?>
+        <?= $this->element('aviso_fixo', [
+            'tipo' => 'atencao',
+            'titulo' => 'Falta terminar a Abertura',
+            'texto' => 'Você parou no passo ' . $inicio['passoDaAbertura'] . ' de 7. Até lá, os números abaixo podem estar incompletos.',
+            'link' => $link('Continuar a Abertura', '/pessoal/abertura'),
+        ]) ?>
+    <?php endif; ?>
     <?= $this->element('Financeiro.aviso_da_copia', ['problemaDaCopia' => $inicio['problemaDaCopia'], 'configuracoes' => '/pessoal/configuracoes']) ?>
     <?= $this->element('Financeiro.avisos_de_vencimento', ['avisos' => $inicio['avisos'], 'hoje' => $hoje, 'lista' => '/pessoal/contas-a-pagar']) ?>
     <?= $this->element('secao', [

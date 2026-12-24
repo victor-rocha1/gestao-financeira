@@ -3,7 +3,7 @@
 export default () => ({
     tipo: '',
     init() {
-        const campo = this.$el.querySelector('[name="tipo"]');
+        const campo = this.$el.querySelector('[name="tipo"]:checked');
         this.tipo = campo ? campo.value : '';
     },
     trocarTipo(evento) {

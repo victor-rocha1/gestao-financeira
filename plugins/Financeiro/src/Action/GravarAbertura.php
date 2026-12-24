@@ -42,7 +42,10 @@ final class GravarAbertura
 {
     use LocatorAwareTrait;
 
-    public function __construct(private readonly GravarLancamento $gravar)
+    /**
+     * @param bool $avanca Falso guarda os valores sem dar o passo por terminado (o cadastro no meio dele).
+     */
+    public function __construct(private readonly GravarLancamento $gravar, private readonly bool $avanca = true)
     {
     }
 
@@ -328,7 +331,7 @@ final class GravarAbertura
     }
 
     /**
-     * O passo 6 terminou: as contas fixas se cadastram em Configurações (HU-31).
+     * O passo 6 terminou: as contas fixas se gravam uma a uma (HU-31).
      */
     public function contasFixas(): void
     {
@@ -383,7 +386,7 @@ final class GravarAbertura
     /**
      * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
      */
-    private function conferirAberta(): void
+    public function conferirAberta(): void
     {
         if ($this->fetchTable('Financeiro.Perfis')->get(PerfilAberto::id())->get('abertura_concluida_em') !== null) {
             throw new LancamentoRecusadoException('A Abertura está travada. Reabra para mudar.');
@@ -489,7 +492,9 @@ final class GravarAbertura
     {
         $perfis = $this->fetchTable('Financeiro.Perfis');
         $perfil = $perfis->get(PerfilAberto::id());
-        $perfil->set('abertura_passo', max($passo, (int)$perfil->get('abertura_passo')));
+        if ($this->avanca) {
+            $perfil->set('abertura_passo', max($passo, (int)$perfil->get('abertura_passo')));
+        }
         $perfil->set('abertura_data', new Date(GravarLancamento::ABERTURA));
         $perfis->saveOrFail($perfil);
     }

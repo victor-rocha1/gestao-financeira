@@ -13,13 +13,13 @@ class TipoRecorrenciaTest extends TestCase
         $this->assertSame(['conta_fixa', 'fatura', 'aplicacao', 'assinatura'], array_column(TipoRecorrencia::cases(), 'value'));
     }
 
-    public function testRotulosEAjudasDoPrototipo(): void
+    public function testRotulosEAjudasDizemOQueECadaTipo(): void
     {
         $this->assertSame(
-            ['Conta', 'Fatura do cartão', 'Aplicação', 'Assinatura'],
+            ['Conta do mês', 'Fatura do cartão', 'Guardar dinheiro', 'Assinatura'],
             array_map(fn(TipoRecorrencia $tipo): string => $tipo->rotulo(), TipoRecorrencia::cases()),
         );
-        $this->assertSame('Cobrada sozinha, sem marcar', TipoRecorrencia::Assinatura->ajuda());
+        $this->assertSame('Cobrada sozinha: filmes, música, aplicativos', TipoRecorrencia::Assinatura->ajuda());
     }
 
     public function testSoAAssinaturaNaoTemCaixa(): void

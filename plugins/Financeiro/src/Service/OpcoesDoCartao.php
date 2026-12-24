@@ -19,13 +19,8 @@ final class OpcoesDoCartao
      */
     public function ler(): array
     {
-        $bancos = [];
-        foreach (Banco::cases() as $banco) {
-            $bancos[$banco->value] = $banco->rotulo();
-        }
-
         return [
-            'bancos' => $bancos,
+            'bancos' => Banco::opcoes(),
             'dias' => array_combine(range(1, 31), array_map('strval', range(1, 31))),
             'contasPagamento' => $this->fetchTable('Financeiro.Contas')->find('comSaldo')
                 ->find('list', valueField: 'nome')

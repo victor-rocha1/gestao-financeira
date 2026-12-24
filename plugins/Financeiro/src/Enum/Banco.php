@@ -34,4 +34,19 @@ enum Banco: string
             null => 'principal',
         };
     }
+
+    /**
+     * Para os selects: valor => nome.
+     *
+     * @return array<string, string>
+     */
+    public static function opcoes(): array
+    {
+        $opcoes = [];
+        foreach (self::cases() as $banco) {
+            $opcoes[$banco->value] = $banco->rotulo();
+        }
+
+        return $opcoes;
+    }
 }

@@ -109,6 +109,43 @@ final class AberturaForm
         return ['valores' => $erros === [] ? $valores : [], 'erros' => $erros];
     }
 
+    /**
+     * O valor do item novo, no bloco de adicionar: o saldo (passos 1 e 5) ou o dinheiro da pessoa (2).
+     *
+     * @param array<string, mixed> $dados
+     * @return array{valor: int, erros: array<string, string>}
+     */
+    public static function novo(array $dados): array
+    {
+        $soma = 0;
+        $erros = [];
+        foreach (['novo_saldo', 'novo_valor'] as $campo) {
+            $valor = self::valor($dados[$campo] ?? '');
+            if ($valor === null) {
+                $erros[$campo] = self::ERRO;
+            }
+            $soma += (int)$valor;
+        }
+
+        return ['valor' => $soma, 'erros' => $erros];
+    }
+
+    /**
+     * Se o bloco de adicionar foi preenchido, mesmo que a pessoa siga sem apertar "Adicionar".
+     *
+     * @param array<string, mixed> $dados
+     */
+    public static function temNovo(array $dados): bool
+    {
+        foreach (['corrigindo', 'nome', 'novo_saldo', 'novo_valor', 'limite', 'valor'] as $campo) {
+            if (is_string($dados[$campo] ?? null) && trim($dados[$campo]) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static function valor(mixed $texto): ?int
     {
         if (!is_string($texto)) {

@@ -24,6 +24,7 @@ use Financeiro\Form\AplicacaoForm;
 use Financeiro\Form\SaldoDoInvestimentoForm;
 use Financeiro\Model\Entity\Investimento;
 use Financeiro\Service\ListaDeInvestimentos;
+use Financeiro\Service\OpcoesDoInvestimento;
 use Financeiro\Service\SaldosDasContas;
 
 /**
@@ -462,27 +463,6 @@ class InvestimentosController extends AppController
      */
     private function formulario(Investimento $investimento, string $titulo, ?string $chave): void
     {
-        $bancos = [];
-        foreach (Banco::cases() as $banco) {
-            $bancos[$banco->value] = $banco->rotulo();
-        }
-        $objetivos = $this->fetchTable('Financeiro.Categorias')->find('list', valueField: 'nome')
-            ->where(['Categorias.grupo' => 'objetivo', 'Categorias.arquivada_em IS' => null])
-            ->orderBy(['Categorias.ordem' => 'ASC', 'Categorias.id' => 'ASC'])
-            ->toArray();
-        // O objetivo arquivado continua no select da aplicação que já o usa: salvar não o perde.
-        $atual = $investimento->objetivo;
-        if ($atual !== null && !isset($objetivos[$atual->id])) {
-            $objetivos[$atual->id] = $atual->nome . ' (arquivado)';
-        }
-        $pessoas = $this->fetchTable('Financeiro.Contas')->find('list', valueField: 'nome')
-            ->where(['Contas.tipo' => TipoConta::Pessoa->value, 'Contas.arquivada_em IS' => null])
-            ->orderBy(['Contas.id' => 'ASC'])
-            ->toArray();
-        $dona = $investimento->pessoa;
-        if ($dona !== null && !isset($pessoas[$dona->id])) {
-            $pessoas[$dona->id] = $dona->nome . ' (arquivada)';
-        }
         $this->set([
             'titulo' => $titulo,
             'secao' => 'investimentos',
@@ -490,18 +470,12 @@ class InvestimentosController extends AppController
             'investimento' => $investimento,
             'chave' => $chave,
             'hoje' => Date::today(),
-            'bancos' => $bancos,
-            'tipos' => TipoInvestimento::opcoes(),
-            'resgates' => ResgateInvestimento::opcoes(),
-            'objetivos' => $objetivos,
-            'pessoas' => $pessoas,
-            'umaPessoa' => $this->umaPessoa(),
             'parteTravada' => !$investimento->isNew() && $this->cadastrar()->temRegistros($investimento),
             'contasOrigem' => $this->fetchTable('Financeiro.Contas')->find('comSaldo')
                 ->find('list', valueField: 'nome')
                 ->orderBy(['Contas.id' => 'ASC'])
                 ->toArray(),
-        ]);
+        ] + (new OpcoesDoInvestimento())->ler($investimento));
         $this->viewBuilder()->setTemplate('formulario');
     }
 }

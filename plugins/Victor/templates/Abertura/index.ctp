@@ -1,7 +1,8 @@
 <?php
 /**
  * Abertura (HU-14 e HU-32; Figma: Co-abertura- e Ce-abertura-): o passo atual, o quadro do
- * patrimônio inicial e os 7 passos. Travada, mostra o Reabrir no lugar dos campos.
+ * patrimônio inicial e os 7 passos. Tudo se cadastra, corrige e tira dentro do passo, sem sair
+ * daqui. Travada, mostra o Reabrir no lugar dos campos.
  *
  * @var \App\View\AppView $this
  * @var int $passo
@@ -14,12 +15,16 @@
  * @var \Financeiro\Form\CompraDaAberturaForm $compra
  * @var string $chave A chave do envio da compra parcelada.
  * @var list<\Financeiro\Model\Entity\Recorrencia> $recorrencias Contas fixas e assinaturas em vigor.
+ * @var array{item: \Cake\Datasource\EntityInterface, corrigindo: int|null, campos: array<string, mixed>}|null $adicionar
+ *   O bloco de adicionar do passo. Nulo no 4, no 7 e com a Abertura travada.
+ * @var bool $pedidoDoTipo O tipo da conta fixa veio no endereço: o bloco já abre.
  * @var array<string, string> $erros Pelo nome do campo.
  * @var array<string, mixed> $textos O que foi enviado, para mostrar de novo no erro.
  * @var callable $campo Centavos => texto do campo ("1.234,56", vazio se zero).
  */
 use App\Apoio\Formatador;
 use Financeiro\Action\GravarLancamento;
+use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoRecorrencia;
 use Financeiro\Service\CicloDoCartao;
 
@@ -54,21 +59,65 @@ $dinheiro = function (string $nome, string $rotulo, string $enviado, int $guarda
 
     return $html . '</div>';
 };
+// O primeiro botão do formulário é o do Enter: guarda e fica no passo. Sem ele, o Enter
+// apertaria o "Continuar depois".
+$botaoDoEnter = '<button type="submit" class="sr-only" name="adicionar" value="se-preenchido" tabindex="-1" aria-hidden="true">Guardar</button>';
 $acoes = '<div class="abertura__acoes">'
     . $botao(['texto' => 'Continuar depois', 'variacao' => 'secundario', 'tipo' => 'submit', 'atributos' => ['name' => 'depois', 'value' => '1']])
     . $botao(['texto' => 'Salvar e continuar', 'tipo' => 'submit'])
     . '</div>';
-// O formulário do passo: só seguir (4 e 6) ou com os campos.
-$formulario = fn(string $campos = ''): string => $this->Form->create(null, [
+// O formulário do passo: só seguir (4) ou com os campos e o bloco de adicionar.
+$formulario = fn(string $campos = ''): string => $this->Form->create($adicionar['item'] ?? null, [
     'url' => $abertura . '/' . $passo,
     'class' => 'abertura__formulario',
     'novalidate' => true,
     'x-data' => 'abertura',
-]) . $campos . $acoes . $this->Form->end();
+]) . $botaoDoEnter . $campos . $acoes . $this->Form->end();
+// O bloco de adicionar (ou corrigir) do passo, dentro do formulário dele.
+$blocoDeAdicionar = function (string $titulo, string $campos, bool $aberto) use ($adicionar, $botao, $abertura, $passo, $textos, $erros, $pedidoDoTipo): string {
+    if ($adicionar === null) {
+        return '';
+    }
+    $corrigindo = $adicionar['corrigindo'];
+    $preenchido = false;
+    foreach (['nome', 'novo_saldo', 'novo_valor'] as $campo) {
+        $preenchido = $preenchido || trim((string)($textos[$campo] ?? '')) !== '';
+    }
+    $aberto = $aberto || $corrigindo !== null || $preenchido || $pedidoDoTipo || $adicionar['item']->hasErrors()
+        || isset($erros['novo_saldo']) || isset($erros['novo_valor']);
+    if ($corrigindo !== null) {
+        $titulo = 'Corrigir ' . ($adicionar['item']->get('nome') ?? '');
+    }
+
+    return '<details class="abertura__adicionar" id="adicionar"' . ($aberto ? ' open' : '') . '>'
+        . '<summary class="abertura__abrir">' . $this->element('icone', ['nome' => $corrigindo !== null ? 'pencil-simple' : 'plus']) . '<span>' . h($titulo) . '</span></summary>'
+        . '<div class="formulario">'
+        . ($corrigindo !== null ? '<input type="hidden" name="corrigindo" value="' . $corrigindo . '">' : '')
+        . $campos
+        . '<div class="formulario__acoes">'
+        . $botao(['texto' => $corrigindo !== null ? 'Salvar correção' : 'Adicionar', 'icone' => 'check', 'variacao' => 'secundario', 'tipo' => 'submit', 'atributos' => ['name' => 'adicionar', 'value' => '1']])
+        . ($corrigindo !== null ? $botao(['texto' => 'Cancelar', 'variacao' => 'discreto', 'url' => $abertura . '/' . $passo]) : '')
+        . '</div></div></details>';
+};
+// Os campos do cadastro são montados antes do formulário do passo: o create() dá a eles os
+// valores e os erros do item, e o formulário de verdade abre depois, com o mesmo item.
+$camposDoNovo = function (string $elemento, array $dados) use ($adicionar): string {
+    $this->Form->create($adicionar['item']);
+    $campos = $this->element($elemento, $dados);
+    $this->Form->end();
+
+    return $campos;
+};
+// Corrigir e Tirar de um item: são botões do formulário, então guardam o que já foi digitado.
+$acoesDoItem = fn(int $id, string $nome): string => '<div class="abertura__item-acoes">'
+    . $botao(['texto' => 'Corrigir', 'icone' => 'pencil-simple', 'variacao' => 'discreto', 'tipo' => 'submit', 'atributos' => ['name' => 'corrigir', 'value' => (string)$id, 'aria-label' => 'Corrigir ' . $nome]])
+    . $botao(['texto' => 'Tirar', 'icone' => 'trash', 'variacao' => 'discreto', 'tipo' => 'submit', 'atributos' => ['name' => 'tirar', 'value' => (string)$id, 'aria-label' => 'Tirar ' . $nome . ' da Abertura']])
+    . '</div>';
+$itemDoPasso = fn(string $conteudo, int $id, string $nome): string => '<div class="abertura__item">' . $conteudo . $acoesDoItem($id, $nome) . '</div>';
 $enviado = fn(string $grupo, int|string ...$chaves): string => (string)array_reduce(
     $chaves,
     fn($nivel, int|string $chave) => is_array($nivel) ? ($nivel[$chave] ?? '') : '',
-    $textos[$grupo] ?? [],
+    $textos[$grupo] ?? '',
 );
 $vazio = fn(string $titulo, string $texto, string $acao, string $url): string => $this->element('estado_vazio', [
     'titulo' => $titulo,
@@ -103,8 +152,8 @@ foreach ($investimentos as $investimento) {
 
 $passos = [
     1 => ['titulo' => 'Contas e saldos', 'descricao' => $feito > 1 ? $moeda($posicao['totalContas']) : 'A preencher'],
-    2 => ['titulo' => 'Reservas e terceiros', 'descricao' => $feito > 2
-        ? ($posicao['totalTerceiros'] > 0 ? $moeda($posicao['totalTerceiros']) . ' de terceiros' : 'Nada a separar')
+    2 => ['titulo' => 'Dinheiro de outras pessoas', 'descricao' => $feito > 2
+        ? ($posicao['totalTerceiros'] > 0 ? $moeda($posicao['totalTerceiros']) . ' de outras pessoas' : 'Nada a separar')
         : 'A preencher'],
     3 => ['titulo' => 'Cartões', 'descricao' => $feito > 3 ? ($semFatura > 0 ? $moeda($semFatura) . ' em faturas' : 'Sem fatura') : 'A preencher'],
     4 => ['titulo' => 'Parcelas em andamento', 'descricao' => $feito > 4
@@ -116,7 +165,7 @@ $passos = [
 ];
 $titulos = [
     1 => 'contas e saldos',
-    2 => 'reservas e terceiros',
+    2 => 'dinheiro de outras pessoas',
     3 => 'cartões',
     4 => 'parcelas em andamento',
     5 => 'investimentos',
@@ -148,73 +197,87 @@ $titulos = [
         <?php endif; ?>
 
         <?php if ($passo === 1) : ?>
-            <p class="abertura__texto">Informe quanto cada conta tinha no fim de 31 de dezembro de 2026, como o banco mostra, contando o dinheiro de outras pessoas guardado nela. Entra como saldo inicial, não como receita.</p>
-            <?php if ($contas === []) : ?>
-                <?= $vazio('Cadastre suas contas antes.', 'Os bancos e a carteira aparecem aqui para receber o saldo.', 'Cadastrar conta', '/pessoal/contas-bancarias/nova') ?>
-            <?php elseif (!$travada) : ?>
+            <p class="abertura__texto">Onde o seu dinheiro estava em 31 de dezembro de 2026. Adicione cada banco e a carteira, com o saldo que o banco mostrava nesse dia. O que você cadastrar aqui já aparece no resto do sistema.</p>
+            <p class="abertura__nota">Cartão de crédito entra no passo 3, e dinheiro aplicado (CDB, porquinho, ações), no passo 5.</p>
+            <?php if (!$travada) : ?>
                 <?php
                 $campos = '';
                 foreach ($contas as $conta) {
-                    $campos .= $dinheiro("saldos[{$conta->id}]", $conta->nome, $enviado('saldos', $conta->id), $posicao['saldos'][$conta->id] ?? 0);
+                    $campos .= $itemDoPasso(
+                        $dinheiro("saldos[{$conta->id}]", $conta->nome . ' (' . TipoConta::from($conta->tipo)->aposto() . ')', $enviado('saldos', $conta->id), $posicao['saldos'][$conta->id] ?? 0),
+                        $conta->id,
+                        $conta->nome,
+                    );
                 }
+                $novo = $camposDoNovo('campos_conta', $adicionar['campos']);
+                if ($adicionar['corrigindo'] === null) {
+                    $novo .= $dinheiro('novo_saldo', 'Quanto tinha em 31/12/2026', $enviado('novo_saldo'), 0);
+                }
+                $campos .= $blocoDeAdicionar($contas === [] ? 'Adicionar a primeira conta' : 'Adicionar outra conta', $novo, $contas === []);
                 ?>
                 <?= $formulario($campos) ?>
             <?php endif; ?>
 
         <?php elseif ($passo === 2) : ?>
-            <p class="abertura__texto">Do saldo de cada conta, quanto era de outra pessoa guardado com você. Sai do seu patrimônio e fica na conta dela. As reservas (dinheiro seu separado para um fim) você cria em Contas bancárias.</p>
-            <?php
-            $comSaldo = array_values(array_filter($contas, fn($conta): bool => ($posicao['saldos'][$conta->id] ?? 0) > 0));
-            $campos = '';
-            if ($pessoas === []) {
-                $campos = '<p class="abertura__texto">Nenhuma pessoa cadastrada. Se você guarda dinheiro de alguém, cadastre a pessoa em <a href="'
-                    . h($this->Url->build('/pessoal/contas-bancarias/nova')) . '">Contas bancárias</a>. Se não, é só salvar.</p>';
-            } elseif ($comSaldo === []) {
-                $campos = '<p class="abertura__texto">Nenhuma conta com saldo. Informe os saldos no <a href="'
-                    . h($this->Url->build($abertura . '/1')) . '">passo 1</a> antes.</p>';
-            } else {
+            <p class="abertura__texto">Só para quem guarda dinheiro de alguém, como o da mãe. Ele está dentro do saldo do seu banco, mas não é seu: aqui você diz quanto é, e ele sai do seu patrimônio. Se não é o seu caso, é só salvar e continuar.</p>
+            <?php if (!$travada) : ?>
+                <?php
+                $comSaldo = array_values(array_filter($contas, fn($conta): bool => ($posicao['saldos'][$conta->id] ?? 0) > 0));
+                $campos = '';
+                if ($comSaldo === []) {
+                    $campos .= '<p class="abertura__nota">Nenhuma conta com saldo. Informe os saldos no <a href="'
+                        . h($this->Url->build($abertura . '/1')) . '">passo 1</a> antes.</p>';
+                }
                 foreach ($pessoas as $pessoa) {
-                    $campos .= '<fieldset class="abertura__pessoa"><legend class="abertura__subtitulo">De ' . h($pessoa->nome) . '</legend>';
+                    $valores = '<fieldset class="abertura__pessoa"><legend class="abertura__subtitulo">De ' . h($pessoa->nome) . '</legend>';
                     foreach ($comSaldo as $conta) {
-                        $campos .= $dinheiro(
+                        $valores .= $dinheiro(
                             "terceiros[{$pessoa->id}][{$conta->id}]",
                             'Guardado em ' . $conta->nome,
                             $enviado('terceiros', $pessoa->id, $conta->id),
                             $posicao['terceiros'][$pessoa->id][$conta->id] ?? 0,
                         );
                     }
-                    $campos .= '</fieldset>';
+                    $campos .= $itemDoPasso($valores . '</fieldset>', $pessoa->id, $pessoa->nome);
                 }
-            }
-            ?>
-            <?= $travada ? '' : $formulario($campos) ?>
+                $novo = $camposDoNovo('campos_conta', $adicionar['campos']);
+                if ($adicionar['corrigindo'] === null) {
+                    $novo .= $dinheiro('novo_valor', 'Quanto era dela em 31/12/2026', $enviado('novo_valor'), 0);
+                }
+                $campos .= $blocoDeAdicionar($pessoas === [] ? 'Adicionar uma pessoa' : 'Adicionar outra pessoa', $novo, false);
+                ?>
+                <?= $formulario($campos) ?>
+            <?php endif; ?>
 
         <?php elseif ($passo === 3) : ?>
-            <p class="abertura__texto">Quanto cada cartão devia em 31/12/2026, sem as parcelas que ainda vão cair (essas entram no passo 4). A fatura fechada é a que já fechou e vence em janeiro; a aberta é a que recebeu as compras depois do último fechamento.</p>
-            <?php if ($cartoes === []) : ?>
-                <?= $vazio('Nenhum cartão cadastrado.', 'Se você tem cartão de crédito, cadastre antes. Se não, é só continuar.', 'Cadastrar cartão', '/pessoal/cartoes/novo') ?>
-            <?php endif; ?>
+            <p class="abertura__texto">O cartão de crédito não guarda dinheiro: ele mostra quanto você deve. Cadastre cada um e informe a dívida dele em 31/12/2026. Se não tem cartão, é só salvar e continuar.</p>
+            <p class="abertura__nota">Informe sem as parcelas que ainda vão cair (essas entram no passo 4). A fatura fechada é a que já fechou e vence em janeiro; a aberta é a que recebeu as compras depois do último fechamento.</p>
             <?php
             $campos = '';
-            foreach ($cartoes as $item) {
-                $cartao = $item['cartao'];
+            foreach ($cartoes as $doCartao) {
+                $cartao = $doCartao['cartao'];
+                $faturas = '';
                 $ciclo = new CicloDoCartao($cartao->dia_fechamento, $cartao->dia_vencimento);
-                $campos .= '<fieldset class="abertura__pessoa"><legend class="abertura__subtitulo">' . h($nomeDoCartao[$cartao->id]) . '</legend>';
-                if ($item['fechada'] !== null) {
-                    $campos .= $dinheiro(
+                $faturas .= '<fieldset class="abertura__pessoa"><legend class="abertura__subtitulo">' . h($nomeDoCartao[$cartao->id]) . '</legend>';
+                if ($doCartao['fechada'] !== null) {
+                    $faturas .= $dinheiro(
                         "cartoes[{$cartao->id}][fechada]",
-                        'Fatura fechada, vence ' . $data($ciclo->vencimento($item['fechada'])),
+                        'Fatura fechada, vence ' . $data($ciclo->vencimento($doCartao['fechada'])),
                         $enviado('cartoes', $cartao->id, 'fechada'),
                         $posicao['cartoes'][$cartao->id]['fechada'] ?? 0,
                     );
                 }
-                $campos .= $dinheiro(
+                $faturas .= $dinheiro(
                     "cartoes[{$cartao->id}][aberta]",
-                    'Fatura aberta, fecha ' . $data($ciclo->fechamento($item['aberta'])),
+                    'Fatura aberta, fecha ' . $data($ciclo->fechamento($doCartao['aberta'])),
                     $enviado('cartoes', $cartao->id, 'aberta'),
                     $posicao['cartoes'][$cartao->id]['aberta'] ?? 0,
                 );
-                $campos .= '</fieldset>';
+                $campos .= $itemDoPasso($faturas . '</fieldset>', $cartao->id, $nomeDoCartao[$cartao->id]);
+            }
+            if ($adicionar !== null) {
+                $novo = $camposDoNovo('Financeiro.campos_cartao', $adicionar['campos']);
+                $campos .= $blocoDeAdicionar($cartoes === [] ? 'Adicionar um cartão' : 'Adicionar outro cartão', $novo, false);
             }
             ?>
             <?= $travada ? '' : $formulario($campos) ?>
@@ -259,7 +322,7 @@ $titulos = [
                 ]) ?>
             <?php endif; ?>
             <?php if ($cartoes === []) : ?>
-                <?= $vazio('Nenhum cartão cadastrado.', 'As compras parceladas ficam num cartão. Sem cartão, é só continuar.', 'Cadastrar cartão', '/pessoal/cartoes/novo') ?>
+                <?= $vazio('Nenhum cartão cadastrado.', 'As compras parceladas ficam num cartão. Sem cartão, é só continuar.', 'Ir para o passo 3', $abertura . '/3') ?>
             <?php elseif (!$travada) : ?>
                 <?= $this->Form->create($compra, ['url' => $abertura . '/compras', 'class' => 'formulario abertura__formulario', 'novalidate' => true, 'x-data' => 'abertura']) ?>
                     <?php $corrigindo = is_numeric($compra->getData('substitui')); ?>
@@ -293,24 +356,22 @@ $titulos = [
             <?= $travada ? '' : $formulario() ?>
 
         <?php elseif ($passo === 5) : ?>
-            <p class="abertura__texto">O saldo de cada aplicação em 31/12/2026, como o banco mostra. O valor aplicado é opcional: com ele, o que rendeu antes de 2027 fica separado do que vai render.</p>
-            <?php if ($investimentos === []) : ?>
-                <?= $vazio('Nenhum investimento cadastrado.', 'Cadastre a reserva e as outras aplicações antes. Sem investimento, é só continuar.', 'Cadastrar investimento', '/pessoal/investimentos/novo') ?>
-            <?php endif; ?>
+            <p class="abertura__texto">O dinheiro aplicado, que não está no saldo da conta: CDB, porquinho, reserva de emergência, ações. Adicione cada um com o saldo que o banco mostrava em 31/12/2026. Se não tem, é só salvar e continuar.</p>
+            <p class="abertura__nota">O valor aplicado é opcional: com ele, o que rendeu antes de 2027 fica separado do que vai render.</p>
             <?php
             $campos = '';
             foreach ($investimentos as $investimento) {
-                $campos .= '<fieldset class="abertura__pessoa"><legend class="abertura__subtitulo">' . h((string)$investimento->conta?->nome) . '</legend>';
+                $dela = '<fieldset class="abertura__pessoa"><legend class="abertura__subtitulo">' . h((string)$investimento->conta?->nome) . '</legend>';
                 if ($investimento->parte_pessoa !== null) {
-                    $campos .= '<p class="abertura__ajuda">' . h($investimento->parte_pessoa . '% desta aplicação é de ' . $investimento->pessoa?->nome . '.') . '</p>';
+                    $dela .= '<p class="abertura__ajuda">' . h($investimento->parte_pessoa . '% desta aplicação é de ' . $investimento->pessoa?->nome . '.') . '</p>';
                 }
-                $campos .= $dinheiro(
+                $dela .= $dinheiro(
                     "investimentos[{$investimento->id}][saldo]",
                     'Saldo em 31/12/2026',
                     $enviado('investimentos', $investimento->id, 'saldo'),
                     $posicao['investimentos'][$investimento->id] ?? 0,
                 );
-                $campos .= $dinheiro(
+                $dela .= $dinheiro(
                     "investimentos[{$investimento->id}][aplicado]",
                     'Quanto você aplicou (opcional)',
                     $enviado('investimentos', $investimento->id, 'aplicado'),
@@ -320,48 +381,57 @@ $titulos = [
                     ? (bool)$investimento->conta?->entra_no_livre
                     : $enviado('investimentos', $investimento->id, 'livre') === '1';
                 $nome = "investimentos[{$investimento->id}][livre]";
-                $campos .= '<input type="hidden" name="' . h($nome) . '" value="0">'
+                $dela .= '<input type="hidden" name="' . h($nome) . '" value="0">'
                     . '<label class="abertura__opcao"><input type="checkbox" name="' . h($nome) . '" value="1"' . ($marcado ? ' checked' : '') . '>'
                     . '<span>Disponível para o dinheiro livre (posso resgatar se precisar)</span></label>';
-                $campos .= '</fieldset>';
+                $campos .= $itemDoPasso($dela . '</fieldset>', $investimento->id, (string)$investimento->conta?->nome);
+            }
+            if ($adicionar !== null) {
+                $novo = $camposDoNovo('campos_investimento', $adicionar['campos']);
+                if ($adicionar['corrigindo'] === null) {
+                    $novo .= $dinheiro('novo_saldo', 'Saldo em 31/12/2026', $enviado('novo_saldo'), 0);
+                }
+                $campos .= $blocoDeAdicionar($investimentos === [] ? 'Adicionar um investimento' : 'Adicionar outro investimento', $novo, false);
             }
             ?>
             <?= $travada ? '' : $formulario($campos) ?>
 
         <?php elseif ($passo === 6) : ?>
-            <p class="abertura__texto">As contas que se repetem todo mês, como aluguel, luz e assinaturas, se cadastram em Contas fixas e aparecem no checklist do Início. Não mudam o patrimônio.</p>
-            <?php if ($recorrencias === []) : ?>
-                <p class="abertura__texto">Nenhuma conta fixa cadastrada ainda.</p>
-            <?php else : ?>
-                <?php
-                $lista = '';
-                foreach ($recorrencias as $recorrencia) {
-                    $tipo = TipoRecorrencia::from((string)$recorrencia->get('tipo'));
-                    $lista .= $this->element('linha', [
-                        'titulo' => (string)$recorrencia->get('nome'),
-                        'descricao' => $tipo->rotulo() . ', todo dia ' . $recorrencia->get('dia_vencimento'),
-                        'icone' => null,
-                        'cor' => 'principal',
-                        'url' => '/pessoal/contas-fixas/' . $recorrencia->id . '/editar',
-                        'tipo' => null,
-                        'valor' => $tipo === TipoRecorrencia::Fatura ? 'Valor da fatura' : $moeda((int)$recorrencia->get('valor_centavos')),
-                        'complemento' => null,
-                        'atributos' => [],
-                    ]);
-                }
-                ?>
-                <?= $this->element('secao', [
+            <p class="abertura__texto">Conta fixa não é conta de banco: é o que se repete todo mês, como aluguel, luz, internet e assinaturas. Elas aparecem no checklist do Início para você conferir o que falta pagar. Não mudam o patrimônio.</p>
+            <?php
+            $campos = '';
+            foreach ($recorrencias as $recorrencia) {
+                $tipo = TipoRecorrencia::from((string)$recorrencia->get('tipo'));
+                $linha = $this->element('linha', [
+                    'titulo' => (string)$recorrencia->get('nome'),
+                    'descricao' => $tipo->rotulo() . ', todo dia ' . $recorrencia->get('dia_vencimento'),
+                    'icone' => null,
+                    'cor' => 'principal',
+                    'url' => null,
+                    'tipo' => null,
+                    'valor' => $tipo === TipoRecorrencia::Fatura ? 'Valor da fatura' : $moeda((int)$recorrencia->get('valor_centavos')),
+                    'complemento' => null,
+                    'atributos' => [],
+                ]);
+                $campos .= $travada ? $linha : $itemDoPasso($linha, $recorrencia->id, (string)$recorrencia->get('nome'));
+            }
+            if ($recorrencias === []) {
+                $campos = '<p class="abertura__nota">Nenhuma conta fixa cadastrada ainda.</p>';
+            } else {
+                $campos = $this->element('secao', [
                     'id' => 'contas-fixas',
                     'titulo' => 'Contas fixas e assinaturas',
                     'descricao' => $cadastradas . ($cadastradas === 1 ? ' cadastrada' : ' cadastradas'),
                     'complemento' => null,
-                    'conteudo' => $lista,
-                ]) ?>
-            <?php endif; ?>
-            <div class="abertura__acoes">
-                <?= $botao(['texto' => 'Cadastrar conta fixa', 'icone' => 'plus', 'variacao' => 'secundario', 'url' => '/pessoal/contas-fixas/nova']) ?>
-            </div>
-            <?= $travada ? '' : $formulario() ?>
+                    'conteudo' => $campos,
+                ]);
+            }
+            if ($adicionar !== null) {
+                $novo = $camposDoNovo('Financeiro.campos_conta_fixa', $adicionar['campos'] + ['enderecoDoTipo' => $abertura . '/6', 'ancora' => '#adicionar']);
+                $campos .= $blocoDeAdicionar($recorrencias === [] ? 'Adicionar uma conta fixa' : 'Adicionar outra conta fixa', $novo, false);
+            }
+            ?>
+            <?= $travada ? $campos : $formulario($campos) ?>
 
         <?php else : ?>
             <p class="abertura__texto">Confira o patrimônio inicial ao lado. Ao começar, a Abertura trava: os valores de 31/12/2026 só mudam se você reabrir.</p>
