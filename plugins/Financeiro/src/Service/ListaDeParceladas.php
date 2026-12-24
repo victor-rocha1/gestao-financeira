@@ -9,13 +9,14 @@ use Cake\ORM\Query\SelectQuery;
 use Financeiro\Enum\Banco;
 use Financeiro\Enum\CorCategoria;
 use Financeiro\Enum\TipoLancamento;
+use Financeiro\Model\Entity\Cartao;
 
 /**
  * Compras parceladas no cartão (HU-19; Figma: Co-parceladas): o que ainda falta, cada compra
  * com o progresso e quanto as parcelas somam nos meses que vêm.
  *
- * Pela fatura de cada parcela e o mês de hoje: as de faturas anteriores estão pagas; a do mês
- * e as seguintes faltam. Em andamento: parcelada com alguma parcela que falta.
+ * Pela fatura de cada parcela e o mês de hoje: as de faturas anteriores estão pagas, e a do mês
+ * também quando a fatura já foi quitada; as outras faltam. Em andamento: parcelada com alguma parcela que falta.
  */
 final class ListaDeParceladas
 {
@@ -62,6 +63,8 @@ final class ListaDeParceladas
             $porCompra[$lancamento->id]['parcelas'][] = ['mes' => $linha->get('fatura')->get('mes'), 'valor' => -$linha->valor_centavos];
         }
 
+        $faturas = new FaturasDoCartao();
+        $doMesQuitada = array_map(fn(Cartao $cartao): bool => $faturas->quitada($cartao, $mesDeHoje), $cartoes);
         $categorias = $this->fetchTable('Financeiro.Categorias')->find()->all()->indexBy('id')->toArray();
         $lista = new ListaDeCategorias();
         foreach ($porCompra as $id => $compra) {
@@ -70,7 +73,7 @@ final class ListaDeParceladas
             $proxima = null;
             $ate = null;
             foreach ($compra['parcelas'] as $parcela) {
-                if ($parcela['mes']->lessThan($mesDeHoje)) {
+                if ($parcela['mes']->lessThan($mesDeHoje) || ($doMesQuitada[$compra['conta']] && $parcela['mes']->equals($mesDeHoje))) {
                     $pagas++;
                     continue;
                 }

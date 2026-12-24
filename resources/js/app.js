@@ -12,6 +12,7 @@ import gaveta from './componentes/gaveta.js';
 import livreDepois from './componentes/livre-depois.js';
 import movimentarConta from './componentes/movimentar-conta.js';
 import modal from './componentes/modal.js';
+import navegacao from './navegacao.js';
 
 Alpine.data('abertura', abertura);
 Alpine.data('atualizarSaldo', atualizarSaldo);
@@ -28,3 +29,4 @@ Alpine.data('modal', modal);
 camposDeValor();
 window.Alpine = Alpine;
 Alpine.start();
+navegacao();

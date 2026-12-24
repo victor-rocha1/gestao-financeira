@@ -52,6 +52,14 @@ $resumo = $resultado['resumo'];
 // As retiradas de quem guarda dinheiro com você só aparecem na conta onde ele fica (HU-26).
 $retiradasDe = $resultado['retiradasDe'];
 $retiradas = count($retiradasDe) === 1 ? 'Retiradas de ' . $retiradasDe[0] : 'Retiradas de terceiros';
+// Na busca só entra o que foi encontrado: a sobra não diria nada, e o total zerado também não.
+$buscando = $filtros['busca'] !== '';
+$totais = array_values(array_filter([
+    $buscando && $resumo['receitas'] === 0 ? null : ['rotulo' => 'Receitas', 'valor' => $moeda($resumo['receitas'])],
+    $buscando && $resumo['despesas'] === 0 ? null : ['rotulo' => 'Suas despesas', 'valor' => $moeda($resumo['despesas'])],
+    $retiradasDe === [] || ($buscando && $resumo['retiradas'] === 0) ? null : ['rotulo' => $retiradas, 'valor' => $moeda($resumo['retiradas']), 'cor' => 'mae'],
+    $buscando ? null : ['rotulo' => 'Sobra', 'valor' => $moeda($resumo['sobra']), 'cor' => 'principal'],
+]));
 $dias = [];
 foreach ($itens as $item) {
     $dias[$item['data']->format('Y-m-d')][] = $item;
@@ -117,14 +125,12 @@ foreach ($itens as $item) {
                 </ul>
             <?php endif; ?>
         </section>
-    <?php else : ?>
+    <?php elseif ($totais !== []) : ?>
         <section class="movimentacoes__painel" aria-label="Resumo do período">
-            <?= $this->element('resumo', ['itens' => array_values(array_filter([
-                ['rotulo' => 'Receitas', 'valor' => $moeda($resumo['receitas'])],
-                ['rotulo' => 'Suas despesas', 'valor' => $moeda($resumo['despesas'])],
-                $retiradasDe === [] ? null : ['rotulo' => $retiradas, 'valor' => $moeda($resumo['retiradas']), 'cor' => 'mae'],
-                ['rotulo' => 'Sobra', 'valor' => $moeda($resumo['sobra']), 'cor' => 'principal'],
-            ]))]) ?>
+            <?= $this->element('resumo', ['itens' => $totais]) ?>
+            <?php if (!$buscando) : ?>
+                <p class="movimentacoes__nota">Sobra é receitas menos despesas, não o saldo da conta. Investir e pagar a fatura não contam como despesa.</p>
+            <?php endif; ?>
         </section>
     <?php endif; ?>
 

@@ -7,6 +7,7 @@ use App\Apoio\Formatador;
 use Cake\I18n\Date;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Cake\ORM\Query\SelectQuery;
+use Financeiro\Action\GravarLancamento;
 use Financeiro\Enum\Banco;
 use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoLancamento;
@@ -30,7 +31,7 @@ final class Relatorio
     /**
      * @return array{
      *     mes: \Cake\I18n\Date,
-     *     anterior: \Cake\I18n\Date,
+     *     anterior: \Cake\I18n\Date|null,
      *     vazio: bool,
      *     receitas: int,
      *     despesas: int,
@@ -39,12 +40,14 @@ final class Relatorio
      *     pagamento: array{conta: int, cartoes: list<array{nome: string, cor: string, valor: int}>},
      *     categorias: list<array{categoria: \Financeiro\Model\Entity\Categoria, valor: int, anterior: int}>,
      *     maior: int,
-     *     ajuste: int
+     *     ajuste: int,
+     *     fora: array{faturas: int, investido: int}
      * }
      *
      * `meses` vai de janeiro até o mês. `categorias`: as que gastaram no mês ou no anterior, da
-     * maior para a menor; `maior` é a escala dos medidores. `ajuste`: o quanto os ajustes de
-     * saldo mudaram as contas no mês.
+     * maior para a menor; `maior` é a escala dos medidores. `anterior` é nulo no primeiro mês do
+     * sistema, que não tem com o que comparar. `ajuste`: o quanto os ajustes de
+     * saldo mudaram as contas no mês. `fora`: o que mexeu no saldo sem ser receita nem despesa.
      */
     public function doMes(Date $mes): array
     {
@@ -67,7 +70,7 @@ final class Relatorio
 
         return [
             'mes' => $mes,
-            'anterior' => $anterior,
+            'anterior' => $anterior->lessThan(new Date(GravarLancamento::INICIO)) ? null : $anterior,
             'vazio' => $doMes['receitas'] === 0 && $doMes['despesas'] === 0 && $ajuste === 0 && array_filter(array_column($itens, 'valor')) === [],
             'receitas' => $doMes['receitas'],
             'despesas' => $doMes['despesas'],
@@ -77,6 +80,7 @@ final class Relatorio
             'categorias' => $itens,
             'maior' => max([0, ...array_column($itens, 'valor'), ...array_column($itens, 'anterior')]),
             'ajuste' => $ajuste,
+            'fora' => $this->fora($mes, $mes->lastOfMonth()),
         ];
     }
 
@@ -93,7 +97,8 @@ final class Relatorio
      *     meses: list<array{mes: \Cake\I18n\Date, receitas: int, despesas: int}>,
      *     emAndamento: \Cake\I18n\Date|null,
      *     categorias: list<array{categoria: \Financeiro\Model\Entity\Categoria, valor: int, porcentagem: int}>,
-     *     maior: int
+     *     maior: int,
+     *     fora: array{faturas: int, investido: int}
      * }
      *
      * `emAndamento`: o mês de hoje, quando o ano é o de hoje.
@@ -134,6 +139,7 @@ final class Relatorio
             'emAndamento' => $ano === $this->hoje->year ? $this->hoje->firstOfMonth() : null,
             'categorias' => $itens,
             'maior' => max([0, ...array_column($itens, 'valor')]),
+            'fora' => $this->fora(new Date("$ano-01-01"), new Date("$ano-12-31")),
         ];
     }
 
@@ -239,6 +245,25 @@ final class Relatorio
     }
 
     /**
+     * O que o "sobrou" é, e o que saiu da conta sem entrar nele, para não parecer o saldo.
+     *
+     * @param array{faturas: int, investido: int} $fora De doMes() ou doAno().
+     */
+    public static function explicacao(array $fora): string
+    {
+        $partes = [];
+        if ($fora['faturas'] > 0) {
+            $partes[] = Formatador::formatarMoeda($fora['faturas']) . ' de fatura, que já contaram no mês da compra';
+        }
+        if ($fora['investido'] > 0) {
+            $partes[] = Formatador::formatarMoeda($fora['investido']) . ' investidos, que continuam seus';
+        }
+
+        return 'É o que recebeu menos o que gastou, não o saldo da conta.'
+            . ($partes === [] ? '' : ' Também saíram da conta ' . implode(', e ', $partes) . '.');
+    }
+
+    /**
      * "Sobrou dinheiro no fim do mês?". Mês sem receita nem despesa não conta.
      *
      * @param list<array{mes: \Cake\I18n\Date, receitas: int, despesas: int}> $meses
@@ -283,23 +308,29 @@ final class Relatorio
 
     /**
      * "Como paguei?": o gasto do mês direto da conta e no crédito de cada cartão. O lançamento
-     * com linha numa conta de cartão (compra e juros da fatura) conta no cartão.
+     * com linha numa conta de cartão (compra e juros da fatura) conta no cartão. `categorias` divide
+     * só o que saiu da conta, pela categoria principal, da maior para a menor.
      *
-     * @return array{conta: int, cartoes: list<array{nome: string, cor: string, valor: int}>}
+     * @return array{conta: int, categorias: list<array{nome: string, icone: string|null, cor: string, valor: int}>, cartoes: list<array{nome: string, cor: string, valor: int}>}
      */
     private function pagamento(Date $mes): array
     {
-        $deGasto = $this->fetchTable('Financeiro.Categorias')->find()->where(['Categorias.grupo' => 'gasto'])->all()->extract('id')->toList();
+        /** @var array<int, \Financeiro\Model\Entity\Categoria> $categorias */
+        $categorias = $this->fetchTable('Financeiro.Categorias')->find()->where(['Categorias.grupo' => 'gasto'])->all()->indexBy('id')->toArray();
+        $deGasto = array_keys($categorias);
         $porLancamento = [];
+        $principais = [];
         if ($deGasto !== [] && !$mes->greaterThan($this->hoje)) {
             $linhas = $this->fetchTable('Financeiro.LinhasLancamento')->find()
-                ->select(['lancamento_id', 'valor_centavos'])
+                ->select(['lancamento_id', 'categoria_id', 'valor_centavos'])
                 ->innerJoinWith('Lancamentos', fn(SelectQuery $lancamentos) => $lancamentos->where(['Lancamentos.deleted_at IS' => null]))
                 ->where(['LinhasLancamento.categoria_id IN' => $deGasto, 'LinhasLancamento.competencia' => $mes])
                 ->disableHydration()
                 ->all();
             foreach ($linhas as $linha) {
                 $porLancamento[(int)$linha['lancamento_id']] = ($porLancamento[(int)$linha['lancamento_id']] ?? 0) + (int)$linha['valor_centavos'];
+                $principal = $categorias[(int)$linha['categoria_id']]->categoria_pai_id ?? (int)$linha['categoria_id'];
+                $principais[(int)$linha['lancamento_id']][$principal] = ($principais[(int)$linha['lancamento_id']][$principal] ?? 0) + (int)$linha['valor_centavos'];
             }
         }
         /** @var array<int, \Financeiro\Model\Entity\Conta> $cartoes */
@@ -317,13 +348,23 @@ final class Relatorio
         }
 
         $conta = 0;
+        $porCategoria = [];
         $porCartao = [];
         foreach ($porLancamento as $lancamento => $valor) {
             if (isset($cartaoDe[$lancamento])) {
                 $porCartao[$cartaoDe[$lancamento]] = ($porCartao[$cartaoDe[$lancamento]] ?? 0) + $valor;
             } else {
                 $conta += $valor;
+                foreach ($principais[$lancamento] as $id => $parte) {
+                    $porCategoria[$id] = ($porCategoria[$id] ?? 0) + $parte;
+                }
             }
+        }
+        arsort($porCategoria);
+        $aparencia = new ListaDeCategorias();
+        $daConta = [];
+        foreach ($porCategoria as $id => $valor) {
+            $daConta[] = ['nome' => (string)$categorias[$id]->nome, 'valor' => $valor] + $aparencia->aparencia($categorias[$id]);
         }
         arsort($porCartao);
         // Dois cartões do mesmo banco aparecem pelo nome de cada um, para não ficarem iguais.
@@ -339,7 +380,7 @@ final class Relatorio
             ];
         }
 
-        return ['conta' => $conta, 'cartoes' => $lista];
+        return ['conta' => $conta, 'categorias' => $daConta, 'cartoes' => $lista];
     }
 
     /**
@@ -360,6 +401,42 @@ final class Relatorio
         return -(int)$query->select(['soma' => $query->func()->sum('LinhasLancamento.valor_centavos')])
             ->disableHydration()
             ->first()['soma'];
+    }
+
+    /**
+     * O dinheiro seu que saiu das contas no período sem ser despesa: as faturas pagas (as compras
+     * delas já contaram no mês de cada uma) e o que foi aplicado, menos o resgatado.
+     *
+     * @return array{faturas: int, investido: int}
+     */
+    private function fora(Date $inicio, Date $fim): array
+    {
+        $contas = $this->fetchTable('Financeiro.Contas')->find()
+            ->select(['Contas.id'])
+            ->where(['Contas.tipo IN' => [TipoConta::Banco->value, TipoConta::Carteira->value]])
+            ->all()
+            ->extract('id')
+            ->toList();
+        if ($contas === []) {
+            return ['faturas' => 0, 'investido' => 0];
+        }
+        $soma = function (TipoLancamento ...$tipos) use ($inicio, $fim, $contas): int {
+            $query = $this->fetchTable('Financeiro.LinhasLancamento')->find()
+                ->innerJoinWith('Lancamentos', fn(SelectQuery $lancamentos) => $lancamentos->where([
+                    'Lancamentos.deleted_at IS' => null,
+                    'Lancamentos.tipo IN' => array_column($tipos, 'value'),
+                    'Lancamentos.data >=' => $inicio,
+                    'Lancamentos.data <=' => $fim,
+                ]))
+                // A linha da pessoa guardada na conta tem o sinal trocado: tira a parte dela.
+                ->where(['OR' => ['LinhasLancamento.conta_id IN' => $contas, 'LinhasLancamento.guardado_em_conta_id IN' => $contas]]);
+
+            return -(int)$query->select(['soma' => $query->func()->sum('LinhasLancamento.valor_centavos')])
+                ->disableHydration()
+                ->first()['soma'];
+        };
+
+        return ['faturas' => $soma(TipoLancamento::PagamentoFatura), 'investido' => $soma(TipoLancamento::Aporte, TipoLancamento::Resgate)];
     }
 
     /**

@@ -9,9 +9,11 @@
  * @var \App\View\AppView $this
  * @var \Financeiro\Model\Entity\Cartao $cartao
  * @var \Cake\I18n\Date $mes O mês de hoje.
- * @var array{limite: int, doMes: int, proximas: int, disponivel: int} $limite
+ * @var array{limite: int, fechadas: int, aberta: int, proximas: int, disponivel: int} $limite
+ * @var \Cake\I18n\Date $aberta O mês da fatura que recebe as compras de hoje.
+ * @var bool $paga A fatura do mês de hoje já foi paga.
  * @var array{total: int, categorias: list<array{nome: string, icone: string|null, cor: string, total: int}>} $compras
- * @var array<int, int> $ano Mês => total da fatura, de janeiro até hoje.
+ * @var array<int, int> $ano Mês => total da fatura, de janeiro até a aberta.
  */
 use App\Apoio\Formatador;
 use Cake\I18n\Date;
@@ -68,6 +70,9 @@ foreach ($ano as $numero => $total) {
                 <div class="cartao-detalhe__dia"><dt>Vence todo dia</dt> <dd><?= $cartao->dia_vencimento ?></dd></div>
             </dl>
             <?= $botao(['texto' => "Ver fatura de $nomeDoMes", 'url' => "$endereco/faturas/" . $mes->format('Y-m')]) ?>
+            <?php if (!$aberta->equals($mes)) : ?>
+                <?= $botao(['texto' => 'Ver fatura aberta, de ' . Formatador::nomeDoMes($aberta), 'variacao' => 'secundario', 'url' => "$endereco/faturas/" . $aberta->format('Y-m')]) ?>
+            <?php endif; ?>
         </section>
     </div>
     <div class="cartao-detalhe__principal">
@@ -75,16 +80,18 @@ foreach ($ano as $numero => $total) {
             'id' => 'limite',
             'titulo' => 'Limite de ' . $moeda($limite['limite']),
             'conteudo' => $this->element('Financeiro.barra_dividida', ['partes' => [
-                ['valor' => $limite['doMes'], 'cor' => $cor],
+                ['valor' => $limite['fechadas'], 'cor' => 'pendentes'],
+                ['valor' => $limite['aberta'], 'cor' => $cor],
                 ['valor' => $limite['proximas'], 'cor' => 'reservas'],
                 ['valor' => max(0, $limite['disponivel']), 'cor' => 'vazia'],
             ]]) . $this->element('resumo', ['itens' => [
-                ['rotulo' => "Fatura de $nomeDoMes", 'valor' => $moeda($limite['doMes'])],
+                ...($limite['fechadas'] > 0 ? [['rotulo' => 'Faturas fechadas, a pagar', 'valor' => $moeda($limite['fechadas'])]] : []),
+                ['rotulo' => 'Fatura de ' . Formatador::nomeDoMes($aberta) . ', aberta', 'valor' => $moeda($limite['aberta'])],
                 ['rotulo' => 'Próximas faturas', 'valor' => $moeda($limite['proximas'])],
                 ['rotulo' => 'Disponível', 'valor' => $moeda($limite['disponivel'])],
             ]]),
             'complemento' => null,
-            'descricao' => null,
+            'descricao' => $paga ? "A fatura de $nomeDoMes, de " . $moeda($ano[$mes->month]) . ', já está paga e não ocupa mais o limite.' : null,
         ]) ?>
         <?= $this->element('secao', [
             'id' => 'categorias',

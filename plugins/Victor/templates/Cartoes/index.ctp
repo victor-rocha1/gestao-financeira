@@ -14,6 +14,7 @@
  * @var array<\Financeiro\Model\Entity\Cartao> $arquivados
  */
 use App\Apoio\Formatador;
+use Financeiro\Service\FaturasDoCartao;
 
 $lista = '/pessoal/cartoes';
 $nomeDoMes = Formatador::nomeDoMes($mes);
@@ -80,7 +81,7 @@ $this->end();
                         <?php foreach ($painel['faturas'] as $fatura) : ?>
                             <a class="cartao-painel__fatura" href="<?= h($this->Url->build("$lista/{$cartao->id}/faturas/" . $fatura['mes']->format('Y-m'))) ?>">
                                 <span class="cartao-painel__fatura-texto">
-                                    <span class="cartao-painel__fatura-nome">Fatura de <?= h(Formatador::nomeDoMes($fatura['mes'])) ?>, vence em <?= h(Formatador::formatarData($fatura['vence_em'])) ?></span>
+                                    <span class="cartao-painel__fatura-nome">Fatura de <?= h(Formatador::nomeDoMes($fatura['mes'])) ?>, <?= h(FaturasDoCartao::vencimento($fatura['situacao'])) ?> <?= h(Formatador::formatarData($fatura['vence_em'])) ?></span>
                                     <span class="cartao-painel__fatura-valor"><?= h(Formatador::formatarMoeda($fatura['total'])) ?></span>
                                 </span>
                                 <?= $this->element('Victor.situacao_fatura', ['situacao' => $fatura['situacao']]) ?>

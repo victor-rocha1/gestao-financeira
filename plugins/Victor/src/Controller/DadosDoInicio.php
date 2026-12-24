@@ -58,8 +58,8 @@ trait DadosDoInicio
             return [
                 'abertura' => false,
                 'erro' => false,
-                // Dos passos 3 ao 7 o Início já funciona, mas lembra que falta terminar.
-                'passoDaAbertura' => $abertura['travada'] ? null : min(7, $abertura['passo']),
+                // Do passo 3 em diante o Início já funciona, mas lembra que falta terminar.
+                'passoDaAbertura' => $abertura['travada'] ? null : min(PosicaoDeAbertura::PASSOS, $abertura['passo']),
                 'hoje' => $hoje,
                 'livre' => (new CalculadoraDinheiroLivre())->ler(
                     $hoje,

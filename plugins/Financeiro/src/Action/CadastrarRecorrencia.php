@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Financeiro\Action;
 
 use App\Apoio\Dinheiro;
+use Cake\Datasource\Exception\RecordNotFoundException;
 use Cake\I18n\Date;
 use Cake\ORM\Locator\LocatorAwareTrait;
 use Financeiro\Enum\TipoRecorrencia;
@@ -71,6 +72,28 @@ final class CadastrarRecorrencia
         $recorrencia = $this->recorrencias()->patchEntity($recorrencia, $this->preparar($tipo, $dados) + $periodo + ['tipo' => $tipo->value]);
 
         return $this->gravar($this->conferirPeriodo($recorrencia, $erros, $dados), $dados);
+    }
+
+    /**
+     * Só quanto guardar por mês num investimento, pelo Definir tetos do Orçamento.
+     *
+     * @throws \Cake\Datasource\Exception\RecordNotFoundException De outro tipo ou de outro perfil.
+     */
+    public function definirQuantoGuardar(int $id, mixed $valor): Recorrencia
+    {
+        $recorrencia = $this->buscar($id);
+        if ($recorrencia->get('tipo') !== TipoRecorrencia::Aplicacao->value) {
+            throw new RecordNotFoundException('Aplicação não encontrada.');
+        }
+        $centavos = is_string($valor) ? Dinheiro::deTexto($valor) : null;
+        if ($centavos === null || $centavos <= 0) {
+            return $recorrencia->setError('valor', ['Informe um valor maior que zero. Para parar de guardar, encerre em Contas fixas.']);
+        }
+        $recorrencia->set('valor_centavos', $centavos);
+        // O investimento não muda, então as regras dele não se conferem.
+        $this->recorrencias()->saveOrFail($recorrencia, ['checkRules' => false]);
+
+        return $recorrencia;
     }
 
     /**

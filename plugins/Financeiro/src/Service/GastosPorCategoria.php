@@ -11,7 +11,7 @@ use Cake\ORM\Query\SelectQuery;
  * O gasto de cada categoria principal, mês a mês, no perfil aberto (HU-28; os relatórios
  * reusam). Conta pela competência (a parcela no mês dela, D1), só as linhas de categoria de
  * gasto, sem lançamento excluído e sem competência depois de hoje. A subcategoria soma na
- * principal. É a mesma regra das despesas de Movimentações.
+ * principal, menos quando se pede cada uma (`cadaUma`), para o limite dela. É a mesma regra das despesas de Movimentações.
  */
 final class GastosPorCategoria
 {
@@ -22,13 +22,13 @@ final class GastosPorCategoria
     }
 
     /**
-     * @return array<int, array<string, int>> Principal => "AAAA-MM" => centavos. Sem gasto, fora.
+     * @return array<int, array<string, int>> Principal (ou cada categoria) => "AAAA-MM" => centavos. Sem gasto, fora.
      */
-    public function porMes(Date $inicio, Date $fim): array
+    public function porMes(Date $inicio, Date $fim, bool $cadaUma = false): array
     {
         $principalDe = [];
         foreach ($this->fetchTable('Financeiro.Categorias')->find()->where(['Categorias.grupo' => 'gasto'])->all() as $categoria) {
-            $principalDe[$categoria->id] = $categoria->categoria_pai_id ?? $categoria->id;
+            $principalDe[$categoria->id] = $cadaUma ? $categoria->id : ($categoria->categoria_pai_id ?? $categoria->id);
         }
         if ($principalDe === []) {
             return [];

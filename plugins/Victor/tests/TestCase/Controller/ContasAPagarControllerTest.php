@@ -123,6 +123,18 @@ class ContasAPagarControllerTest extends TestCase
         $this->assertStringNotContainsString('Atrasada', $this->pagina());
     }
 
+    public function testComACategoriaArquivadaAvisaENaoGrava(): void
+    {
+        $id = $this->conta('Condomínio', 10, 48000);
+        $this->conexao->update('categorias', ['arquivada_em' => '2027-05-03 10:00:00'], ['id' => $this->ids['categoria_refeicao']]);
+
+        $this->post("/pessoal/contas-a-pagar/$id/pagar", ['chave_envio' => self::chave(6), 'conta_id' => (string)$this->ids['conta_inter'], 'data' => '2027-05-14']);
+
+        $this->assertResponseOk();
+        $this->assertStringContainsString('A categoria desta conta está arquivada', $this->pagina());
+        $this->assertSame(0, $this->contar('lancamentos'));
+    }
+
     public function testDuploToqueGravaUmaVez(): void
     {
         $id = $this->conta('Internet', 15, 11990);
@@ -337,6 +349,54 @@ class ContasAPagarControllerTest extends TestCase
 
         $this->assertRedirect('/pessoal');
         $this->assertNull($this->_requestSession->read('Flash.flash.1'));
+    }
+
+    public function testFaturaPagaVaiParaPagasEAProximaApareceForaDoTotal(): void
+    {
+        $pessoal = $this->ids['perfil_pessoal'];
+        $conta = $this->inserir('contas', ['perfil_id' => $pessoal, 'tipo' => 'cartao', 'nome' => 'Cartão Inter', 'banco' => 'inter']);
+        $cartao = $this->inserir('cartoes', [
+            'perfil_id' => $pessoal, 'conta_id' => $conta, 'limite_centavos' => 500000,
+            'dia_fechamento' => 8, 'dia_vencimento' => 16, 'conta_pagamento_id' => $this->ids['conta_inter'],
+        ]);
+        $faturas = [];
+        foreach (['05', '06'] as $mes) {
+            $faturas[$mes] = $this->inserir('faturas', ['perfil_id' => $pessoal, 'cartao_id' => $cartao, 'mes' => "2027-$mes-01", 'fecha_em' => "2027-$mes-08", 'vence_em' => "2027-$mes-16"]);
+        }
+        PerfilAberto::definir($pessoal);
+        $gravar = new GravarLancamento(new Date('2027-05-14'), $this->ids['usuario']);
+        foreach ([['2027-05-02', '05', 90000], ['2027-05-10', '06', 7000]] as $i => [$data, $mes, $valor]) {
+            $gravar->criar([
+                'chave_envio' => self::chave(60 + $i), 'tipo' => 'compra_cartao', 'data' => $data, 'parcelas' => 1, 'valor_total_centavos' => $valor,
+                'linhas' => [
+                    ['categoria_id' => $this->ids['categoria_refeicao'], 'valor_centavos' => $valor, 'competencia' => '2027-05-01'],
+                    ['conta_id' => $conta, 'valor_centavos' => -$valor, 'fatura_id' => $faturas[$mes]],
+                ],
+            ]);
+        }
+        $gravar->criar([
+            'chave_envio' => self::chave(62), 'tipo' => 'pagamento_fatura', 'data' => '2027-05-12', 'valor_total_centavos' => 90000,
+            'linhas' => [
+                ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => -90000],
+                ['conta_id' => $conta, 'valor_centavos' => 90000, 'fatura_id' => $faturas['05']],
+            ],
+        ]);
+        PerfilAberto::limpar();
+
+        $this->get('/pessoal/contas-a-pagar');
+
+        $html = $this->pagina();
+        $linhas = fn(string $xpath): array => array_map(fn(string $texto): string => trim((string)preg_replace('/\s+/u', ' ', $texto)), $this->textos($html, $xpath));
+        $this->assertStringContainsString('Nada a pagar neste mês', $html);
+        $this->assertStringContainsString('Pagas, R$ 900,00', $html);
+        $this->assertSame(
+            ['Fatura Inter Paga em 12 de maio R$ 900,00'],
+            $linhas("//section[@aria-labelledby='pagas-titulo']//a[@href='/pessoal/cartoes/$cartao/faturas/2027-05']"),
+        );
+        $this->assertSame(
+            ['Fatura Inter Vence em 16 de junho, ainda recebe compras R$ 70,00'],
+            $linhas("//section[@aria-labelledby='proxima-fatura-titulo']//a[@href='/pessoal/cartoes/$cartao/faturas/2027-06']"),
+        );
     }
 
     public function testFaturaDoCartaoEntraNaListaEnoQueFaltaPagar(): void
@@ -620,5 +680,64 @@ class ContasAPagarControllerTest extends TestCase
         $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/movimentacoes/$lancamento']"));
         $this->post($editar, $dados + ['valor' => '1,00']);
         $this->assertFlashMessage('Esta conta já foi paga: corrija o valor em Movimentações.');
+    }
+
+    private function noCartao(string $nome, int $dia, int $centavos): int
+    {
+        $conta = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'cartao', 'nome' => 'Cartão de exemplo']);
+        $this->inserir('cartoes', [
+            'perfil_id' => $this->ids['perfil_pessoal'],
+            'conta_id' => $conta,
+            'conta_pagamento_id' => $this->ids['conta_inter'],
+            'limite_centavos' => 500000,
+            'dia_fechamento' => 8,
+            'dia_vencimento' => 16,
+        ]);
+        $id = $this->conta($nome, $dia, $centavos);
+        $this->conexao->update('recorrencias', ['conta_id' => $conta], ['id' => $id]);
+
+        return $id;
+    }
+
+    public function testContaNoCartaoEntraSozinhaNaFaturaQuandoOSistemaAbre(): void
+    {
+        $this->noCartao('Filmes', 5, 3000);
+
+        $this->get('/pessoal');
+
+        $this->assertSame(['compra_cartao'], $this->conexao->execute('SELECT tipo FROM lancamentos')->fetchAll('num')[0]);
+        $this->assertStringContainsString('Filmes entrou sozinha na fatura do cartão.', $this->pagina());
+
+        // Uma vez só, e nada a pagar à mão.
+        $this->get('/pessoal/contas-a-pagar');
+        $this->assertSame(1, $this->contar('lancamentos'));
+        $this->assertStringNotContainsString('entrou sozinha', $this->pagina());
+        $this->assertSame([], $this->nos($this->pagina(), "//section[@aria-labelledby='atrasadas-titulo']"));
+    }
+
+    public function testAntesDaAberturaNadaEntraSozinho(): void
+    {
+        $this->noCartao('Filmes', 5, 3000);
+        $this->conexao->update('perfis', ['abertura_concluida_em' => null], ['id' => $this->ids['perfil_pessoal']]);
+
+        $this->get('/pessoal');
+
+        $this->assertSame(0, $this->contar('lancamentos'));
+    }
+
+    public function testContaNoCartaoDizQueEntraNaFaturaENaoPedeOBanco(): void
+    {
+        $id = $this->noCartao('Filmes', 20, 3000);
+
+        $this->get('/pessoal/contas-a-pagar');
+        $linha = "//section[@aria-labelledby='proximas-titulo']//*[contains(@class,'linha__descricao')]";
+        $descricoes = array_map(fn($no): string => trim($no->textContent), $this->nos($this->pagina(), $linha));
+        $this->assertContains('Entra sozinha na fatura do Cartão de exemplo em 20 de maio', $descricoes);
+
+        // Tocando nela, dá para adiantar: o cartão já vem escolhido.
+        $this->get("/pessoal/contas-a-pagar/$id/pagar");
+        $this->assertStringContainsString('Filmes já foi cobrada?', $this->pagina());
+        $escolhido = $this->nos($this->pagina(), "//select[@name='conta_id']/option[@selected]");
+        $this->assertSame(['Cartão de exemplo'], array_map(fn($no): string => $no->textContent, $escolhido));
     }
 }

@@ -16,6 +16,7 @@
 use App\Apoio\Formatador;
 use Cake\I18n\Date;
 use Financeiro\Action\GravarLancamento;
+use Financeiro\Service\FaturasDoCartao;
 
 $erro = fn(string $campo): ?string => ($form->getErrors()[$campo] ?? []) === [] ? null : (string)current($form->getErrors()[$campo]);
 // Juros só fazem sentido no parcial de uma fatura que já fechou.
@@ -25,8 +26,9 @@ $fechada = !$fatura['fecha_em']->greaterThan($hoje);
 <?= $this->Form->create($form, ['url' => $endereco . '/pagar', 'class' => 'lancar pagar', 'novalidate' => true]) ?>
     <?= $this->Form->hidden('chave_envio', ['value' => $chave]) ?>
     <p class="pagar__falta"><?= h(sprintf(
-        'Falta pagar %s, vence em %s.',
+        'Falta pagar %s, %s %s.',
         Formatador::formatarMoeda($fatura['falta']),
+        FaturasDoCartao::vencimento($fatura['situacao']),
         Formatador::formatarData($fatura['vence_em']),
     )) ?></p>
 

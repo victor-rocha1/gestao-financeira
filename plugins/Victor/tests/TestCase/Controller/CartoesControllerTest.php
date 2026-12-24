@@ -196,16 +196,18 @@ class CartoesControllerTest extends TestCase
         $this->assertCount(1, $this->nos($pagina, "//a[contains(@class,'topo__voltar')][@href='/pessoal/cartoes']"));
         $this->assertSame(['Fecha todo dia 8', 'Vence todo dia 16'], $this->textos($pagina, "//*[contains(concat(' ',@class,' '),' cartao-detalhe__dia ')]"));
         $this->assertSame(['Ver fatura de maio'], $this->textos($pagina, "//a[@href='/pessoal/cartoes/$id/faturas/2027-05']"));
+        $this->assertSame(['Ver fatura aberta, de junho'], $this->textos($pagina, "//a[@href='/pessoal/cartoes/$id/faturas/2027-06']"));
+        $this->assertSame([], $this->nos($pagina, "//section[@aria-labelledby='limite-titulo']//*[contains(@class,'secao__descricao')]"));
         $this->assertSame(['Limite de R$ 1.500,00'], $this->textos($pagina, "//h2[@id='limite-titulo']"));
         $this->assertSame(
-            ['Fatura de maio R$ 599,10', 'Próximas faturas R$ 82,00', 'Disponível R$ 818,90'],
+            ['Faturas fechadas, a pagar R$ 599,10', 'Fatura de junho, aberta R$ 82,00', 'Próximas faturas R$ 0,00', 'Disponível R$ 818,90'],
             $this->textos($pagina, "//section[@aria-labelledby='limite-titulo']//*[contains(@class,'resumo__item')]"),
         );
         $this->assertSame(['Compras de maio por categoria'], $this->textos($pagina, "//h2[@id='categorias-titulo']"));
         $this->assertSame(['Mercado', 'Categoria refeicao'], $this->textos($pagina, "//section[@aria-labelledby='categorias-titulo']//*[contains(@class,'linha__titulo')]"));
         $this->assertSame(['Faturas de 2027'], $this->textos($pagina, "//h2[@id='ano-titulo']"));
         $this->assertSame(
-            ['0 Jan', '0 Fev', '0 Mar', '0 Abr', '599 Mai'],
+            ['0 Jan', '0 Fev', '0 Mar', '0 Abr', '599 Mai', '82 Jun'],
             $this->textos($pagina, "//*[contains(@class,'grafico-ano__mes')]"),
         );
         $this->assertCount(1, $this->nos($pagina, "//a[@href='/pessoal/cartoes/$id/editar']"));
@@ -654,6 +656,20 @@ class CartoesControllerTest extends TestCase
         $this->assertSame(['Em setembro não resta nenhuma parcela.'], $this->textos($pagina, "//*[contains(@class,'parceladas__fim')]"));
     }
 
+    public function testParceladasSemParcelaNaFaturaDoMesMostraAProxima(): void
+    {
+        $id = $this->criarCartao();
+        // Depois do fechamento, dia 8: a primeira parcela já é de junho.
+        $this->comprar($id, 30000, '2027-05-14', 3);
+
+        $this->get(self::ENDERECO . '/parceladas');
+
+        $this->assertSame(
+            ['Falta pagar R$ 300,00', 'Na fatura de junho R$ 100,00'],
+            $this->textos($this->pagina(), "//section[@aria-labelledby='resumo-titulo']//*[contains(@class,'resumo__item')]"),
+        );
+    }
+
     public function testSemParceladas(): void
     {
         $this->criarCartao();
@@ -777,5 +793,41 @@ class CartoesControllerTest extends TestCase
 
         $this->assertResponseNotContains('<b>Cartão</b>');
         $this->assertResponseContains('&lt;b&gt;Cartão&lt;/b&gt;');
+    }
+
+    public function testFaturaPagaNoQuadroDoLimiteDizQueJaFoiPaga(): void
+    {
+        $id = $this->criarCartao();
+        $this->cenario($id);
+        $this->post(self::ENDERECO . "/$id/faturas/2027-05/pagar", [
+            'valor' => '599,10',
+            'conta_id' => (string)$this->ids['conta_inter'],
+            'data' => '2027-05-14',
+            'juros' => '',
+            'juros_categoria_id' => '',
+            'chave_envio' => self::chave(700),
+        ]);
+
+        $this->get(self::ENDERECO . "/$id");
+
+        $quadro = "//section[@aria-labelledby='limite-titulo']";
+        $this->assertSame(
+            ['Fatura de junho, aberta R$ 82,00', 'Próximas faturas R$ 0,00', 'Disponível R$ 1.418,00'],
+            $this->textos($this->pagina(), "$quadro//*[contains(@class,'resumo__item')]"),
+        );
+        $this->assertSame(['A fatura de maio, de R$ 599,10, já está paga e não ocupa mais o limite.'], $this->textos($this->pagina(), "$quadro//*[contains(@class,'secao__descricao')]"));
+    }
+
+    public function testMetaDaFaturaNoFormulario(): void
+    {
+        $id = $this->criarCartao();
+        $this->conexao->update('cartoes', ['meta_fatura_centavos' => 70000], ['id' => $id]);
+
+        $this->get(self::ENDERECO . "/$id/editar");
+        $this->assertSame('700,00', $this->nos($this->pagina(), "//input[@name='meta']")[0]->getAttribute('value'));
+
+        $this->post(self::ENDERECO . "/$id/editar", $this->formulario(['meta' => 'dez']));
+        $this->assertCount(1, $this->nos($this->pagina(), "//input[@name='meta'][@aria-invalid='true']"));
+        $this->assertSame('dez', $this->nos($this->pagina(), "//input[@name='meta']")[0]->getAttribute('value'));
     }
 }

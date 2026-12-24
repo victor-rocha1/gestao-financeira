@@ -9,6 +9,7 @@
  *
  * @var \App\View\AppView $this
  * @var array<string, mixed> $extrato ListaDeMovimentacoes::extrato()
+ * @var array<string, mixed>|null $noBanco A conta no SaldosDasContas, quando há algo investido no banco dela.
  * @var array<string, string> $meses Os meses para escolher ("2027-05" => "Maio de 2027").
  * @var int $pessoas Quantas pessoas guardam dinheiro com você.
  */
@@ -107,6 +108,24 @@ foreach ($extrato['donos'] as $dono) {
                 'complemento' => null,
                 'descricao' => null,
             ]) ?>
+            <?php if ($noBanco !== null) : ?>
+                <?php
+                $soma = '';
+                foreach (['Nesta conta' => $noBanco['saldo'], 'Investido' => $noBanco['noBanco'] - $noBanco['saldo'], 'Total no banco' => $noBanco['noBanco']] as $rotulo => $valor) {
+                    $soma .= $this->element('linha', [
+                        'titulo' => $rotulo,
+                        'descricao' => null,
+                        'icone' => null,
+                        'cor' => 'principal',
+                        'url' => null,
+                        'tipo' => null,
+                        'valor' => $moeda($valor),
+                        'atributos' => [],
+                    ]);
+                }
+                ?>
+                <?= $this->element('secao', ['id' => 'no-banco', 'titulo' => 'Tudo neste banco', 'conteudo' => $soma, 'complemento' => null, 'descricao' => null]) ?>
+            <?php endif; ?>
         </div>
         <div class="extrato__coluna extrato__coluna--principal">
             <?= $bloco('entradas', 'Entradas', $extrato['entradas'], $extrato['totalEntradas'], "Nenhuma entrada em $noMes.") ?>

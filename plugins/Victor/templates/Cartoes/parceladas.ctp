@@ -13,6 +13,9 @@ use App\Apoio\Formatador;
 use Cake\I18n\Date;
 
 $moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
+// Sem parcela a pagar na fatura do mês (já paga ou fechada antes da compra), a da próxima.
+$daFatura = $parceladas['noMes'] > 0 || $parceladas['meses'] === [] ? $mes : new Date(array_key_first($parceladas['meses']));
+$naFatura = $parceladas['noMes'] > 0 ? $parceladas['noMes'] : (int)current($parceladas['meses']);
 $curto = fn(Date $data): string => mb_substr(Formatador::nomeDoMes($data), 0, 3) . ' ' . $data->year;
 ?>
 <div class="cartoes">
@@ -31,7 +34,7 @@ $curto = fn(Date $data): string => mb_substr(Formatador::nomeDoMes($data), 0, 3)
                     <h2 class="sr-only" id="resumo-titulo">Resumo</h2>
                     <?= $this->element('resumo', ['itens' => [
                         ['rotulo' => 'Falta pagar', 'valor' => $moeda($parceladas['falta'])],
-                        ['rotulo' => 'Na fatura de ' . Formatador::nomeDoMes($mes), 'valor' => $moeda($parceladas['noMes'])],
+                        ['rotulo' => 'Na fatura de ' . Formatador::nomeDoMes($daFatura), 'valor' => $moeda($naFatura)],
                     ]]) ?>
                 </section>
                 <section class="secao" aria-labelledby="andamento-titulo">

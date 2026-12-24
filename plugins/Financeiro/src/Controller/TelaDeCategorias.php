@@ -19,7 +19,7 @@ use Financeiro\Service\ListaDeCategorias;
 /**
  * Tela de Categorias (HU-08, HU-27; na empresa, HU-33 F8), igual nos dois perfis: gastos com
  * subcategorias e entradas separadas; renomear, criar subcategoria, arquivar, reativar e apagar,
- * e o limite por mês das principais de gasto. Quem grava são as Actions CadastrarCategoria e
+ * e o limite por mês das categorias de gasto (na empresa, sem limite). Quem grava são as Actions CadastrarCategoria e
  * DefinirLimite. O controller de cada perfil usa este trait e diz os endereços em
  * telaDeCategorias(); as telas são os elements Financeiro.categorias e Financeiro.categoria.
  */
@@ -41,7 +41,7 @@ trait TelaDeCategorias
         $tela = $this->telaDeCategorias() + [
             'titulo' => 'Categorias',
             'subtitulo' => 'Cada gasto tem um lugar só',
-            'gastos' => 'Gastos e limite por mês',
+            'gastos' => 'Gastos e teto por mês',
             'limites' => true,
         ];
         $this->set([
@@ -59,7 +59,7 @@ trait TelaDeCategorias
     }
 
     /**
-     * Página da categoria: renomear e, na principal de gasto, o limite por mês e as subcategorias.
+     * Página da categoria: renomear; na de gasto, o limite por mês; na principal, as subcategorias.
      *
      * @param string $id
      * @return \Cake\Http\Response|null
@@ -85,7 +85,7 @@ trait TelaDeCategorias
     /**
      * O limite por mês (HU-27, só POST). Com erro, volta à página da categoria com o digitado.
      *
-     * @param string $id A principal de gasto. Outra: 404.
+     * @param string $id A categoria de gasto, principal ou subcategoria. Outra: 404.
      * @return \Cake\Http\Response|null
      */
     public function definirLimite(string $id): ?Response
@@ -93,11 +93,11 @@ trait TelaDeCategorias
         $dados = (array)$this->request->getData();
         $limite = (new DefinirLimite(Date::today()))->definir((int)$id, $dados);
         if (!$limite->hasErrors()) {
-            $this->Flash->sucesso('Limite salvo.');
+            $this->Flash->sucesso('Teto salvo.');
 
             return $this->redirect($this->telaDeCategorias()['lista'] . '/' . (int)$id);
         }
-        $this->Flash->erro('Não foi salvo. Confira o limite.');
+        $this->Flash->erro('Não foi salvo. Confira o teto.');
         // O digitado volta como valor recusado: com set(), o erro do campo sumiria.
         foreach (['valor', 'a_partir_de'] as $campo) {
             $limite->setInvalidField($campo, is_string($dados[$campo] ?? null) ? $dados[$campo] : '');
@@ -147,6 +147,8 @@ trait TelaDeCategorias
             'aparencia' => $lista->aparencia($categoria),
             'temSubcategorias' => $pai === null && $categoria->grupo === 'gasto' && $categoria->arquivada_em === null,
             'subcategorias' => $pai === null ? $lista->subcategorias($categoria) : [],
+            'temLimite' => ($this->telaDeCategorias()['limites'] ?? true) && $limites->aceita($categoria->id, $mes),
+            'limites' => ($this->telaDeCategorias()['limites'] ?? true) ? $limites->doMes($mes) : [],
             'limite' => $limite,
             'meses' => DefinirLimite::meses(Date::today()),
             'mudancas' => $limites->mudancasDepoisDe($categoria->id, $mes),

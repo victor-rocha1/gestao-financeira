@@ -1,13 +1,15 @@
 <?php
 /**
  * Página de uma categoria (HU-08). O Figma não desenha esta tela: usa os blocos, campos e
- * botões que já existem. Renomear; na principal de gasto, o limite por mês (HU-27), as
+ * botões que já existem. Renomear; na de gasto, o limite por mês (HU-27); na principal, as
  * subcategorias e a nova; embaixo, arquivar (ou reativar) e apagar, que só funciona sem
  * lançamento e sem subcategoria.
  *
  * @var \App\View\AppView $this
  * @var \Financeiro\Model\Entity\Categoria $categoria
  * @var array{icone: string|null, cor: string} $aparencia
+ * @var bool $temLimite
+ * @var array<int, int> $limites Categoria => limite do mês, em centavos.
  * @var bool $temSubcategorias
  * @var list<\Financeiro\Model\Entity\Categoria> $subcategorias
  * @var \Financeiro\Model\Entity\Orcamento $limite O formulário do limite: valor e a_partir_de.
@@ -97,13 +99,13 @@ $confirmar = '<p class="modal__texto">A categoria ' . h($categoria->nome) . ' sa
 <div class="contas-formulario">
     <?= $bloco('dados-da-categoria', 'Dados da categoria', $dados) ?>
 
-    <?php if ($temSubcategorias) : ?>
+    <?php if ($temLimite) : ?>
         <?php
         $porMes = $this->Form->create($limite, ['url' => "$endereco/limite", 'class' => 'formulario', 'novalidate' => true])
             . '<div class="formulario__dupla">'
             . $this->Form->control('valor', [
                 'type' => 'text',
-                'label' => 'Limite (vazio: sem limite)',
+                'label' => 'Teto (vazio: sem teto)',
                 'inputmode' => 'decimal',
                 'placeholder' => '0,00',
                 'autocomplete' => 'off',
@@ -111,25 +113,34 @@ $confirmar = '<p class="modal__texto">A categoria ' . h($categoria->nome) . ' sa
             ])
             . $this->Form->control('a_partir_de', ['type' => 'select', 'label' => 'Vale a partir de', 'options' => $meses, 'required' => false])
             . '</div>'
-            . '<p class="formulario__ajuda">Segue valendo até você mudar. Os meses que já passaram não mudam.</p>'
-            . '<div class="formulario__acoes">' . $botao(['texto' => 'Salvar limite', 'variacao' => 'secundario', 'tipo' => 'submit']) . '</div>'
+            . '<p class="formulario__ajuda">Segue valendo até você mudar. Os meses que já passaram não mudam.'
+            . ($categoria->categoria_pai_id === null ? '' : ' Este teto conta só esta subcategoria.') . '</p>'
+            . '<div class="formulario__acoes">' . $botao(['texto' => 'Salvar teto', 'variacao' => 'secundario', 'tipo' => 'submit']) . '</div>'
             . $this->Form->end();
         $marcadas = '';
         foreach ($mudancas as $mudanca) {
             $marcadas .= $linha([
                 'titulo' => 'A partir de ' . mb_strtolower(Formatador::formatarMes($mudanca['mes']->year, $mudanca['mes']->month)),
-                'valor' => $mudanca['limite'] === null ? 'Sem limite' : Formatador::formatarMoeda($mudanca['limite']),
+                'valor' => $mudanca['limite'] === null ? 'Sem teto' : Formatador::formatarMoeda($mudanca['limite']),
             ]);
         }
         if ($marcadas !== '') {
             $porMes .= '<div class="categorias__mudancas">' . $marcadas . '</div>';
         }
         ?>
-        <?= $bloco('limite', 'Limite por mês', $porMes) ?>
+        <?= $bloco('limite', 'Teto por mês', $porMes) ?>
+    <?php endif; ?>
+
+    <?php if ($temSubcategorias) : ?>
         <?php
         $subs = '';
         foreach ($subcategorias as $sub) {
-            $subs .= $linha(['titulo' => $sub->nome, 'url' => "$lista/{$sub->id}"]);
+            $daSub = $limites[$sub->id] ?? null;
+            $subs .= $linha([
+                'titulo' => $sub->nome,
+                'url' => "$lista/{$sub->id}",
+                'valor' => $daSub === null ? null : 'Até ' . Formatador::formatarMoeda($daSub),
+            ]);
         }
         if ($subs === '') {
             $subs = '<p class="contas__nada">Nenhuma subcategoria ainda.</p>';

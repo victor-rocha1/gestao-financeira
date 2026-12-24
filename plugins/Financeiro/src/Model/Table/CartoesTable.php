@@ -69,7 +69,9 @@ class CartoesTable extends Table
         $validator
             ->requirePresence('limite_centavos', 'create', 'Informe o limite.')
             ->notEmptyString('limite_centavos', 'Informe o limite.')
-            ->greaterThan('limite_centavos', 0, 'Informe o limite.');
+            ->greaterThan('limite_centavos', 0, 'Informe o limite.')
+            ->allowEmptyString('meta_fatura_centavos')
+            ->greaterThan('meta_fatura_centavos', 0, 'Informe um valor maior que zero ou deixe vazio para ficar sem teto.');
         foreach (['dia_fechamento' => 'fecha', 'dia_vencimento' => 'vence'] as $campo => $verbo) {
             $mensagem = "Escolha o dia em que $verbo, de 1 a 31.";
             $validator

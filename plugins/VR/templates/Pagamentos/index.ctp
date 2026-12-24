@@ -20,6 +20,10 @@ $moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
 $quando = function (array $item) use ($hoje): string {
     $dia = $item['vence_em']->day . ' de ' . Formatador::nomeDoMes($item['vence_em']);
     $dias = (int)$hoje->diffInDays($item['vence_em'], false);
+    // No cartão, entra sozinha no dia; a do dia que passou é a que foi desfeita.
+    if ($item['no_cartao'] !== null) {
+        return $dias > 0 ? "Entra sozinha na fatura do {$item['no_cartao']} em $dia" : "Fora da fatura do {$item['no_cartao']}, era de $dia. Toque para lançar";
+    }
     if ($dias < 0) {
         return "$dia, atrasado";
     }
@@ -42,7 +46,7 @@ foreach ($pagamentos['pendentes'] as $item) {
     $aPagar .= $linha([
         'titulo' => $item['nome'],
         'descricao' => $quando($item),
-        'icone' => 'calendar-blank',
+        'icone' => $item['no_cartao'] !== null ? 'credit-card' : 'calendar-blank',
         'valor' => $moeda($item['valor']),
         'url' => $item['recorrencia_id'] !== null ? ContasAPagarDoMes::caminhoDoPagar('/vr/pagamentos', $item, $hoje) : null,
     ]);

@@ -152,9 +152,16 @@
     gap: 14px;
 }
 
+.conta__cabeca {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
 .conta__descricao,
 .conta__nota,
-.contas__nada {
+.contas__nada,
+.movimentacoes__nota {
     margin: 0;
     font: 400 14px/20px var(--font-sans);
     color: var(--cor-texto-secundario);
@@ -671,7 +678,15 @@
 }
 
 .movimentacao__valor--entrada {
-    color: var(--cor-categoria-petroleo);
+    color: var(--cor-sucesso);
+}
+
+.movimentacao__valor--saida {
+    color: var(--cor-erro);
+}
+
+.movimentacao__valor--aplicacao {
+    color: var(--cor-aplicacao);
 }
 
 .movimentacoes__mais {
@@ -1069,6 +1084,17 @@
 .abertura__quadro dd {
     margin: 0;
     font-weight: 600;
+}
+
+.abertura__nota a {
+    color: var(--cor-principal);
+    text-decoration: underline;
+}
+
+.abertura__quadro .abertura__total dt,
+.abertura__quadro .abertura__total dd {
+    font-weight: 700;
+    color: var(--cor-principal);
 }
 
 .passos {
@@ -1933,6 +1959,92 @@ a.passos__titulo:hover {
     color: var(--cor-texto-secundario);
 }
 
+/* O que ainda vai cair no mês: a parte clara da barra. */
+.orcamento__previsto {
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.orcamento__previsto--passa {
+    font-weight: 600;
+    color: var(--cor-erro);
+}
+
+/* Definir tetos, na gaveta. */
+.tetos {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.tetos__grupo {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 12px;
+    box-shadow: inset 0 1px var(--cor-borda);
+}
+
+/* O .formulario__ajuda sobe para perto do campo; aqui é uma linha inteira do grupo. */
+.tetos__grupo .formulario__ajuda {
+    margin-top: 0;
+}
+
+.tetos .tetos__linha {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 132px;
+    align-items: center;
+    gap: 4px 12px;
+}
+
+.tetos__linha--parte {
+    padding-left: 16px;
+}
+
+.tetos__linha input {
+    text-align: right;
+}
+
+.tetos__linha .campo__erro {
+    grid-column: 1 / -1;
+}
+
+.tetos__nome {
+    font: 600 16px/24px var(--font-sans);
+    color: var(--cor-texto);
+}
+
+.tetos__linha--parte .tetos__nome {
+    font-weight: 400;
+}
+
+.tetos__gasto {
+    display: block;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+}
+
+.tetos__outras summary {
+    min-height: 44px;
+    padding: 12px 0 12px 16px;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto-secundario);
+    cursor: pointer;
+}
+
+.tetos__outras[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.tetos__acoes {
+    position: sticky;
+    bottom: 0;
+    padding: 12px 0;
+    background: var(--cor-painel);
+}
+
 .orcamento__resta {
     display: flex;
     flex: 0 0 120px;
@@ -2225,6 +2337,11 @@ a.passos__titulo:hover {
     border-radius: 10px;
     background: none;
     color: var(--cor-sobre-principal);
+}
+
+.checklist__marca--cartao {
+    color: var(--cor-texto-secundario);
+    font-size: 22px;
 }
 
 button.checklist__marca {
@@ -2705,6 +2822,20 @@ a.contas-fixas__tipo:focus-visible {
 .inicio__chave--mae {
     background: var(--cor-corte-mae);
 }
+
+.inicio__chave--azul { background: var(--cor-categoria-azul); }
+.inicio__chave--verde { background: var(--cor-categoria-verde); }
+.inicio__chave--roxo { background: var(--cor-categoria-roxo); }
+.inicio__chave--rosa { background: var(--cor-categoria-rosa); }
+.inicio__chave--laranja { background: var(--cor-categoria-laranja); }
+.inicio__chave--petroleo { background: var(--cor-categoria-petroleo); }
+.inicio__chave--cinza { background: var(--cor-categoria-cinza); }
+.inicio__chave--amarelo { background: var(--cor-serie-amarelo); }
+.inicio__chave--marrom { background: var(--cor-serie-marrom); }
+.inicio__chave--ceu { background: var(--cor-serie-ceu); }
+.inicio__chave--lima { background: var(--cor-serie-lima); }
+.inicio__chave--lilas { background: var(--cor-serie-lilas); }
+.inicio__chave--vinho { background: var(--cor-serie-vinho); }
 
 .inicio__detalhe[open] .inicio__faturas {
     margin-top: 8px;

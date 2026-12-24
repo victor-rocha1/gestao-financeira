@@ -5,6 +5,7 @@ namespace Financeiro\Test\TestCase\Service;
 
 use Cake\I18n\Date;
 use Cake\TestSuite\TestCase;
+use Financeiro\Action\GravarAbertura;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\LancarCompraNoCartao;
 use Financeiro\Model\Entity\Cartao;
@@ -206,6 +207,15 @@ class FaturasDoCartaoTest extends TestCase
         );
     }
 
+    public function testOQueVeioDaAberturaDizDeOndeE(): void
+    {
+        (new GravarAbertura(new GravarLancamento(new Date('2027-01-05'))))->cartoes([$this->cartaoComConta()->id => ['aberta' => 30000]]);
+
+        $compras = (new FaturasDoCartao())->compras($this->cartaoComConta(), new Date('2027-01-01'));
+
+        $this->assertSame([['Compras antes do sistema', 'Informado na Abertura', 30000]], array_map(fn(array $compra): array => [$compra['titulo'], $compra['detalhe'], $compra['valor']], $compras));
+    }
+
     public function testParcelasDaCompraComAsTravadas(): void
     {
         $id = $this->comprar(60000, 6, '2027-01-20', 'Geladeira');
@@ -250,7 +260,7 @@ class FaturasDoCartaoTest extends TestCase
         );
     }
 
-    public function testLimiteComFaturaDoMesProximasEDisponivel(): void
+    public function testLimiteSeparaAsFechadasAAbertaEAsProximas(): void
     {
         $this->cenario();
         $this->conexao->update('cartoes', ['limite_centavos' => 200000], ['id' => $this->cartao]);
@@ -258,7 +268,7 @@ class FaturasDoCartaoTest extends TestCase
         $limite = (new FaturasDoCartao())->limite($this->cartaoComConta(), new Date('2027-05-14'));
 
         $this->assertSame(
-            ['limite' => 200000, 'doMes' => 69910, 'proximas' => 28200, 'disponivel' => 200000 - 10000 - 10000 - 69910 - 28200],
+            ['limite' => 200000, 'fechadas' => 10000 + 10000 + 69910, 'aberta' => 18200, 'proximas' => 10000, 'disponivel' => 200000 - 10000 - 10000 - 69910 - 28200],
             $limite,
         );
     }
@@ -269,6 +279,16 @@ class FaturasDoCartaoTest extends TestCase
 
         $ano = (new FaturasDoCartao())->doAno($this->cartaoComConta(), new Date('2027-05-14'));
 
-        $this->assertSame([1 => 0, 2 => 10000, 3 => 10000, 4 => 10000, 5 => 69910], $ano);
+        // Até a fatura aberta, a que recebe as compras de hoje.
+        $this->assertSame([1 => 0, 2 => 10000, 3 => 10000, 4 => 10000, 5 => 69910, 6 => 18200], $ano);
+    }
+
+    public function testFaturasDoAnoParamEmDezembro(): void
+    {
+        $this->cenario();
+
+        $ano = (new FaturasDoCartao())->doAno($this->cartaoComConta(), new Date('2027-12-20'));
+
+        $this->assertSame(range(1, 12), array_keys($ano));
     }
 }

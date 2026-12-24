@@ -531,5 +531,6 @@ class ListaDeMovimentacoesTest extends TestCase
             ['Investido em Aplicação de exemplo', 'Conta inter para Aplicação de exemplo', 3000, true],
             [$itens[$id]['titulo'], $itens[$id]['conta'], $itens[$id]['valor'], $itens[$id]['neutro']],
         );
+        $this->assertTrue($itens[$id]['aplicacao']);
     }
 }

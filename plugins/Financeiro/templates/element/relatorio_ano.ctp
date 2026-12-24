@@ -14,6 +14,7 @@
  * @var \Financeiro\Service\ListaDeCategorias $lista Para a cor de cada categoria.
  */
 use App\Apoio\Formatador;
+use Financeiro\Service\Relatorio;
 
 $moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
 $ano = $relatorio['ano'];
@@ -48,6 +49,7 @@ $bloco = fn(string $id, string $titulo, string $conteudo): string => $this->elem
             ['rotulo' => 'Despesas', 'valor' => $moeda($relatorio['despesas'])],
             ['rotulo' => $sobra < 0 ? 'Faltou' : 'Sobrou', 'valor' => $moeda(abs($sobra)), 'cor' => 'principal'],
         ]])
+            . '<p class="relatorio__ajuste">' . h(Relatorio::explicacao($relatorio['fora'])) . '</p>'
             . '<ul class="legenda">'
             . '<li><i class="legenda__cor legenda__cor--receita" aria-hidden="true"></i>Receitas</li>'
             . '<li><i class="legenda__cor legenda__cor--despesa" aria-hidden="true"></i>Despesas</li></ul>'

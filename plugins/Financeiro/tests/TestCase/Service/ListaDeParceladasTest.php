@@ -107,4 +107,47 @@ class ListaDeParceladasTest extends TestCase
 
         $this->assertSame([0, 0, [], [], null], [$parceladas['falta'], $parceladas['noMes'], $parceladas['compras'], $parceladas['meses'], $parceladas['livreEm']]);
     }
+
+    /**
+     * Cadastra a conta que paga e paga a fatura inteira do mês.
+     */
+    private function pagarFatura(string $mes, int $centavos, string $data): void
+    {
+        (new \Financeiro\Action\PagarFatura(new GravarLancamento(new Date('2027-05-14'))))->executar($this->cartao, new Date($mes), [
+            'valor_centavos' => $centavos,
+            'conta_id' => $this->ids['conta_inter'],
+            'data' => new Date($data),
+            'juros_centavos' => 0,
+            'juros_categoria_id' => null,
+            'chave_envio' => self::chave($this->envio++),
+        ]);
+    }
+
+    public function testFaturaDoMesJaPagaContaAParcelaComoPaga(): void
+    {
+        $this->comprar(60000, 6, '2027-01-20', 'Geladeira');
+        $this->pagarFatura('2027-05-01', 10000, '2027-05-10');
+
+        $parceladas = (new ListaDeParceladas())->resumo(new Date('2027-05-14'));
+
+        $compra = $parceladas['compras'][0];
+        $this->assertSame([4, 6, 20000], [$compra['pagas'], $compra['parcelas'], $compra['falta']]);
+        $this->assertSame([20000, 0], [$parceladas['falta'], $parceladas['noMes']]);
+        $this->assertSame(['2027-06-01' => 10000, '2027-07-01' => 10000], $parceladas['meses']);
+    }
+
+    public function testFaturaDoMesPagaEmParteAindaFalta(): void
+    {
+        $this->comprar(60000, 6, '2027-01-20', 'Geladeira');
+        $this->comprar(5000, 1, '2027-05-05', 'À vista');
+        // Paga 100 dos 150: sobram 50 na própria fatura quando nada passa para a seguinte.
+        $faturas = new \Financeiro\Service\FaturasDoCartao();
+        $cartao = $this->fetchTable('Financeiro.Cartoes')->get($this->cartao);
+
+        $this->assertFalse($faturas->quitada($cartao, new Date('2027-05-01')));
+        $this->pagarFatura('2027-05-01', 15000, '2027-05-10');
+        $this->assertTrue($faturas->quitada($cartao, new Date('2027-05-01')));
+        // Sem compras não é "paga".
+        $this->assertFalse($faturas->quitada($cartao, new Date('2027-12-01')));
+    }
 }

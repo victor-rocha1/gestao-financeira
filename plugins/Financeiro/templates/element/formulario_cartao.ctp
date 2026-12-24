@@ -4,7 +4,7 @@
  * esta tela: segue o formulário de Contas bancárias. Na edição, embaixo: arquivar ou reativar.
  * As escolhas vêm do Financeiro\Service\OpcoesDoCartao.
  *
- * Uso: <?= $this->element('Financeiro.formulario_cartao', ['lista' => '/pessoal/cartoes']) ?>
+ * Uso: <?= $this->element('Financeiro.formulario_cartao', ['lista' => '/pessoal/cartoes', 'comMeta' => true]) ?>
  *
  * @var \App\View\AppView $this
  * @var \Financeiro\Model\Entity\Cartao $cartao
@@ -12,6 +12,7 @@
  * @var array<int, string> $dias
  * @var array<int, string> $contasPagamento Bancos e carteira ativos do perfil.
  * @var string $lista Endereço da lista de cartões do perfil (Cancelar, arquivar e reativar).
+ * @var bool $comMeta Mostra a meta da fatura, na tela o teto dela (só no perfil com Orçamento).
  */
 $botao = fn(array $dados): string => $this->element('botao', $dados + [
     'variacao' => 'principal',
@@ -31,6 +32,14 @@ $campos = $this->Form->create($cartao, [
     'novalidate' => true,
 ])
     . $this->element('Financeiro.campos_cartao', compact('bancos', 'dias', 'contasPagamento'))
+    . (!$comMeta ? '' : $this->Form->control('meta', [
+        'type' => 'text',
+        'label' => 'Teto da fatura por mês (opcional)',
+        'inputmode' => 'decimal',
+        'placeholder' => '0,00',
+        'autocomplete' => 'off',
+        'required' => false,
+    ]) . '<p class="formulario__ajuda">Até quanto você quer que a fatura chegue. Aparece no Orçamento.</p>')
     . '<div class="formulario__acoes">'
     . $botao(['texto' => $novo ? 'Cadastrar cartão' : 'Salvar', 'tipo' => 'submit'])
     . $botao(['texto' => 'Cancelar', 'variacao' => 'secundario', 'url' => $lista])

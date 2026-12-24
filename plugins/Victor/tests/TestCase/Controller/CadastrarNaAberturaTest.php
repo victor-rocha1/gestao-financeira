@@ -81,7 +81,7 @@ class CadastrarNaAberturaTest extends TestCase
 
     public function testNenhumPassoMandaParaOutraTelaDeCadastro(): void
     {
-        foreach (range(1, 7) as $passo) {
+        foreach (range(1, 8) as $passo) {
             $this->get(self::ABERTURA . "/$passo");
             $this->assertResponseOk();
             $this->assertSame([], array_map(
@@ -420,7 +420,7 @@ class CadastrarNaAberturaTest extends TestCase
 
     public function testTravadaNaoCadastraNemTira(): void
     {
-        $this->post(self::ABERTURA . '/7');
+        $this->post(self::ABERTURA . '/8');
 
         $this->get(self::ABERTURA . '/1');
         $this->assertCount(0, $this->nos($this->pagina(), "//details[@id='adicionar']"));
@@ -446,13 +446,13 @@ class CadastrarNaAberturaTest extends TestCase
         $this->get('/pessoal');
 
         $this->assertSame(['Falta terminar a Abertura'], $this->textos($this->pagina(), "//*[contains(@class,'estado-vazio__titulo')]"));
-        $this->assertResponseContains('Você parou no passo 2 de 7');
+        $this->assertResponseContains('Você parou no passo 2 de 8');
 
         // Do passo 3 em diante o Início já funciona, mas continua lembrando até travar.
         $this->post(self::ABERTURA . '/2');
         $this->get('/pessoal');
         $this->assertSame(['Falta terminar a Abertura'], $this->textos($this->pagina(), "//*[contains(@class,'aviso-fixo__titulo')]"));
-        $this->post(self::ABERTURA . '/7');
+        $this->post(self::ABERTURA . '/8');
         $this->get('/pessoal');
         $this->assertResponseNotContains('Falta terminar a Abertura');
     }

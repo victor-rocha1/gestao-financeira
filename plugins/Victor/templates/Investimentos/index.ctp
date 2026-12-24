@@ -69,7 +69,7 @@ $linhas = function (array $itens, bool $arquivados) use ($lista, $moeda, $sinal,
         $dela = $arquivados ? null : $item['parte'];
         $html .= $this->element('linha', [
             'titulo' => $dela === null ? $nome : "$nome, sua parte",
-            'descricao' => $dela === null ? implode(', ', $partes) : (100 - $dela['porcentagem']) . '% da aplicação',
+            'descricao' => $dela === null ? ucfirst(implode(', ', $partes)) : (100 - $dela['porcentagem']) . '% da aplicação',
             'icone' => $arquivados ? 'archive' : $tipo->icone(),
             'cor' => $arquivados ? 'principal' : match (Banco::tryFrom((string)$investimento->conta?->banco)) {
                 Banco::Inter => 'inter',

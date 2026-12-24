@@ -44,6 +44,8 @@ class CoresTest extends TestCase
         'atencao-suave' => '#FCEFD9',
         'erro' => '#B3261E',
         'erro-suave' => '#FBE6E4',
+        // O valor aplicado nas Movimentações, em amarelo como na planilha do Victor (24/12/2026).
+        'aplicacao' => '#8F6A00',
         'info' => '#2167C8',
         'info-suave' => '#E3EDFB',
         'corte-pendentes' => '#2F9E62',
@@ -54,8 +56,8 @@ class CoresTest extends TestCase
         'cartao-bradesco-suave' => '#FBE4E7',
         'cartao-arte-inter' => '#FF7A00',
         'cartao-arte-inter-2' => '#EB6A00',
-        'cartao-arte-bradesco' => '#0F4C81',
-        'cartao-arte-bradesco-2' => '#2F6EA6',
+        'cartao-arte-bradesco' => '#CC092F',
+        'cartao-arte-bradesco-2' => '#A8072A',
         'cartao-neutro' => '#5F6B80',
         'cartao-arte-neutro' => '#4A5568',
         'cartao-arte-neutro-2' => '#606B7E',
@@ -77,6 +79,13 @@ class CoresTest extends TestCase
         'categoria-laranja-suave' => '#FDEBDC',
         'categoria-petroleo-suave' => '#DFF0F7',
         'categoria-cinza-suave' => '#EDF1F7',
+        // Só da barra do Início, quando as das categorias acabam (24/12/2026).
+        'serie-amarelo' => '#F2C200',
+        'serie-marrom' => '#7B4A1E',
+        'serie-ceu' => '#74CDEB',
+        'serie-lima' => '#8FAE1B',
+        'serie-lilas' => '#E3A5E0',
+        'serie-vinho' => '#5E1036',
     ];
 
     /**
@@ -101,6 +110,7 @@ class CoresTest extends TestCase
         'atencao-suave' => '#3A393A',
         'erro' => '#FF9A91',
         'erro-suave' => '#3E3444',
+        'aplicacao' => '#F9DC5C',
         'info' => '#4C8DEB',
         'info-suave' => '#1C3157',
         'corte-reservas' => '#9A70DC',
@@ -126,6 +136,12 @@ class CoresTest extends TestCase
         'categoria-laranja-suave' => '#3B3135',
         'categoria-petroleo-suave' => '#1D3850',
         'categoria-cinza-suave' => '#2D394F',
+        'serie-amarelo' => '#F9DC5C',
+        'serie-marrom' => '#99673C',
+        'serie-ceu' => '#B5F0F5',
+        'serie-lima' => '#9DBF2E',
+        'serie-lilas' => '#F3C4F2',
+        'serie-vinho' => '#96305E',
     ];
 
     private static function cores(): string

@@ -85,6 +85,7 @@ class ExtratoControllerTest extends TestCase
 
         $this->assertResponseOk();
         $this->assertSame(['Bradesco'], $this->textos($this->pagina(), '//h1'));
+        $this->assertCount(1, $this->nos($this->pagina(), "//a[contains(@class,'topo__voltar')][@href='/pessoal/contas-bancarias']"));
         $this->assertSame(['Entradas e retiradas, maio de 2027'], $this->textos($this->pagina(), "//*[contains(@class,'topo__subtitulo')]"));
         $this->assertSame(['Entradas, R$ 800,00', 'Retiradas, R$ 100,00'], $this->textos($this->pagina(), "//section[contains(@class,'extrato__bloco')]//h2"));
         $this->assertSame(
@@ -149,5 +150,31 @@ class ExtratoControllerTest extends TestCase
             $this->get($this->endereco($conta));
             $this->assertResponseCode(404, $conta);
         }
+    }
+
+    public function testNoMesAtualSomaOInvestidoNoMesmoBanco(): void
+    {
+        $quadro = "//section[@aria-labelledby='no-banco-titulo']//*[contains(@class,'linha__valor')]";
+        $this->get($this->endereco());
+        $this->assertSame([], $this->nos($this->pagina(), $quadro), 'Sem nada investido, sem o quadro.');
+
+        $aplicacao = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Guardado de exemplo', 'banco' => 'bradesco']);
+        PerfilAberto::definir($this->ids['perfil_pessoal']);
+        (new GravarLancamento(new Date('2027-05-14')))->criar([
+            'chave_envio' => self::chave($this->envio++),
+            'tipo' => 'aporte',
+            'data' => '2027-05-13',
+            'valor_total_centavos' => 12000,
+            'linhas' => [
+                ['conta_id' => $this->ids['conta_bradesco'], 'valor_centavos' => -12000],
+                ['conta_id' => $aplicacao, 'valor_centavos' => 12000],
+            ],
+        ]);
+        PerfilAberto::limpar();
+
+        $this->get($this->endereco());
+        $this->assertSame(['R$ 600,00', 'R$ 120,00', 'R$ 720,00'], $this->textos($this->pagina(), $quadro));
+        $this->get($this->endereco() . '?mes=2027-04');
+        $this->assertSame([], $this->nos($this->pagina(), $quadro));
     }
 }

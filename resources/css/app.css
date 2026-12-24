@@ -42,6 +42,7 @@
     --color-sucesso-suave: var(--cor-sucesso-suave);
     --color-atencao: var(--cor-atencao);
     --color-atencao-suave: var(--cor-atencao-suave);
+    --color-aplicacao: var(--cor-aplicacao);
     --color-erro: var(--cor-erro);
     --color-erro-suave: var(--cor-erro-suave);
     --color-info: var(--cor-info);
@@ -77,6 +78,12 @@
     --color-categoria-laranja-suave: var(--cor-categoria-laranja-suave);
     --color-categoria-petroleo-suave: var(--cor-categoria-petroleo-suave);
     --color-categoria-cinza-suave: var(--cor-categoria-cinza-suave);
+    --color-serie-amarelo: var(--cor-serie-amarelo);
+    --color-serie-marrom: var(--cor-serie-marrom);
+    --color-serie-ceu: var(--cor-serie-ceu);
+    --color-serie-lima: var(--cor-serie-lima);
+    --color-serie-lilas: var(--cor-serie-lilas);
+    --color-serie-vinho: var(--cor-serie-vinho);
 }
 
 /* Números com largura fixa, para alinhar em colunas (Design, Tipografia). */

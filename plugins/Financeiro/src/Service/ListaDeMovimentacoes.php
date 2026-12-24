@@ -682,6 +682,8 @@ final class ListaDeMovimentacoes
             'conta' => $contas === [] ? '' : $nomeDa($contas[0]),
             'valor' => $total,
             'neutro' => false,
+            // O dinheiro que foi para um investimento: o valor aparece em amarelo.
+            'aplicacao' => false,
             'marca' => $parte === null ? $pessoa?->nome : null,
             'parte' => $parte,
             'icone' => 'arrows-left-right',
@@ -806,6 +808,7 @@ final class ListaDeMovimentacoes
                     'detalhe' => $comParte('Investimento'),
                     'conta' => $deUmaParaOutra ?? $item['conta'],
                     'neutro' => true,
+                    'aplicacao' => $lancamento->tipo === TipoLancamento::Aporte->value,
                     'icone' => 'piggy-bank',
                 ] + $item;
             case TipoLancamento::PagamentoFatura->value:
@@ -854,6 +857,7 @@ final class ListaDeMovimentacoes
                         'conta' => $nomeDa($daConta) . ' para ' . $nomeDa($entrou[0]),
                         'valor' => $entrou[0]->valor_centavos,
                         'neutro' => true,
+                        'aplicacao' => true,
                     ] + $item;
                 }
 

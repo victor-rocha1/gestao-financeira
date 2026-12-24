@@ -57,7 +57,7 @@ class CategoriasControllerTest extends TestCase
         $this->assertSame(['Contador'], $this->textos($html, "//*[contains(@class,'linha__descricao')]"));
         $this->assertStringNotContainsString('Categoria refeicao', $html);
         $this->assertSame([], $this->nos($html, "//main//a[contains(@href,'/pessoal/categorias/')]"));
-        $this->assertStringNotContainsString('Sem limite', $html);
+        $this->assertStringNotContainsString('Sem teto', $html);
         $this->assertNotSame([], $this->nos($html, "//a[@href='/vr/categorias/{$this->ids['categoria_contabilidade']}']"));
     }
 

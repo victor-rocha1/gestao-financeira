@@ -106,7 +106,7 @@ final class FaturasDoCartao
     /**
      * O cartão no dinheiro livre (HU-35; Arquitetura, "Dinheiro livre"). `descontar`: as faturas
      * até a aberta (as fechadas e a em curso) no que falta pagar. `adiante`: as seguintes, pelo
-     * que já está nelas (as parcelas), para o "Comprometido adiante". Da mais antiga à mais nova.
+     * que já está nelas (as parcelas), para o "Já comprometido nos próximos meses". Da mais antiga à mais nova.
      *
      * @return array{aberta: \Cake\I18n\Date, descontar: list<array<string, mixed>>, adiante: list<array<string, mixed>>}
      */
@@ -209,6 +209,19 @@ final class FaturasDoCartao
                 ? "Parcela {$linha->parcela} de {$lancamento->parcelas}"
                 : Formatador::formatarData($lancamento->data);
             $aparencia = $categoria === null ? ['icone' => null, 'cor' => 'cinza'] : $lista->aparencia($categoria);
+            // O que a Abertura informou (HU-32) é um valor só, sem compra nem categoria.
+            if ($lancamento->tipo === TipoLancamento::Abertura->value) {
+                $compras[] = [
+                    'id' => $lancamento->id,
+                    'titulo' => 'Compras antes do sistema',
+                    'detalhe' => 'Informado na Abertura',
+                    'valor' => -$linha->valor_centavos,
+                    'icone' => 'flag',
+                    'cor' => 'cinza',
+                    'compra' => false,
+                ];
+                continue;
+            }
             $compras[] = [
                 'id' => $lancamento->id,
                 'titulo' => $categoria->nome ?? ($lancamento->descricao ?? 'Compra'),
@@ -353,6 +366,22 @@ final class FaturasDoCartao
     }
 
     /**
+     * O dia do último pagamento de uma fatura gravada.
+     */
+    public function pagaEm(int $faturaId): ?Date
+    {
+        $ultimo = $this->fetchTable('Financeiro.Lancamentos')->find()
+            ->select(['Lancamentos.data'])
+            ->innerJoinWith('Linhas', fn(SelectQuery $linhas) => $linhas->where(['Linhas.fatura_id' => $faturaId]))
+            ->where(['Lancamentos.deleted_at IS' => null, 'Lancamentos.tipo' => TipoLancamento::PagamentoFatura->value])
+            ->orderBy(['Lancamentos.data' => 'DESC'])
+            ->disableHydration()
+            ->first();
+
+        return $ultimo['data'] ?? null;
+    }
+
+    /**
      * O que foi comprado no cartão com competência no mês (D1), por categoria principal, do
      * maior para o menor.
      *
@@ -392,38 +421,38 @@ final class FaturasDoCartao
     }
 
     /**
-     * O limite e o que ele já tem de compromisso: o que falta pagar da fatura do mês, das
-     * próximas e o que sobra disponível (o limite menos tudo que falta pagar).
+     * O limite e o que ele já tem de compromisso: o que falta pagar das faturas fechadas, da
+     * aberta (a que recebe as compras de hoje) e das próximas, e o que sobra disponível (o limite
+     * menos tudo que falta pagar).
      *
-     * @return array{limite: int, doMes: int, proximas: int, disponivel: int}
+     * @return array{limite: int, fechadas: int, aberta: int, proximas: int, disponivel: int}
      */
     public function limite(Cartao $cartao, Date $hoje): array
     {
-        $mesDeHoje = $hoje->firstOfMonth();
-        $doMes = 0;
-        $proximas = 0;
-        $devendo = 0;
+        $aberta = $this->faturaAberta($cartao, $hoje);
+        $partes = ['fechadas' => 0, 'aberta' => 0, 'proximas' => 0];
         foreach ($this->movimentos($cartao) as $mes => $fatura) {
-            $falta = self::falta($fatura);
-            $devendo += $falta;
             $data = new Date($mes);
-            if ($data->equals($mesDeHoje)) {
-                $doMes = $falta;
-            } elseif ($data->greaterThan($mesDeHoje)) {
-                $proximas += $falta;
-            }
+            $parte = $data->equals($aberta) ? 'aberta' : ($data->greaterThan($aberta) ? 'proximas' : 'fechadas');
+            $partes[$parte] += self::falta($fatura);
         }
 
-        return [
-            'limite' => $cartao->limite_centavos,
-            'doMes' => $doMes,
-            'proximas' => $proximas,
-            'disponivel' => $cartao->limite_centavos - $devendo,
-        ];
+        return ['limite' => $cartao->limite_centavos] + $partes + ['disponivel' => $cartao->limite_centavos - array_sum($partes)];
     }
 
     /**
-     * O total de cada fatura do ano de hoje, de janeiro até o mês de hoje.
+     * A fatura teve compras e não falta mais nada: foi paga (ou o resto passou para a seguinte).
+     */
+    public function quitada(Cartao $cartao, Date $mes): bool
+    {
+        $fatura = $this->movimentos($cartao)[$mes->firstOfMonth()->format('Y-m-d')] ?? null;
+
+        return $fatura !== null && $fatura['total'] > 0 && self::falta($fatura) === 0;
+    }
+
+    /**
+     * O total de cada fatura do ano de hoje, de janeiro até a aberta (a que recebe as compras
+     * de hoje); em dezembro, até dezembro.
      *
      * @return array<int, int> Mês => total.
      */
@@ -431,7 +460,9 @@ final class FaturasDoCartao
     {
         $movimentos = $this->movimentos($cartao);
         $ano = [];
-        foreach (range(1, $hoje->month) as $mes) {
+        $aberta = $this->faturaAberta($cartao, $hoje);
+        $ultimo = $aberta->year > $hoje->year ? 12 : max($hoje->month, $aberta->month);
+        foreach (range(1, $ultimo) as $mes) {
             $ano[$mes] = $movimentos[sprintf('%d-%02d-01', $hoje->year, $mes)]['total'] ?? 0;
         }
 
@@ -444,6 +475,14 @@ final class FaturasDoCartao
     public static function rotulo(string $situacao): string
     {
         return self::SITUACOES[$situacao] ?? $situacao;
+    }
+
+    /**
+     * "vence em" ou, na atrasada, "venceu em".
+     */
+    public static function vencimento(string $situacao): string
+    {
+        return $situacao === 'atrasada' ? 'venceu em' : 'vence em';
     }
 
     /**

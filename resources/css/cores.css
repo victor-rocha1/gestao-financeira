@@ -38,6 +38,8 @@
     --cor-atencao-suave: #FCEFD9;
     --cor-erro: #B3261E;
     --cor-erro-suave: #FBE6E4;
+    /* O valor aplicado nas Movimentações: o amarelo mais claro que ainda se lê no branco. */
+    --cor-aplicacao: #8F6A00;
     --cor-info: #2167C8;
     --cor-info-suave: #E3EDFB;
 
@@ -52,8 +54,8 @@
     --cor-cartao-bradesco-suave: #FBE4E7;
     --cor-cartao-arte-inter: #FF7A00;
     --cor-cartao-arte-inter-2: #EB6A00;
-    --cor-cartao-arte-bradesco: #0F4C81;
-    --cor-cartao-arte-bradesco-2: #2F6EA6;
+    --cor-cartao-arte-bradesco: #CC092F;
+    --cor-cartao-arte-bradesco-2: #A8072A;
     /* Banco sem cor própria: cinza, que não lembra nenhum. */
     --cor-cartao-neutro: #5F6B80;
     --cor-cartao-arte-neutro: #4A5568;
@@ -80,6 +82,14 @@
     --cor-categoria-laranja-suave: #FDEBDC;
     --cor-categoria-petroleo-suave: #DFF0F7;
     --cor-categoria-cinza-suave: #EDF1F7;
+
+    /* Só da barra do Início, quando as das categorias acabam (CoresDaBarra) */
+    --cor-serie-amarelo: #F2C200;
+    --cor-serie-marrom: #7B4A1E;
+    --cor-serie-ceu: #74CDEB;
+    --cor-serie-lima: #8FAE1B;
+    --cor-serie-lilas: #E3A5E0;
+    --cor-serie-vinho: #5E1036;
 }
 
 /*
@@ -103,6 +113,7 @@
     --cor-sucesso-suave: #1D3D4A;
     --cor-atencao-suave: #3A393A;
     --cor-erro-suave: #3E3444;
+    --cor-aplicacao: #F9DC5C;
     --cor-info: #4C8DEB;
     --cor-info-suave: #1C3157;
     --cor-corte-reservas: #9A70DC;
@@ -130,4 +141,10 @@
     --cor-categoria-laranja-suave: #3B3135;
     --cor-categoria-petroleo-suave: #1D3850;
     --cor-categoria-cinza-suave: #2D394F;
+    --cor-serie-amarelo: #F9DC5C;
+    --cor-serie-marrom: #99673C;
+    --cor-serie-ceu: #B5F0F5;
+    --cor-serie-lima: #9DBF2E;
+    --cor-serie-lilas: #F3C4F2;
+    --cor-serie-vinho: #96305E;
 }

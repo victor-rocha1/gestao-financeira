@@ -17,6 +17,7 @@ use Financeiro\Action\MovimentarConta;
 use Financeiro\Enum\TipoConta;
 use Financeiro\Form\MovimentoForm;
 use Financeiro\Model\Entity\Conta;
+use Financeiro\Service\ListaDeCartoes;
 use Financeiro\Service\ListaDeCategorias;
 use Financeiro\Service\ListaDeMovimentacoes;
 use Financeiro\Service\OpcoesDaConta;
@@ -39,11 +40,16 @@ class ContasController extends AppController
     {
         $hoje = Date::today();
         $extrato = (new ListaDeMovimentacoes($hoje))->extrato((int)$id, (string)$this->request->getQuery('mes'));
+        // Hoje, quanto há no banco com o que está investido nele. Mês que passou: só o extrato.
+        $contas = $extrato['periodo']['proximo'] === null ? (new SaldosDasContas())->resumo()['contas'] : [];
+        $noBanco = current(array_filter($contas, fn(array $item): bool => $item['conta']->id === (int)$id && $item['noBanco'] !== $item['saldo']));
         $this->set([
             'titulo' => $extrato['conta']->nome,
             'subtitulo' => 'Entradas e retiradas, ' . mb_strtolower($extrato['periodo']['rotulo']),
             'secao' => 'contas-bancarias',
+            'voltar' => '/pessoal/contas-bancarias',
             'extrato' => $extrato,
+            'noBanco' => $noBanco === false ? null : $noBanco,
             'meses' => array_filter(ListaDeMovimentacoes::periodos($hoje), fn(string $valor): bool => str_contains($valor, '-'), ARRAY_FILTER_USE_KEY),
             // No Pessoal, a pessoa é a mãe (Figma). Com mais de uma, cada linha leva o nome.
             'pessoas' => $this->fetchTable('Financeiro.Contas')->find()
@@ -57,10 +63,12 @@ class ContasController extends AppController
      */
     public function index(): void
     {
+        $resumo = (new SaldosDasContas())->resumo();
         $this->set([
             'titulo' => 'Contas bancárias',
             'secao' => 'contas-bancarias',
-            'resumo' => (new SaldosDasContas())->resumo(),
+            'resumo' => $resumo,
+            'credito' => (new ListaDeCartoes())->aPagarPorConta(array_column($resumo['contas'], 'conta'), Date::today()),
         ]);
     }
 

@@ -2,12 +2,12 @@
 /**
  * Contas a pagar do perfil Pessoal (HU-34; Figma: Co-contas-a-pagar e, na gaveta,
  * Co-contas-a-pagar-condomi-nio): Atrasada, Próximos 7 dias e Depois, cada um com o total,
- * o "Falta pagar no mês" e as Pagas.
+ * o "Falta pagar no mês", a próxima fatura do cartão (fora do total) e as Pagas, com a fatura.
  *
  * @var \App\View\AppView $this
  * @var \Cake\I18n\Date $hoje
  * @var array{pendentes: list<array<string, mixed>>, pagas: list<array<string, mixed>>, total_pendente: int, total_pago: int} $pagamentos
- * @var array{atrasadas: list<array<string, mixed>>, proximas: list<array<string, mixed>>, depois: list<array<string, mixed>>, totais: array<string, int>} $grupos
+ * @var array{atrasadas: list<array<string, mixed>>, proximas: list<array<string, mixed>>, depois: list<array<string, mixed>>, totais: array<string, int>, faturas_pagas: list<array<string, mixed>>, proximas_faturas: list<array<string, mixed>>} $grupos
  * @var array<int, string> $contas
  * @var array<string, mixed>|null $pagando A conta da confirmação "já foi paga?".
  */
@@ -17,6 +17,12 @@ use Financeiro\Service\ContasAPagarDoMes;
 $moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
 $dia = fn($data): string => $data->day . ' de ' . Formatador::nomeDoMes($data);
 $quando = function (array $item) use ($hoje, $dia): string {
+    // No cartão, entra sozinha no dia; a do dia que passou é a que foi desfeita.
+    if (($item['no_cartao'] ?? null) !== null) {
+        return $item['vence_em']->greaterThan($hoje)
+            ? sprintf('Entra sozinha na fatura do %s em %s', $item['no_cartao'], $dia($item['vence_em']))
+            : sprintf('Fora da fatura do %s, era de %s. Toque para lançar', $item['no_cartao'], $dia($item['vence_em']));
+    }
     $dias = (int)$hoje->diffInDays($item['vence_em'], false);
     if ($dias < 0) {
         return sprintf('Venceu em %s, há %d %s', $dia($item['vence_em']), -$dias, $dias === -1 ? 'dia' : 'dias');
@@ -38,7 +44,8 @@ $linha = fn(array $dados): string => $this->element('linha', $dados + [
     'tipo' => null,
     'atributos' => [],
 ]);
-$grupo = function (string $id, string $titulo, string $chave) use ($grupos, $linha, $quando, $moeda, $hoje): string {
+$enderecoDaFatura = fn(array $item): string => '/pessoal/cartoes/' . $item['cartao_id'] . '/faturas/' . $item['competencia']->format('Y-m');
+$grupo = function (string $id, string $titulo, string $chave) use ($grupos, $linha, $quando, $moeda, $hoje, $enderecoDaFatura): string {
     if ($grupos[$chave] === []) {
         return '';
     }
@@ -49,11 +56,11 @@ $grupo = function (string $id, string $titulo, string $chave) use ($grupos, $lin
         $itens .= $linha([
             'titulo' => $item['nome'],
             'descricao' => $quando($item),
-            'icone' => $chave === 'atrasadas' ? 'warning-circle' : ($fatura ? 'credit-card' : 'calendar-blank'),
+            'icone' => $chave === 'atrasadas' ? 'warning-circle' : ($fatura || ($item['no_cartao'] ?? null) !== null ? 'credit-card' : 'calendar-blank'),
             'cor' => $chave === 'atrasadas' ? 'erro' : 'principal',
             'valor' => $moeda($item['valor']),
             'url' => $fatura
-                ? '/pessoal/cartoes/' . $item['cartao_id'] . '/faturas/' . $item['competencia']->format('Y-m') . '/pagar'
+                ? $enderecoDaFatura($item) . '/pagar'
                 : ContasAPagarDoMes::caminhoDoPagar('/pessoal/contas-a-pagar', $item, $hoje),
         ]);
     }
@@ -112,22 +119,52 @@ if ($grupos['falta']['faturas'] !== []) {
         ]) ?>
     <?php endif; ?>
 
-    <?php if ($pagamentos['pagas'] !== []) : ?>
+    <?php if ($grupos['proximas_faturas'] !== []) : ?>
+        <?php
+        $proximas = '';
+        foreach ($grupos['proximas_faturas'] as $item) {
+            $proximas .= $linha([
+                'titulo' => $item['nome'],
+                'descricao' => 'Vence em ' . $dia($item['vence_em']) . ($item['situacao'] === 'aberta' ? ', ainda recebe compras' : ', já fechou'),
+                'icone' => 'credit-card',
+                'valor' => $moeda($item['valor']),
+                'url' => $enderecoDaFatura($item),
+            ]);
+        }
+        echo $this->element('secao', [
+            'id' => 'proxima-fatura',
+            'titulo' => (count($grupos['proximas_faturas']) === 1 ? 'Próxima fatura, ' : 'Próximas faturas, ') . $moeda(array_sum(array_column($grupos['proximas_faturas'], 'valor'))),
+            'conteudo' => $proximas,
+            'complemento' => null,
+            'descricao' => 'Não vence neste mês, mas já está descontada do disponível no Início.',
+        ]);
+        ?>
+    <?php endif; ?>
+
+    <?php
+    $itensPagos = array_merge($pagamentos['pagas'], $grupos['faturas_pagas']);
+    usort($itensPagos, fn(array $a, array $b): int => [$a['vence_em'], $a['nome']] <=> [$b['vence_em'], $b['nome']]);
+    ?>
+    <?php if ($itensPagos !== []) : ?>
         <?php
         $pagas = '';
-        foreach ($pagamentos['pagas'] as $item) {
+        foreach ($itensPagos as $item) {
             $pagas .= $linha([
                 'titulo' => $item['nome'],
                 'descricao' => 'Paga em ' . $dia($item['pago_em']),
                 'icone' => 'check-circle',
                 'cor' => 'sucesso',
                 'valor' => $moeda($item['valor']),
-                'url' => $item['lancamento_id'] === null ? null : '/pessoal/movimentacoes/' . $item['lancamento_id'],
+                'url' => match (true) {
+                    isset($item['cartao_id']) => $enderecoDaFatura($item),
+                    $item['lancamento_id'] === null => null,
+                    default => '/pessoal/movimentacoes/' . $item['lancamento_id'],
+                },
             ]);
         }
         echo $this->element('secao', [
             'id' => 'pagas',
-            'titulo' => 'Pagas, ' . $moeda($pagamentos['total_pago']),
+            'titulo' => 'Pagas, ' . $moeda(array_sum(array_column($itensPagos, 'valor'))),
             'conteudo' => $pagas,
             'complemento' => null,
             'descricao' => null,

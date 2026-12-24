@@ -106,14 +106,14 @@ $dados = $linha($abertura + ['icone' => 'calendar-blank'])
         'icone' => 'tag',
         'url' => $enderecoDoPerfil . '/categorias',
     ]);
-// Baixar é um POST: gera a cópia na hora. Sem a chave no servidor, a linha só diz o que falta.
+// Baixar é um POST: gera a cópia na hora. É um arquivo, não uma tela (data-recarregar). Sem a chave no servidor, a linha só diz o que falta.
 $baixar = [
     'titulo' => 'Baixar cópia de segurança',
     'icone' => 'download-simple',
     'descricao' => $copia['ultima'] === null ? 'Os dois perfis, num arquivo criptografado' : 'Última em ' . Formatador::formatarData(new Date($copia['ultima'])),
 ];
 $dados .= $copia['configurada']
-    ? $this->Form->create(null, ['url' => $enderecoDoPerfil . '/configuracoes/copia']) . $linha($baixar + ['tipo' => 'submit']) . $this->Form->end()
+    ? $this->Form->create(null, ['url' => $enderecoDoPerfil . '/configuracoes/copia', 'data-recarregar' => true]) . $linha($baixar + ['tipo' => 'submit']) . $this->Form->end()
     : $linha(['descricao' => 'Falta a chave: preencha COPIA_CHAVE no .env'] + $baixar);
 $dados .= $linha([
     'titulo' => 'Restaurar uma cópia',

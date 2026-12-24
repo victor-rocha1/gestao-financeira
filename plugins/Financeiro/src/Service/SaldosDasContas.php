@@ -18,6 +18,9 @@ use Financeiro\Model\Entity\Conta;
  * - Reservado: as reservas ativas na conta.
  * - Seu, sem destino: o saldo menos a parte da pessoa e o reservado.
  * - Topo: a soma dos bancos e da carteira ativos, a parte das pessoas neles e o que sobra.
+ * - No banco: tudo o que há nele, o saldo da conta mais as aplicações ativas do mesmo banco. O
+ *   investido fica à parte do saldo, que é o que o disponível do mês usa. Com duas contas no
+ *   mesmo banco, vai na primeira; sem conta do banco, em `tudo.foraDasContas`.
  * - O que a pessoa deve (HU-36): a parte dela nos gastos divididos, menos o que devolveu.
  */
 final class SaldosDasContas
@@ -26,7 +29,8 @@ final class SaldosDasContas
 
     /**
      * @return array{
-     *     contas: list<array{conta: \Financeiro\Model\Entity\Conta, saldo: int, daPessoa: int, reservado: int, seu: int}>,
+     *     contas: list<array{conta: \Financeiro\Model\Entity\Conta, saldo: int, daPessoa: int, reservado: int, seu: int, investido: int, investidoDaPessoa: int, noBanco: int}>,
+     *     tudo: array{total: int, investido: int, daPessoa: int, foraDasContas: int},
      *     total: int,
      *     daPessoa: int,
      *     seu: int,
@@ -60,17 +64,37 @@ final class SaldosDasContas
             }
         }
 
+        // As aplicações ativas, por banco: o total e a parte das pessoas.
+        $aplicado = [];
+        foreach ($todas as $conta) {
+            if ($conta->tipo === TipoConta::Investimento->value && $conta->arquivada_em === null) {
+                $banco = (string)$conta->banco;
+                $aplicado[$banco]['total'] = ($aplicado[$banco]['total'] ?? 0) + ($saldos[$conta->id] ?? 0);
+                $aplicado[$banco]['daPessoa'] = ($aplicado[$banco]['daPessoa'] ?? 0) + ($daPessoaNaConta[$conta->id] ?? 0);
+            }
+        }
+        $totalAplicado = array_sum(array_column($aplicado, 'total'));
+        $aplicadoDaPessoa = array_sum(array_column($aplicado, 'daPessoa'));
+
         $contas = [];
         foreach ($this->comSaldo($todas) as $conta) {
             $saldo = $saldos[$conta->id] ?? 0;
             $daPessoa = $daPessoaNaConta[$conta->id] ?? 0;
             $reservadoNela = $reservado[$conta->id] ?? 0;
+            $noBanco = ['total' => 0, 'daPessoa' => 0];
+            if ($conta->tipo === TipoConta::Banco->value && $conta->banco !== null && isset($aplicado[$conta->banco])) {
+                $noBanco = $aplicado[$conta->banco];
+                unset($aplicado[$conta->banco]);
+            }
             $contas[] = [
                 'conta' => $conta,
                 'saldo' => $saldo,
                 'daPessoa' => $daPessoa,
                 'reservado' => $reservadoNela,
                 'seu' => $saldo - $daPessoa - $reservadoNela,
+                'investido' => $noBanco['total'] - $noBanco['daPessoa'],
+                'investidoDaPessoa' => $noBanco['daPessoa'],
+                'noBanco' => $saldo + $noBanco['total'],
             ];
         }
         $total = array_sum(array_column($contas, 'saldo'));
@@ -97,6 +121,12 @@ final class SaldosDasContas
 
         return [
             'contas' => $contas,
+            'tudo' => [
+                'total' => $total + $totalAplicado,
+                'investido' => $totalAplicado - $aplicadoDaPessoa,
+                'daPessoa' => $daPessoa + $aplicadoDaPessoa,
+                'foraDasContas' => array_sum(array_column($aplicado, 'total')),
+            ],
             'total' => $total,
             'daPessoa' => $daPessoa,
             'seu' => $total - $daPessoa,

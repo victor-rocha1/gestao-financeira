@@ -46,6 +46,10 @@ $descricao = function (array $item) use ($data): array {
             default => 'Lançada em ',
         } . $data($item['quando']), 'checklist__desc--auto'];
     }
+    // Cobrada no cartão, entra sozinha na fatura; a que passou do dia foi desfeita.
+    if ($item['conta_tipo'] === 'cartao' && $item['tipo'] !== TipoRecorrencia::Fatura) {
+        return [($item['vencida'] ? 'Fora da fatura, era de ' : 'Entra sozinha na fatura em ') . $data($item['vence_em']), $item['vencida'] ? 'checklist__desc--atrasada' : ''];
+    }
     $texto = $item['vencida']
         ? 'Venceu em '
         : ($item['tipo'] === TipoRecorrencia::Aplicacao ? 'Aplicar até ' : 'Vence em ');
@@ -63,6 +67,9 @@ $linhaDaConta = function (array $item) use ($moeda, $endereco, $descricao, $corr
     if (in_array($item['origem'], ['lancamento', 'nada'], true)) {
         $marca = '<span class="checklist__marca" role="checkbox" aria-checked="true" aria-disabled="true" tabindex="0" aria-label="'
             . h($item['nome']) . '">' . $caixa . '</span>';
+    } elseif (!ChecklistDoMes::temCaixa($item)) {
+        // Cai no cartão: sem caixa, porque entra sozinha na fatura.
+        $marca = '<span class="checklist__marca checklist__marca--cartao" aria-hidden="true">' . $this->element('icone', ['nome' => 'credit-card']) . '</span>';
     } else {
         $marca = $this->Form->create(null, ['url' => "/pessoal/contas-fixas/{$item['id']}/" . ($item['paga'] ? 'desmarcar' : 'marcar'), 'class' => 'checklist__form'])
             . '<button type="submit" class="checklist__marca" role="checkbox" aria-checked="' . ($item['paga'] ? 'true' : 'false') . '" aria-label="'
@@ -121,7 +128,7 @@ $pagas = array_filter($checklist['contas'], fn(array $item): bool => $item['paga
         <div class="checklist__cabecalho">
             <div>
                 <h2 class="checklist__titulo" id="assinaturas-titulo">Assinaturas</h2>
-                <p class="checklist__sub">Cobradas sozinhas, sem precisar marcar</p>
+                <p class="checklist__sub">As do cartão entram sozinhas na fatura. As da conta marcam quando você lança.</p>
             </div>
             <?php if ($checklist['contas'] === []) : ?>
             <a class="checklist__link" href="<?= h($this->Url->build('/pessoal/contas-fixas')) ?>">Configurar</a>

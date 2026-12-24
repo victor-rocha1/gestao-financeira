@@ -38,12 +38,12 @@ class SaldosDasContasTest extends TestCase
     /**
      * @param array<int, array<string, mixed>> $linhas
      */
-    private function lancar(string $tipo, int $total, array $linhas): int
+    private function lancar(string $tipo, int $total, array $linhas, string $data = '2027-01-10'): int
     {
         return $this->gravar->criar([
             'chave_envio' => self::chave($this->chave++),
             'tipo' => $tipo,
-            'data' => '2027-01-10',
+            'data' => $data,
             'valor_total_centavos' => $total,
             'linhas' => $linhas,
         ])->id;
@@ -224,5 +224,85 @@ class SaldosDasContasTest extends TestCase
 
         $this->assertSame([], $resumo['contas']);
         $this->assertSame([0, 0, 0], [$resumo['total'], $resumo['daPessoa'], $resumo['seu']]);
+    }
+
+    /**
+     * Uma aplicação no banco dado, com o saldo e, se houver, a parte da mãe.
+     */
+    private function investido(?string $banco, int $centavos, int $daMae = 0, ?string $arquivada = null): void
+    {
+        $conta = $this->inserir('contas', [
+            'perfil_id' => $this->ids['perfil_pessoal'],
+            'tipo' => 'investimento',
+            'nome' => 'Aplicação de exemplo ' . $this->chave,
+            'banco' => $banco,
+            'arquivada_em' => $arquivada,
+        ]);
+        $this->lancar('abertura', $centavos, array_merge(
+            [
+                ['conta_id' => $conta, 'valor_centavos' => $centavos],
+                ['conta_id' => $this->ids['conta_patrimonio'], 'valor_centavos' => -($centavos - $daMae)],
+            ],
+            $daMae === 0 ? [] : [['conta_id' => $this->ids['conta_mae'], 'valor_centavos' => -$daMae, 'guardado_em_conta_id' => $conta]],
+        ), '2026-12-31');
+    }
+
+    private function comBancos(): void
+    {
+        foreach (['inter', 'bradesco'] as $banco) {
+            $this->conexao->update('contas', ['banco' => $banco], ['id' => $this->ids["conta_$banco"]]);
+        }
+    }
+
+    public function testBancoSomaOQueEstaInvestidoNele(): void
+    {
+        $this->comBancos();
+        $this->receita('inter', 10000);
+        $this->dinheiroDaMae(15000);
+        $this->investido('inter', 30000);
+        $this->investido('inter', 5000);
+        $this->investido('bradesco', 20000, 8000);
+        $this->investido('bradesco', 7000, 0, '2027-01-12 10:00:00');
+
+        $resumo = (new SaldosDasContas())->resumo();
+        $bancos = [];
+        foreach ($resumo['contas'] as $item) {
+            $bancos[$item['conta']->nome] = [$item['noBanco'], $item['saldo'], $item['investido'], $item['investidoDaPessoa']];
+        }
+
+        // O seu, na conta ou aplicado, e o dela: tudo o que há no banco. A arquivada não conta.
+        $this->assertSame([45000, 10000, 35000, 0], $bancos['Conta inter']);
+        $this->assertSame([35000, 15000, 12000, 8000], $bancos['Conta bradesco']);
+        $this->assertSame([0, 0, 0, 0], $bancos['Conta carteira']);
+        // O saldo das contas (o do disponível) continua sem o investido.
+        $this->assertSame([25000, 15000, 10000], [$resumo['total'], $resumo['daPessoa'], $resumo['seu']]);
+        $this->assertSame(
+            ['total' => 80000, 'investido' => 47000, 'daPessoa' => 23000, 'foraDasContas' => 0],
+            $resumo['tudo'],
+        );
+    }
+
+    public function testInvestidoSemContaDoBancoFicaAParte(): void
+    {
+        $this->comBancos();
+        $this->receita('inter', 10000);
+        $this->investido(null, 4000);
+
+        $resumo = (new SaldosDasContas())->resumo();
+
+        $this->assertSame(10000, $resumo['contas'][0]['noBanco']);
+        $this->assertSame(['total' => 14000, 'investido' => 4000, 'daPessoa' => 0, 'foraDasContas' => 4000], $resumo['tudo']);
+    }
+
+    public function testDuasContasNoMesmoBancoNaoRepetemOInvestido(): void
+    {
+        $this->comBancos();
+        $this->conexao->update('contas', ['banco' => 'inter'], ['id' => $this->ids['conta_bradesco']]);
+        $this->investido('inter', 30000);
+
+        $resumo = (new SaldosDasContas())->resumo();
+
+        $this->assertSame([30000, 0, 0], array_column($resumo['contas'], 'investido'));
+        $this->assertSame(30000, $resumo['tudo']['total']);
     }
 }

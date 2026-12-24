@@ -18,6 +18,7 @@
  * @var \Financeiro\Service\ListaDeCategorias $lista Para a cor de cada categoria.
  */
 use App\Apoio\Formatador;
+use Financeiro\Service\Relatorio;
 
 $moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
 $nomeDoMes = Formatador::nomeDoMes($relatorio['mes']);
@@ -56,7 +57,8 @@ $legenda = '<ul class="legenda">'
             'descricao' => 'Receitas e despesas de ' . $relatorio['mes']->year,
         ]);
         if ($relatorio['frase'] !== '') {
-            $sobrou .= '<p class="relatorio__frase">' . h($relatorio['frase']) . '</p>';
+            $sobrou .= '<p class="relatorio__frase">' . h($relatorio['frase']) . '</p>'
+                . '<p class="relatorio__ajuste">' . h(Relatorio::explicacao($relatorio['fora'])) . '</p>';
         }
         if ($relatorio['ajuste'] !== 0) {
             $sobrou .= '<p class="relatorio__ajuste">' . h('Ajuste de saldo: ' . $moeda($relatorio['ajuste']) . '. Não conta como receita nem despesa.') . '</p>';
@@ -77,14 +79,14 @@ $legenda = '<ul class="legenda">'
         }
 
         $foi = '';
-        $anterior = mb_convert_case(Formatador::nomeDoMes($relatorio['anterior']), MB_CASE_TITLE);
+        $anterior = $relatorio['anterior'] === null ? null : mb_convert_case(Formatador::nomeDoMes($relatorio['anterior']), MB_CASE_TITLE);
         foreach ($relatorio['categorias'] as $item) {
             $categoria = $item['categoria'];
             $url = $enderecoDoPerfil . '/movimentacoes?' . http_build_query(['categoria' => $categoria->id, 'periodo' => $mes]);
             $foi .= '<a class="relatorio__categoria" href="' . h($url) . '">'
                 . '<span class="relatorio__cabeca"><span>' . h($categoria->nome) . '</span> <strong>' . h($moeda($item['valor'])) . '</strong></span>'
                 . $this->element('Financeiro.medidor', ['valor' => $item['valor'], 'total' => $relatorio['maior'], 'cor' => $lista->aparencia($categoria)['cor'], 'tamanho' => 'normal'])
-                . '<span class="relatorio__anterior">' . h("$anterior: " . $moeda($item['anterior'])) . '</span></a>';
+                . ($anterior === null ? '' : '<span class="relatorio__anterior">' . h("$anterior: " . $moeda($item['anterior'])) . '</span>') . '</a>';
         }
         if ($foi === '') {
             $foi = '<p class="relatorio__frase">' . h("Nenhum gasto em $nomeDoMes.") . '</p>';

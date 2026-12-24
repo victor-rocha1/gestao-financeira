@@ -364,4 +364,42 @@ class ChecklistDoMesTest extends TestCase
 
         $this->assertSame([], $this->ler()['assinaturas']);
     }
+
+    public function testPagaMostraOValorQueSaiuENaoOPrevisto(): void
+    {
+        $this->recorrencia('Internet', 'conta_fixa', ['categoria_id' => $this->internet, 'dia_vencimento' => 5, 'valor_centavos' => 12000]);
+        $this->gasto($this->internet, 11990, '2027-05-05');
+
+        $item = $this->item('Internet');
+
+        $this->assertSame([11990, 12000], [$item['valor'], $item['previsto']]);
+    }
+
+    public function testAplicacaoFeitaMostraOQueFoiAplicadoNoMes(): void
+    {
+        $investimento = $this->investimento();
+        $this->recorrencia('Guardar', 'aplicacao', ['investimento_id' => $investimento, 'valor_centavos' => 60000]);
+        $this->aporte($investimento, 40000, '2027-05-03');
+        $this->aporte($investimento, 30000, '2027-05-10');
+
+        $item = $this->item('Guardar');
+
+        $this->assertSame([true, 70000, 60000], [$item['paga'], $item['valor'], $item['previsto']]);
+    }
+
+    /**
+     * Marcar à mão a conta que cai no cartão a tirava das pendentes sem pôr na fatura, e o
+     * disponível subia sozinho.
+     */
+    public function testContaDoCartaoNaoUsaAMarcaAMaoNoMesDeHoje(): void
+    {
+        $id = $this->recorrencia('Sistema de exemplo', 'conta_fixa', ['conta_id' => $this->contaDoCartao()]);
+        foreach (['2027-04-01', '2027-05-01'] as $mes) {
+            $this->inserir('recorrencias_marcadas', ['perfil_id' => $this->ids['perfil_pessoal'], 'recorrencia_id' => $id, 'competencia' => $mes]);
+        }
+
+        $this->assertFalse($this->item('Sistema de exemplo')['paga']);
+        // Num mês que passou, "Já estava paga" continua valendo (HU-34).
+        $this->assertSame(['mao'], array_column($this->ler('2027-04-01')['contas'], 'origem'));
+    }
 }

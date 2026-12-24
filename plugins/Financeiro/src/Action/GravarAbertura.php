@@ -35,7 +35,8 @@ use Financeiro\Service\PosicaoDeAbertura;
  *   dinheiro já estava no saldo digitado no passo 1, ele sai da conta, e não do patrimônio
  *   (investimento +, conta −): o passo 1 fica com o total e nada conta duas vezes. O aplicado e o rendimento de antes ficam no investimento só como informação.
  * - Passo 6, `contasFixas`: o cadastro é o das contas fixas (HU-31); aqui só avança.
- * - Passo 7, `travar` e `reabrir`: travada, a Abertura não muda. Os dois ficam no histórico.
+ * - Passo 7, `tetos`: os tetos de gasto são os do Orçamento (DefinirLimite); aqui só avança.
+ * - Passo 8, `travar` e `reabrir`: travada, a Abertura não muda. Os dois ficam no histórico.
  *
  * Um lançamento por conta (e por pessoa e conta, e por fatura). Salvar de novo edita o que
  * existe; zero exclui. Cada passo grava tudo ou nada e avança o passo do perfil.
@@ -376,6 +377,17 @@ final class GravarAbertura
         $this->naTransacao(function (): void {
             $this->conferirAberta();
             $this->avancar(7);
+        });
+    }
+
+    /**
+     * O passo 7 terminou: quem grava os tetos é a DefinirLimite.
+     */
+    public function tetos(): void
+    {
+        $this->naTransacao(function (): void {
+            $this->conferirAberta();
+            $this->avancar(8);
         });
     }
 

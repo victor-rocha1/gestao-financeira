@@ -106,4 +106,17 @@ class MarcarRecorrenciaTest extends TestCase
         $this->expectException(RecordNotFoundException::class);
         $this->marcar()->marcar($id);
     }
+
+    public function testContaDoCartaoNaoSeMarca(): void
+    {
+        $id = $this->recorrencia('Sistema de exemplo', 'conta_fixa', ['conta_id' => $this->contaDoCartao()]);
+
+        try {
+            $this->marcar()->marcar($id);
+            $this->fail('Marcou à mão uma conta que cai no cartão.');
+        } catch (MarcaRecusadaException $recusa) {
+            $this->assertSame('Sistema de exemplo cai no cartão: ela se marca sozinha quando entra na fatura.', $recusa->getMessage());
+        }
+        $this->assertSame([], $this->marcas());
+    }
 }

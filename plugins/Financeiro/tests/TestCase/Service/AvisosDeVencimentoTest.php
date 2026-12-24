@@ -13,6 +13,7 @@ use Financeiro\Test\TestCase\Action\DadosDoPerfilTrait;
  */
 class AvisosDeVencimentoTest extends TestCase
 {
+    use ChecklistDeExemploTrait;
     use DadosDoPerfilTrait;
     use LancamentosDeExemploTrait;
 
@@ -89,5 +90,14 @@ class AvisosDeVencimentoTest extends TestCase
         $this->compra($this->ids['categoria_refeicao'], 5000, '2027-05-02');
 
         $this->assertSame(['Fatura de exemplo'], $this->nomes('2027-05-14'));
+    }
+
+    public function testACobradaNoCartaoNaoAvisa(): void
+    {
+        $this->fixa('Aluguel', 15);
+        $this->fixa('Filmes', 16);
+        $this->conexao->update('recorrencias', ['conta_id' => $this->contaDoCartao()], ['nome' => 'Filmes']);
+
+        $this->assertSame(['Aluguel'], $this->nomes('2027-05-14'));
     }
 }

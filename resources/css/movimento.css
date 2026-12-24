@@ -2,8 +2,11 @@
  * Movimento (HT-09). Design: "Movimento só responde a uma ação e respeita a preferência de
  * movimento reduzido". Todo tempo e toda curva saem daqui (o MovimentoTest confere).
  *
- * - Troca de tela: View Transitions entre documentos, sem JavaScript. A tela esmaece; o menu
- *   lateral e a barra do celular ficam parados; a gaveta desliza da direita.
+ * - Troca de tela: View Transitions. O navegacao.js troca só o conteúdo, sem recarregar; sem
+ *   JavaScript (e no login), vale a troca entre documentos. O menu lateral e a barra do celular
+ *   ficam parados; a tela nova entra por cima, subindo um pouco; a gaveta desliza da direita.
+ * - Mesma tela (o olho, um filtro, uma gaveta): os valores mudam no lugar, sem subir.
+ * - Tela que demora: uma linha corre no topo.
  * - Modal: esmaece e cresce ao abrir, some ao fechar.
  * - Lançar: o que aparece depois de escolher a categoria surge com suavidade.
  * - Toque: botões e opções afundam um pouco ao serem pressionados.
@@ -41,12 +44,35 @@
     view-transition-name: gaveta;
 }
 
+/* A antiga fica embaixo, inteira, até a nova cobrir: assim o fundo não aparece entre as duas. */
 ::view-transition-old(root) {
-    animation: tela-sai var(--movimento-rapido) var(--movimento-saida) both;
+    animation: none;
+    mix-blend-mode: normal;
 }
 
 ::view-transition-new(root) {
     animation: tela-entra var(--movimento-medio) var(--movimento-entrada) both;
+    mix-blend-mode: normal;
+}
+
+:root[data-troca='mesma']::view-transition-new(root) {
+    animation: tela-muda var(--movimento-rapido) var(--movimento-padrao) both;
+}
+
+/* A tela que demora a chegar. */
+.trocando-de-tela::before {
+    content: '';
+    position: fixed;
+    z-index: 60;
+    inset: 0 0 auto;
+    height: 3px;
+    background: var(--cor-principal);
+    transform-origin: left;
+    animation: tela-demora var(--movimento-giro) var(--movimento-padrao) infinite;
+}
+
+h1[tabindex='-1']:focus {
+    outline: none;
 }
 
 /* Menu e barra: o item aceso troca na hora, sem piscar. */
@@ -71,14 +97,25 @@
     animation: gaveta-sai var(--movimento-rapido) var(--movimento-saida) both;
 }
 
-@keyframes tela-sai {
-    to {
+@keyframes tela-entra {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
+@keyframes tela-muda {
+    from {
         opacity: 0;
     }
 }
 
-@keyframes tela-entra {
+@keyframes tela-demora {
     from {
+        transform: scaleX(0);
+    }
+
+    to {
         opacity: 0;
     }
 }
@@ -152,7 +189,9 @@
 .opcao,
 .chip,
 .abas__aba,
-.menu-item {
+.menu-item,
+.olho__botao,
+.modal__fechar {
     transition:
         filter var(--movimento-rapido) var(--movimento-padrao),
         transform var(--movimento-rapido) var(--movimento-padrao);
@@ -163,7 +202,9 @@
 .chip:active,
 .abas__aba:active,
 .barra__aba:active,
-.menu-item:active {
+.menu-item:active,
+.olho__botao:active,
+.modal__fechar:active {
     transform: scale(0.97);
 }
 

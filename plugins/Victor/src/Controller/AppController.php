@@ -4,14 +4,18 @@ declare(strict_types=1);
 namespace Victor\Controller;
 
 use App\Controller\AppController as BaseController;
+use Cake\Event\EventInterface;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\MovimentarSocio;
+use Financeiro\Controller\CobraNoCartao;
 
 /**
  * Base dos controllers do plugin Victor.
  */
 class AppController extends BaseController
 {
+    use CobraNoCartao;
+
     /**
      * Toda tela do perfil abre com o menu (layout `perfil`, HU-04).
      *
@@ -21,6 +25,15 @@ class AppController extends BaseController
     {
         parent::initialize();
         $this->viewBuilder()->setLayout('perfil');
+    }
+
+    /**
+     * O que o cartão cobra sozinho entra na fatura ao abrir qualquer tela.
+     */
+    public function beforeFilter(EventInterface $event): void
+    {
+        parent::beforeFilter($event);
+        $this->cobrarNoCartao();
     }
 
     /**

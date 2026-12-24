@@ -299,7 +299,7 @@ class PreferenciasTest extends TestCase
 
         $this->get(self::TELA);
 
-        $this->assertCount(1, $this->nos($this->pagina(), $bloco . "//a[@href='/pessoal/abertura'][.//*[.='Abertura de janeiro de 2027']][.//*[.='Passo 4 de 7']]"));
+        $this->assertCount(1, $this->nos($this->pagina(), $bloco . "//a[@href='/pessoal/abertura'][.//*[.='Abertura de janeiro de 2027']][.//*[.='Passo 4 de 8']]"));
         $this->assertCount(1, $this->nos($this->pagina(), $bloco . "//a[@href='/pessoal/categorias'][.//*[.='Categorias']][.//*[.='1 de gastos']]"));
 
         $this->conexao->update('perfis', ['abertura_passo' => 8, 'abertura_concluida_em' => '2026-12-31 12:00:00'], ['id' => $this->ids['perfil_pessoal']]);

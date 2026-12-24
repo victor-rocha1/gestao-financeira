@@ -79,7 +79,7 @@ if ($tipo === TipoRecorrencia::Fatura) {
                 'empty' => 'Não sei ainda',
                 'required' => false,
             ])
-            . '<p class="formulario__ajuda">Sai do banco ou do bolso? Escolha a conta ou a carteira. Vem na fatura? Escolha o cartão. Com um deles escolhido, só marca o gasto que saiu dele.</p>'
+            . '<p class="formulario__ajuda">Sai do banco ou do bolso? Escolha a conta ou a carteira. Vem na fatura? Escolha o cartão: no dia da cobrança ela entra sozinha na fatura. Com um deles escolhido, só marca o gasto que saiu dele.</p>'
             . $this->Form->control('categoria_id', ['type' => 'select', 'label' => 'Categoria', 'options' => $categorias, 'empty' => 'Escolha a categoria'])
             . '<p class="formulario__ajuda">Marca sozinha quando há um gasto do mês nesta categoria.</p>';
         // Repetição, período e "valor varia" (HU-34 C1). Os meses vão como AAAA-MM.

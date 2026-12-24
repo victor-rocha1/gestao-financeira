@@ -226,7 +226,7 @@ trait TelaDePagamentos
                         'valor_centavos' => $valor,
                     ]);
                     $this->Flash->sucesso(
-                        sprintf('%s, %s, pago', $item['nome'], Formatador::formatarMoeda((int)$valor)),
+                        sprintf('%s, %s, %s', $item['nome'], Formatador::formatarMoeda((int)$valor), $lancamento->tipo === 'compra_cartao' ? 'na fatura do cartão' : 'pago'),
                         ['params' => ['desfazer' => $this->enderecoDoPerfil() . '/lancamentos/' . $lancamento->id . '/desfazer']],
                     );
 
@@ -241,7 +241,11 @@ trait TelaDePagamentos
             }
         }
 
-        $this->set($this->dadosDaLista($hoje) + [
+        $lista = $this->dadosDaLista($hoje);
+        if ($item['no_cartao'] !== null) {
+            $lista['contas'] = [(int)$item['conta_id'] => $item['no_cartao']] + $lista['contas'];
+        }
+        $this->set($lista + [
             'titulo' => $this->telaDePagamentos()['titulo'],
             'secao' => $this->telaDePagamentos()['secao'],
             'pagando' => [

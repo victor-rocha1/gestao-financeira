@@ -31,7 +31,7 @@ class PessoalSeedTest extends SeedDoPerfilTestCase
         $this->semearComUsuario();
 
         $this->assertSame([
-            'Casa e contas', 'Mercado', 'Restaurantes', 'Transporte', 'Saúde e cuidados',
+            'Casa e contas', 'Mercado', 'Alimentação', 'Transporte', 'Saúde e cuidados',
             'Compras', 'Estudos', 'Lazer', 'Doações', 'Outros',
         ], $this->principais('gasto'));
     }

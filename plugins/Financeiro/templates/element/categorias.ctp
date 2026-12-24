@@ -42,7 +42,11 @@ $gastos = '';
 foreach ($resumo['gastos'] as $item) {
     $aparencia = $lista->aparencia($item['categoria']);
     $limite = $comLimite ? ($limites[$item['categoria']->id] ?? null) : null;
-    $nomes = array_map(fn($sub): string => $sub->nome, $item['subcategorias']);
+    // A subcategoria com limite próprio leva o valor ao lado do nome.
+    $nomes = array_map(
+        fn($sub): string => $sub->nome . ($comLimite && isset($limites[$sub->id]) ? ' (até ' . Formatador::formatarMoeda($limites[$sub->id]) . ')' : ''),
+        $item['subcategorias'],
+    );
     $gastos .= $linha([
         'titulo' => $item['categoria']->nome,
         'descricao' => $nomes === [] ? null : implode(', ', $nomes),
@@ -50,7 +54,7 @@ foreach ($resumo['gastos'] as $item) {
         'cor' => $aparencia['cor'],
         'url' => $endereco($item['categoria']->id),
         'valor' => $limite === null ? null : Formatador::formatarMoeda($limite),
-        'complemento' => $comLimite && $limite === null ? 'Sem limite' : null,
+        'complemento' => $comLimite && $limite === null ? 'Sem teto' : null,
     ]);
 }
 

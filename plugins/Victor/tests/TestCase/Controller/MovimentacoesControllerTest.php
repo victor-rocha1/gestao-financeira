@@ -7,6 +7,7 @@ use Cake\Chronos\Chronos;
 use Cake\I18n\Date;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
+use Financeiro\Action\AplicarOuResgatar;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\LancarGasto;
 use Financeiro\Action\MovimentarConta;
@@ -104,7 +105,36 @@ class MovimentacoesControllerTest extends TestCase
             ['− R$ 100,00', '+ R$ 300,00', '− R$ 82,00', '+ R$ 5.000,00'],
             $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__valor ') or @class='movimentacao__valor']"),
         );
+        // O que entra em verde e o que sai em vermelho.
+        $this->assertSame(['+ R$ 300,00', '+ R$ 5.000,00'], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__valor--entrada')]"));
+        $this->assertSame(['− R$ 100,00', '− R$ 82,00'], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__valor--saida')]"));
         $this->assertSame(['Gasto. Jantar'], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__detalhe')][contains(.,'Jantar')]"));
+    }
+
+    /**
+     * A aplicação em amarelo, como na planilha do Victor; o resgate segue sem cor. No extrato da
+     * conta ela tem o sinal, porque saiu dali, e a mesma cor.
+     */
+    public function testAplicacaoEmAmarelo(): void
+    {
+        $perfil = $this->ids['perfil_pessoal'];
+        $conta = $this->inserir('contas', ['perfil_id' => $perfil, 'tipo' => 'investimento', 'nome' => 'Reserva de exemplo']);
+        $investimento = $this->inserir('investimentos', ['perfil_id' => $perfil, 'conta_id' => $conta, 'tipo' => 'cdb', 'resgate' => 'no_dia']);
+        PerfilAberto::definir($perfil);
+        $acao = new AplicarOuResgatar(new GravarLancamento(new Date('2027-05-14')), new Date('2027-05-14'));
+        $dados = ['descricao' => null, 'conta_id' => $this->ids['conta_inter'], 'investimento_id' => $investimento];
+        $acao->aplicar(['valor_centavos' => 20000, 'data' => new Date('2027-05-10'), 'chave_envio' => self::chave($this->envio++)] + $dados);
+        $acao->resgatar(['valor_centavos' => 5000, 'data' => new Date('2027-05-12'), 'chave_envio' => self::chave($this->envio++)] + $dados);
+        PerfilAberto::limpar();
+        $amarelo = "//*[contains(@class,'movimentacao__valor--aplicacao')]";
+
+        $this->get(self::ENDERECO);
+        $this->assertSame(['R$ 50,00', 'R$ 200,00'], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__valor')]"));
+        $this->assertSame(['R$ 200,00'], $this->textos($this->pagina(), $amarelo));
+
+        $this->get('/pessoal/contas-bancarias/' . $this->ids['conta_inter'] . '/extrato');
+        $this->assertSame(['− R$ 200,00'], $this->textos($this->pagina(), $amarelo));
+        $this->assertSame([], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__valor--saida')]"));
     }
 
     public function testResumoSeparaRetiradaDeGasto(): void
@@ -148,6 +178,20 @@ class MovimentacoesControllerTest extends TestCase
 
         $this->get(self::ENDERECO . '?periodo=2027&busca=lanche');
         $this->assertSame(['Gasto. Lanche'], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__detalhe')]"));
+    }
+
+    public function testBuscaMostraSoOTotalEncontradoSemSobra(): void
+    {
+        $this->gasto(8200, '2027-05-10', 'Jantar');
+        $this->gasto(1500, '2027-05-02', 'Lanche');
+
+        $this->get(self::ENDERECO . '?busca=lanche');
+        $this->assertSame(['Suas despesas'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__rotulo')]"));
+        $this->assertSame(['R$ 15,00'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__valor')]"));
+        $this->assertStringNotContainsString('Sobra é', $this->pagina());
+
+        $this->get(self::ENDERECO . '?busca=xyz');
+        $this->assertCount(0, $this->nos($this->pagina(), "//*[@aria-label='Resumo do período']"));
     }
 
     public function testExcluidoNaoAparece(): void

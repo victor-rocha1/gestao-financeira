@@ -102,6 +102,20 @@ class CategoriasTable extends Table
     }
 
     /**
+     * Se a categoria é de gasto e ativa, principal ou subcategoria de uma ativa: é quem pode ter
+     * limite no orçamento.
+     */
+    public function aceitaLimite(int $id): bool
+    {
+        $categoria = $this->find()->where([$this->aliasField('id') => $id])->first();
+        if ($categoria === null || $categoria->get('grupo') !== 'gasto' || $categoria->get('arquivada_em') !== null) {
+            return false;
+        }
+
+        return $categoria->get('categoria_pai_id') === null || $this->aceitaSubcategoria($categoria->get('categoria_pai_id'));
+    }
+
+    /**
      * A categoria principal de um grupo do sistema (ajuste, rendimento) no perfil aberto, criada
      * com o nome dado se o perfil ainda não tiver uma. Chamada só de dentro de uma Action.
      */

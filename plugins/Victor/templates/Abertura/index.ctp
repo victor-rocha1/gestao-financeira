@@ -1,12 +1,14 @@
 <?php
 /**
  * Abertura (HU-14 e HU-32; Figma: Co-abertura- e Ce-abertura-): o passo atual, o quadro do
- * patrimônio inicial e os 7 passos. Tudo se cadastra, corrige e tira dentro do passo, sem sair
+ * patrimônio inicial e os 8 passos. Tudo se cadastra, corrige e tira dentro do passo, sem sair
  * daqui. Travada, mostra o Reabrir no lugar dos campos.
  *
  * @var \App\View\AppView $this
  * @var int $passo
  * @var array<string, mixed> $posicao PosicaoDeAbertura::ler()
+ * @var array{contas: list<array{nome: string, valor: int}>, faturas: int, outros: int, livre: int}|null $paraGastar
+ *   O disponível que o Início vai mostrar. Só no último passo, antes de travar.
  * @var list<\Financeiro\Model\Entity\Conta> $contas Bancos e carteiras.
  * @var list<\Financeiro\Model\Entity\Conta> $pessoas
  * @var list<array{cartao: \Financeiro\Model\Entity\Cartao, fechada: \Cake\I18n\Date|null, aberta: \Cake\I18n\Date}> $cartoes
@@ -16,7 +18,9 @@
  * @var string $chave A chave do envio da compra parcelada.
  * @var list<\Financeiro\Model\Entity\Recorrencia> $recorrencias Contas fixas e assinaturas em vigor.
  * @var array{item: \Cake\Datasource\EntityInterface, corrigindo: int|null, campos: array<string, mixed>}|null $adicionar
- *   O bloco de adicionar do passo. Nulo no 4, no 7 e com a Abertura travada.
+ *   O bloco de adicionar do passo. Nulo no 4, no 7, no 8 e com a Abertura travada.
+ * @var array<string, mixed> $tetos OrcamentoDoMes::camposDosTetos(). Só no passo 7, antes de travar.
+ * @var int $quantosTetos Os que valem hoje, das categorias e das faturas.
  * @var bool $pedidoDoTipo O tipo da conta fixa veio no endereço: o bloco já abre.
  * @var array<string, string> $erros Pelo nome do campo.
  * @var array<string, mixed> $textos O que foi enviado, para mostrar de novo no erro.
@@ -28,6 +32,7 @@ use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoRecorrencia;
 use Financeiro\Form\AberturaForm;
 use Financeiro\Service\CicloDoCartao;
+use Financeiro\Service\PosicaoDeAbertura;
 
 $abertura = '/pessoal/abertura';
 $moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
@@ -117,7 +122,7 @@ $blocoDeAdicionar = function (string $titulo, string $campos, bool $aberto) use 
         $titulo = 'Corrigir ' . ($adicionar['item']->get('nome') ?? '');
     }
 
-    return '<details class="abertura__adicionar" id="adicionar"' . ($aberto ? ' open' : '') . '>'
+    return '<details class="abertura__adicionar" id="adicionar"' . ($aberto ? ' open' : '') . ($corrigindo !== null ? ' data-mostrar' : '') . '>'
         . '<summary class="abertura__abrir">' . $this->element('icone', ['nome' => $corrigindo !== null ? 'pencil-simple' : 'plus']) . '<span>' . h($titulo) . '</span></summary>'
         . '<div class="formulario">'
         . ($corrigindo !== null ? '<input type="hidden" name="corrigindo" value="' . $corrigindo . '">' : '')
@@ -160,7 +165,7 @@ $semFatura = $posicao['totalCartoes'] - $posicao['totalParcelas'];
 $parceladas = count($posicao['parceladas']);
 $cadastradas = count($recorrencias);
 
-// O que ficou em branco, para conferir no passo 7.
+// O que ficou em branco, para conferir no último passo.
 $avisos = [];
 foreach ($contas as $conta) {
     if (($posicao['saldos'][$conta->id] ?? 0) === 0) {
@@ -189,7 +194,10 @@ $passos = [
         : 'A preencher'],
     5 => ['titulo' => 'Investimentos', 'descricao' => $feito > 5 ? ($investimentos !== [] ? $moeda($posicao['totalInvestimentos']) : 'Nenhum') : 'A preencher'],
     6 => ['titulo' => 'Contas fixas', 'descricao' => $feito > 6 ? ($cadastradas > 0 ? $cadastradas . ($cadastradas === 1 ? ' cadastrada' : ' cadastradas') : 'Nenhuma') : 'A preencher'],
-    7 => ['titulo' => 'Conferir e começar', 'descricao' => $travada ? 'Concluída' : 'A conferir'],
+    7 => ['titulo' => 'Tetos de gasto', 'descricao' => $quantosTetos > 0
+        ? $quantosTetos . ($quantosTetos === 1 ? ' teto' : ' tetos')
+        : ($feito > 7 || $travada ? 'Nenhum' : 'Opcional')],
+    8 => ['titulo' => 'Conferir e começar', 'descricao' => $travada ? 'Concluída' : 'A conferir'],
 ];
 $titulos = [
     1 => 'contas e saldos',
@@ -198,12 +206,13 @@ $titulos = [
     4 => 'parcelas em andamento',
     5 => 'investimentos',
     6 => 'contas fixas',
-    7 => 'conferir e começar',
+    7 => 'tetos de gasto',
+    8 => 'conferir e começar',
 ];
 ?>
 <div class="abertura">
     <section class="abertura__painel abertura__passo" aria-labelledby="passo-titulo">
-        <h2 class="abertura__titulo" id="passo-titulo">Passo <?= $passo ?> de 7: <?= h($titulos[$passo]) ?></h2>
+        <h2 class="abertura__titulo" id="passo-titulo">Passo <?= $passo ?> de <?= PosicaoDeAbertura::PASSOS ?>: <?= h($titulos[$passo]) ?></h2>
         <?php if ($travada) : ?>
             <p class="abertura__texto">A Abertura está concluída e os saldos de 31/12/2026 estão travados. Para mudar algum valor, reabra: fica registrado no histórico.</p>
             <div class="abertura__acoes">
@@ -215,7 +224,7 @@ $titulos = [
                 ]]) ?>
             </div>
             <?php
-            $confirmar = '<p class="modal__texto">Os valores de 31/12/2026 voltam a mudar. A reabertura fica no histórico; ao terminar, comece de novo no passo 7.</p>'
+            $confirmar = '<p class="modal__texto">Os valores de 31/12/2026 voltam a mudar. A reabertura fica no histórico; ao terminar, comece de novo no passo 8.</p>'
                 . $this->Form->create(null, ['url' => $abertura . '/reabrir', 'class' => 'modal__acoes'])
                 . $botao(['texto' => 'Cancelar', 'variacao' => 'secundario', 'atributos' => ['x-on:click' => 'fechar', 'autofocus' => 'autofocus']])
                 . $botao(['texto' => 'Reabrir', 'tipo' => 'submit'])
@@ -227,6 +236,7 @@ $titulos = [
         <?php if ($passo === 1) : ?>
             <p class="abertura__texto">Onde o seu dinheiro estava em 31 de dezembro de 2026. Adicione cada banco e a carteira, com o saldo que o banco mostrava nesse dia. O que você cadastrar aqui já aparece no resto do sistema.</p>
             <p class="abertura__nota">Cartão de crédito entra no passo 3, e dinheiro aplicado (CDB, porquinho, ações), no passo 5. Se o saldo do banco já soma as aplicações, pode digitar o total: no passo 5 você diz o que está investido e o sistema desconta.</p>
+            <p class="abertura__nota">Dinheiro de reserva, que você não quer gastar no mês, também entra no passo 5. O que fica na conta conta como disponível.</p>
             <?php if (!$travada) : ?>
                 <?php
                 $campos = '';
@@ -481,8 +491,35 @@ $titulos = [
             ?>
             <?= $travada ? $campos : $formulario($campos) ?>
 
+        <?php elseif ($passo === 7) : ?>
+            <?php if ($travada) : ?>
+                <p class="abertura__texto">Os tetos mudam a qualquer hora, sem reabrir a Abertura: <a href="<?= h($this->Url->build('/pessoal/orcamento/tetos')) ?>">Definir tetos, no Orçamento</a>.</p>
+            <?php else : ?>
+                <p class="abertura__texto">Um limite seu para a fatura do cartão e para cada categoria. É opcional: preencha só o que quer acompanhar. Se não quer agora, é só salvar e continuar.</p>
+                <p class="abertura__nota">Teto não bloqueia nada nem muda o disponível: o Orçamento mostra quanto dele você já usou no mês. Dá para mudar lá quando quiser.</p>
+                <?= $formulario('<div class="tetos">' . $this->element('campos_tetos', ['tetos' => $tetos]) . '</div>') ?>
+            <?php endif; ?>
+
         <?php else : ?>
             <p class="abertura__texto">Confira o patrimônio inicial ao lado. Ao começar, a Abertura trava: os valores de 31/12/2026 só mudam se você reabrir.</p>
+            <?php if ($paraGastar !== null) : ?>
+                <section aria-labelledby="para-gastar-titulo">
+                    <h3 class="abertura__subtitulo" id="para-gastar-titulo">Quanto você vai ter para gastar</h3>
+                    <dl class="abertura__quadro">
+                        <?php foreach ($paraGastar['contas'] as $conta) : ?>
+                            <div><dt><?= h($conta['nome']) ?></dt><dd><?= h($moeda($conta['valor'])) ?></dd></div>
+                        <?php endforeach; ?>
+                        <?php if ($paraGastar['faturas'] !== 0) : ?>
+                            <div><dt>Faturas do cartão</dt><dd><?= h($moeda(-$paraGastar['faturas'])) ?></dd></div>
+                        <?php endif; ?>
+                        <?php if ($paraGastar['outros'] !== 0) : ?>
+                            <div><dt>Contas a pagar e dinheiro para guardar este mês</dt><dd><?= h($moeda(-$paraGastar['outros'])) ?></dd></div>
+                        <?php endif; ?>
+                        <div class="abertura__total"><dt>Disponível para gastar</dt><dd><?= h($moeda($paraGastar['livre'])) ?></dd></div>
+                    </dl>
+                    <p class="abertura__nota">Tem reserva no meio desse dinheiro? Cadastre no <a href="<?= h($this->Url->build($abertura . '/5')) ?>">passo 5</a> e diga em qual conta ela está: ela sai do disponível.</p>
+                </section>
+            <?php endif; ?>
             <?php if ($avisos !== []) : ?>
                 <h3 class="abertura__subtitulo">Ficou em branco</h3>
                 <ul class="abertura__conferir">
@@ -506,7 +543,7 @@ $titulos = [
                 </div>
                 <?php
                 $confirmar = '<p class="modal__texto">Patrimônio inicial de ' . h($moeda($posicao['patrimonio'])) . '. Depois de começar, os valores de 31/12/2026 só mudam se você reabrir a Abertura.</p>'
-                    . $this->Form->create(null, ['url' => $abertura . '/7', 'class' => 'modal__acoes'])
+                    . $this->Form->create(null, ['url' => $abertura . '/8', 'class' => 'modal__acoes'])
                     . $botao(['texto' => 'Cancelar', 'variacao' => 'secundario', 'atributos' => ['x-on:click' => 'fechar', 'autofocus' => 'autofocus']])
                     . $botao(['texto' => 'Começar', 'tipo' => 'submit'])
                     . $this->Form->end();

@@ -133,6 +133,14 @@ class InvestimentosControllerTest extends TestCase
             $this->textos("//section[@aria-labelledby='banco-inter-titulo']//a[contains(@class,'linha')]"),
         );
         $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/investimentos/$id']"));
+
+        // Sem objetivo, a descrição começa com maiúscula.
+        $this->conexao->update('investimentos', ['objetivo_id' => null], ['id' => $id]);
+        $this->get(self::ENDERECO);
+        $this->assertSame(
+            ['Aplicação de exemplo Sai no mesmo dia R$ 500,00 + R$ 0,00'],
+            $this->textos("//section[@aria-labelledby='banco-inter-titulo']//a[contains(@class,'linha')]"),
+        );
     }
 
     /**

@@ -88,6 +88,8 @@ class RotasTest extends TestCase
             'categorias/{id}/reativar', 'categorias/{id}/apagar',
             // O limite por mês da categoria (HU-27).
             'categorias/{id}/limite',
+            // Os tetos de todas as categorias, no Orçamento.
+            'orcamento/tetos',
             // O relatório do ano (HU-30).
             'relatorios/ano',
             // Contas fixas e assinaturas do checklist do mês (HU-31).

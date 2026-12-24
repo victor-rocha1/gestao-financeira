@@ -21,6 +21,8 @@ $tema = $this->request->getAttribute('preferencias')['tema'] ?? 'claro';
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title><?= h(Configure::read('identidade.sistema')) ?></title>
+    <?php // A logo. O número muda quando a imagem muda, para o navegador não mostrar a antiga. ?>
+    <?= $this->Html->meta('icon', '/favicon.ico?v=3') ?>
     <?= $this->Vite->recursos(['resources/css/app.css', 'resources/js/app.js']) ?>
     <?php // Antes do CSS e bloqueante, para a tela não piscar em claro. ?>
     <?= $tema === 'sistema' ? $this->Html->script('tema') : '' ?>

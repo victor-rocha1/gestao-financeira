@@ -1,5 +1,7 @@
 // Gaveta: o <dialog> vem aberto do servidor; aqui vira modal (foco preso). Esc, o Fechar e o
 // clique fora levam para a tela de baixo. Alpine CSP: só nomes registrados.
+import { ir } from '../navegacao.js';
+
 export default () => ({
     init() {
         const dialogo = this.$el;
@@ -10,11 +12,11 @@ export default () => ({
     },
     fechar(evento) {
         evento.preventDefault();
-        window.location.assign(this.$root.dataset.fechar);
+        ir(this.$root.dataset.fechar);
     },
     fecharFora(evento) {
         if (evento.target === this.$root) {
-            window.location.assign(this.$root.dataset.fechar);
+            ir(this.$root.dataset.fechar);
         }
     },
 });

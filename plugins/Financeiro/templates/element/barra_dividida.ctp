@@ -12,16 +12,18 @@
  * @var \App\View\AppView $this
  * @var list<array{valor: int, cor: string}> $partes Na ordem. Valor zerado ou negativo não aparece.
  *   Cores: inter, bradesco, neutro (outro banco), principal, pendentes (contas a pagar), guardar (o que falta aplicar), reservas, mae ou vazia (o que
- *   sobra, em cinza).
+ *   sobra, em cinza); e as do CoresDaBarra (as 7 das categorias e as extras).
  * @var string|null $tamanho normal (padrão, 28 px) ou grande (o livre no Início).
  */
+use Financeiro\Service\CoresDaBarra;
+
 $largura = 1000;
 $altura = 28;
 // Do Figma: na barra de 656 px, 6,72 de inclinação e 3 de respiro; na do livre (1064 por 72), 17 e 3.
 $tamanho ??= 'normal';
 [$inclinacao, $respiro] = $tamanho === 'grande' ? [16.0, 2.82] : [10.24, 4.57];
 
-$cores = ['inter', 'bradesco', 'neutro', 'principal', 'pendentes', 'guardar', 'reservas', 'mae', 'vazia'];
+$cores = ['inter', 'bradesco', 'neutro', 'principal', 'pendentes', 'guardar', 'reservas', 'mae', 'vazia', ...CoresDaBarra::LIVRES];
 $visiveis = [];
 foreach ($partes as $parte) {
     if (!in_array($parte['cor'], $cores, true)) {

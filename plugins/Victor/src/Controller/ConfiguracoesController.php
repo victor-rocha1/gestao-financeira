@@ -25,7 +25,7 @@ class ConfiguracoesController extends AppController
 
         return [
             'titulo' => 'Abertura de janeiro de 2027',
-            'descricao' => $posicao['travada'] ? 'Concluída' : sprintf('Passo %d de 7', min(7, max(1, $posicao['passo']))),
+            'descricao' => $posicao['travada'] ? 'Concluída' : sprintf('Passo %d de %d', min(PosicaoDeAbertura::PASSOS, max(1, $posicao['passo'])), PosicaoDeAbertura::PASSOS),
             'url' => '/pessoal/abertura',
         ];
     }

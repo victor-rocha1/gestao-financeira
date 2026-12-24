@@ -16,6 +16,8 @@ use Financeiro\Service\ContasAPagarDoMes;
 
 $moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
 $item = $pagando['item'];
+// Cobrada no cartão: entra na fatura no dia; aqui dá para adiantar ou dizer que saiu do banco.
+$noCartao = $item['no_cartao'] !== null;
 $erro = fn(string $campo): string => isset($pagando['erros'][$campo]) ? '<p class="campo__erro">' . h($pagando['erros'][$campo]) . '</p>' : '';
 // O valor cadastrado errado se corrige daqui, e volta para cá.
 $corrigir = ($item['recorrencia_id'] === null
@@ -23,19 +25,21 @@ $corrigir = ($item['recorrencia_id'] === null
     : $enderecoDoPerfil . '/contas-fixas/' . $item['recorrencia_id'] . '/editar') . '?volta=' . $lista;
 $conteudo = '<p class="pagar__valor">' . h($moeda($item['valor'])) . '</p>'
     . '<p class="pagar__corrigir"><a class="botao botao--discreto" href="' . h($corrigir) . '">' . $this->element('icone', ['nome' => 'pencil-simple']) . '<span>Corrigir valor ou vencimento</span></a></p>'
-    . '<p class="pagar__ajuda">O sistema só registra. O pagamento é feito no aplicativo do banco.</p>'
+    . '<p class="pagar__ajuda">' . ($noCartao
+        ? 'No cartão, a cobrança entra na fatura e nada sai da conta agora. No dia dela, isso acontece sozinho.'
+        : 'O sistema só registra. O pagamento é feito no aplicativo do banco.') . '</p>'
     . $this->Form->create(null, ['url' => ContasAPagarDoMes::caminhoDoPagar($lista, $item, $hoje), 'class' => 'lancar', 'novalidate' => true])
     . $this->Form->hidden('chave_envio', ['value' => $pagando['chave']])
     . $this->Form->control('valor', ['type' => 'text', 'label' => 'Valor pago', 'value' => $pagando['valor'], 'inputmode' => 'decimal', 'autocomplete' => 'off', 'required' => false])
     . $erro('valor')
-    . $this->Form->control('conta_id', ['type' => 'select', 'label' => 'Saiu de qual conta', 'options' => $contas, 'value' => $pagando['conta_id'], 'empty' => count($contas) > 1 ? 'Escolha a conta' : false, 'required' => false])
+    . $this->Form->control('conta_id', ['type' => 'select', 'label' => $noCartao ? 'Onde foi cobrada' : 'Saiu de qual conta', 'options' => $contas, 'value' => $pagando['conta_id'], 'empty' => count($contas) > 1 ? 'Escolha a conta' : false, 'required' => false])
     . $erro('conta_id')
-    . $this->Form->control('data', ['type' => 'date', 'label' => 'Data do pagamento', 'value' => $pagando['data'], 'max' => $hoje->format('Y-m-d'), 'required' => false])
+    . $this->Form->control('data', ['type' => 'date', 'label' => $noCartao ? 'Data da cobrança' : 'Data do pagamento', 'value' => $pagando['data'], 'max' => $hoje->format('Y-m-d'), 'required' => false])
     . $erro('data')
     . '<div class="aviso aviso--info" role="note">' . $this->element('icone', ['nome' => 'info', 'preenchido' => true])
     . '<p class="aviso__mensagem"><strong>' . h($livre) . '</strong> O previsto já estava descontado; se o valor pago for outro, muda só a diferença.</p></div>'
     . '<div class="lancar__acoes"><a class="botao botao--secundario" href="' . h($lista) . '">Ainda não</a>'
-    . '<button type="submit" class="botao botao--principal">Já paguei</button></div>'
+    . '<button type="submit" class="botao botao--principal">' . ($noCartao ? 'Já foi cobrada' : 'Já paguei') . '</button></div>'
     . $this->Form->end();
 // A conta fixa atrasada de um mês que passou: lançada em outro mês, sai sem lançar de novo.
 if ($item['recorrencia_id'] !== null && $item['competencia']->lessThan($hoje->firstOfMonth())) {
@@ -53,7 +57,7 @@ if ($item['recorrencia_id'] === null) {
 }
 echo $this->element('gaveta', [
     'id' => 'pagar',
-    'titulo' => $item['nome'] . ' já foi paga?',
+    'titulo' => $item['nome'] . ($noCartao ? ' já foi cobrada?' : ' já foi paga?'),
     'conteudo' => $conteudo,
     'fechar' => $lista,
 ]);

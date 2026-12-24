@@ -14,9 +14,10 @@ use Financeiro\Service\LivreNoCaixa;
 
 /**
  * "Já paguei" e "Separado para impostos" dos Pagamentos (HU-33 F6; Figma: Co-vr-pagamentos e
- * Co-vr-pagar-contabilidade). Pagar grava o gasto da conta fixa (pela LancarGasto) e a linha do
- * mês em `contas_a_pagar` com o lançamento, tudo ou nada. Separar soma o valor à reserva
- * "Impostos", que já fica fora do livre. O sistema só registra: o pagamento é feito no banco.
+ * Co-vr-pagar-contabilidade). Pagar grava o gasto da conta fixa (pela LancarGasto ou, no cartão,
+ * pela LancarCompraNoCartao) e a linha do mês em `contas_a_pagar` com o lançamento, tudo ou nada.
+ * Separar soma o valor à reserva "Impostos", que já fica fora do livre. O sistema só registra: o
+ * pagamento é feito no banco.
  */
 final class PagarConta
 {
@@ -61,16 +62,24 @@ final class PagarConta
      */
     private function gravarPagamento(array $item, array $dados): Lancamento
     {
+        if (!$this->fetchTable('Financeiro.Categorias')->exists(['Categorias.id' => $item['categoria_id'], 'Categorias.arquivada_em IS' => null])) {
+            throw new LancamentoRecusadoException('A categoria desta conta está arquivada. Reative em Categorias para pagar.');
+        }
+
         return $this->fetchTable('Financeiro.Lancamentos')->getConnection()->transactional(function () use ($item, $dados): Lancamento {
-            $lancamento = (new LancarGasto($this->gravar))->executar([
+            $gasto = [
                 // O valor pago (a conta de luz que veio maior); a linha guarda o previsto.
                 'valor_centavos' => $dados['valor_centavos'] ?? $item['valor'],
                 'categoria_id' => $item['categoria_id'],
-                'conta_id' => $dados['conta_id'],
                 'data' => $dados['data'],
                 'descricao' => $item['nome'],
                 'chave_envio' => $dados['chave_envio'],
-            ]);
+            ];
+            // Cobrada no cartão: entra na fatura, e o dinheiro da conta não muda.
+            $cartao = $this->fetchTable('Financeiro.Cartoes')->find()->where(['Cartoes.conta_id' => (int)$dados['conta_id']])->first();
+            $lancamento = $cartao === null
+                ? (new LancarGasto($this->gravar))->executar($gasto + ['conta_id' => $dados['conta_id']])
+                : (new LancarCompraNoCartao($this->gravar))->executar($gasto + ['cartao_id' => (int)$cartao->id, 'parcelas' => 1]);
             $contas = $this->fetchTable('Financeiro.ContasAPagar');
             if ($item['id'] !== null) {
                 // O pagamento anterior foi desfeito: a linha do mês passa a apontar para o novo.

@@ -82,6 +82,34 @@ final class CadastrarNaAbertura
     }
 
     /**
+     * Os tetos de gasto (passo 7), os mesmos do Orçamento. Com um erro, nada muda.
+     *
+     * @param array<int, mixed> $tetos Categoria => valor digitado.
+     * @param array<int, mixed> $faturas Cartão => valor digitado.
+     * @param array<int, mixed> $investimentos Recorrência do tipo aplicação => valor digitado.
+     * @param bool $terminou O passo terminou: a Abertura avança para o próximo.
+     * @return array{tetos: array<int, string>, faturas: array<int, string>, investimentos: array<int, string>} Como na DefinirLimite::todos().
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     */
+    public function tetos(array $tetos, array $faturas, array $investimentos, bool $terminou): array
+    {
+        $erros = [];
+        $this->fetchTable('Financeiro.Contas')->getConnection()->transactional(function () use ($tetos, $faturas, $investimentos, $terminou, &$erros): bool {
+            $abertura = new GravarAbertura($this->gravar, $terminou);
+            $abertura->conferirAberta();
+            $erros = (new DefinirLimite($this->hoje))->todos($tetos, $faturas, $investimentos);
+            if (array_filter($erros) !== []) {
+                return false;
+            }
+            $abertura->tetos();
+
+            return true;
+        });
+
+        return $erros;
+    }
+
+    /**
      * O item de um passo, pronto para o formulário. Nulo se não existe, está arquivado ou é de
      * outro passo.
      */

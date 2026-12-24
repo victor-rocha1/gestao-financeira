@@ -160,13 +160,15 @@ class InicioControllerTest extends TestCase
         $this->assertContains('Disponível para usar em maio', $this->textos($html, '//h2'));
         $this->assertSame(['R$ 1.700,00'], $this->textos($html, "//p[contains(@class, 'inicio__livre')]"));
         $this->assertStringContainsString('Precisa durar até o 5º dia útil de junho (7).', $html);
-        $this->assertStringContainsString('É o que sobra dos R$ 5.000,00 que você tem nas contas depois de separar o que já tem destino:', $html);
+        $this->assertStringContainsString('É o que você ainda pode gastar: os R$ 5.000,00 que tem nas contas menos o que já tem destino.', $html);
         $legenda = $this->textos($html, "//ul[@class='inicio__legenda']/li//span[@class='inicio__item']");
         $this->assertSame([
+            'DisponívelR$ 1.700,00para gastar',
             'Faturas Exemplo− R$ 1.400,00maio e junho',
-            'Contas− R$ 900,00ainda não pagas',
             'Reservado− R$ 1.000,00seguro do carro',
+            'Contas− R$ 900,00ainda não pagas',
         ], $legenda);
+        $this->assertStringContainsString('Nas contas: R$ 5.000,00', $html);
         // O detalhe das faturas abre ao tocar (Figma: Co-dashboard-faturas-abertas).
         $this->assertCount(1, $this->nos($html, "//details[@class='inicio__detalhe']/summary"));
         $this->assertStringContainsString('O que entra nas faturas', $html);
@@ -213,9 +215,9 @@ class InicioControllerTest extends TestCase
 
         $html = $this->pagina();
         $this->assertSame(['R$ 3.200,00'], $this->textos($html, "//p[contains(@class, 'inicio__livre')]"));
-        $this->assertStringContainsString('É o que sobra dos R$ 3.200,00 que você tem nas contas', $html);
+        $this->assertStringContainsString('É o que você ainda pode gastar: os R$ 3.200,00 que tem nas contas.', $html);
         $this->assertSame(
-            ['R$ 200,00seu saldo'],
+            ['R$ 200,00na conta'],
             $this->textos($html, "//section[@aria-label='bradesco']//*[@class='inicio__direita']"),
         );
         $inicio = $this->textos($html, "//div[@class='inicio']")[0];
@@ -249,7 +251,7 @@ class InicioControllerTest extends TestCase
 
         $html = $this->pagina();
         $this->assertSame(['R$ 2.500,00'], $this->textos($html, "//p[contains(@class, 'inicio__livre')]"));
-        $this->assertStringContainsString('O que está investido não entra.', $html);
+        $this->assertStringContainsString('O limite do cartão e o que está investido não entram.', $html);
         $secao = "//section[@aria-labelledby='investimentos-titulo']";
         $this->assertSame(['R$ 500,00', '+ R$ 0,00'], $this->textos($html, $secao . '//dd'));
         $this->assertCount(1, $this->nos($html, $secao . "//a[@href='/pessoal/investimentos/{$id}']"));
@@ -324,10 +326,13 @@ class InicioControllerTest extends TestCase
         $this->assertSame(['CondomínioVenceu há 4 dias', 'Fatura ExemploFechada, vence em 2 dias'], $vencimentos);
         $this->assertContains('Onde mais gastei', $this->textos($html, '//h2'));
         $this->assertContains('Patrimônio', $this->textos($html, '//h2'));
-        // Comprometido adiante: as parcelas de julho e agosto, e a fatura de junho já descontada.
-        $this->assertContains('Comprometido adiante', $this->textos($html, '//h2'));
+        // Os próximos meses: as parcelas de julho e agosto, e a fatura de junho já descontada.
+        $this->assertContains('Já comprometido nos próximos meses', $this->textos($html, '//h2'));
+        $this->assertStringContainsString('O que você já sabe que vai pagar em cada mês. Não muda o disponível de maio.', $html);
+        $this->assertStringContainsString('Contas fixas e assinaturas', $html);
         $this->assertStringContainsString('Parcelas no Exemplo', $html);
-        $this->assertStringContainsString('A fatura de junho do Exemplo já foi descontada do disponível.', $html);
+        $this->assertStringContainsString('A fatura de junho do Exemplo não está aqui: ela já foi descontada do disponível de maio.', $html);
+        $this->assertStringStartsWith('R$ ', $this->textos($html, "//span[@class='inicio__soma']")[0]);
         $this->assertCount(5, $this->nos($html, "//ol[@class='inicio__adiante']/li"));
     }
 
@@ -345,7 +350,7 @@ class InicioControllerTest extends TestCase
 
         $this->get('/pessoal');
 
-        $this->assertResponseContains('Nas categorias com limite: R$ 0,00 de R$ 900,00 (0%)');
+        $this->assertResponseContains('Nas categorias com teto: R$ 0,00 de R$ 900,00 (0%)');
         $this->assertCount(0, $this->nos($this->pagina(), "//*[@aria-labelledby='gastos-titulo']//*[contains(@class,'medidor__valor')]"));
     }
 
@@ -400,5 +405,120 @@ class InicioControllerTest extends TestCase
 
         $this->assertSame(['+ R$ 61,60 em maio'], $this->textos($this->pagina(), "//section[@aria-labelledby='investimentos-titulo']//*[@class='linha__complemento']"));
         $this->assertSame(['R$ 0,00'], $this->textos($this->pagina(), "//p[contains(@class, 'inicio__livre')]"));
+    }
+
+    public function testBancoNaoTemCaraDeCartaoEMostraOInvestidoSemSomar(): void
+    {
+        $this->receita(300000);
+        $this->conexao->update('contas', ['banco' => 'inter'], ['id' => $this->ids['conta_inter']]);
+        $aplicacao = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Reserva de exemplo', 'banco' => 'inter']);
+        $this->gravar()->criar([
+            'chave_envio' => self::chave($this->envio++),
+            'tipo' => 'aporte',
+            'data' => '2027-05-04',
+            'valor_total_centavos' => 100000,
+            'linhas' => [
+                ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => -100000],
+                ['conta_id' => $aplicacao, 'valor_centavos' => 100000],
+            ],
+        ]);
+
+        $this->get('/pessoal');
+
+        $painel = "//section[@aria-label='inter']";
+        $this->assertSame([], $this->nos($this->pagina(), "$painel//*[contains(@class,'arte-cartao')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), "$painel//*[contains(@class,'linha__icone--inter')]"));
+        $this->assertSame(['R$ 2.000,00na conta'], $this->textos($this->pagina(), "$painel//*[@class='inicio__direita']"));
+        $this->assertStringContainsString('Mais R$ 1.000,00 investidos neste banco.', $this->textos($this->pagina(), $painel)[0]);
+    }
+
+    public function testBarraMostraOQueJaSaiuDaContaPorCategoria(): void
+    {
+        $this->exemplo();
+        $this->gravar()->criar([
+            'chave_envio' => self::chave($this->envio++),
+            'tipo' => 'gasto',
+            'data' => '2027-05-06',
+            'valor_total_centavos' => 20000,
+            'linhas' => [
+                ['categoria_id' => $this->ids['categoria_refeicao'], 'valor_centavos' => 20000, 'competencia' => '2027-05-01'],
+                ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => -20000],
+            ],
+        ]);
+
+        $this->get('/pessoal');
+
+        $html = $this->pagina();
+        $this->assertStringContainsString('Já saiu da conta em maio: R$ 200,00, sem contar o cartão', $html);
+        // A compra de 600 no cartão, da mesma categoria, não entra.
+        $this->assertSame(['Categoria refeicaoR$ 200,00'], $this->textos($html, "//ul[contains(@class,'inicio__legenda--gastos')]/li"));
+        // Uma barra só: o disponível primeiro e as outras partes da maior para a menor.
+        $this->assertSame(['principal', 'inter', 'reservas', 'pendentes', 'cinza'], $this->coresDoLivre('//polygon'));
+    }
+
+    /**
+     * As cores das partes (barra ou legenda) do quadro do disponível, na ordem.
+     *
+     * @return list<string>
+     */
+    private function coresDoLivre(string $caminho): array
+    {
+        return array_map(
+            fn($no): string => (string)preg_replace('/^.*--/', '', $no->getAttribute('class')),
+            $this->nos($this->pagina(), "//section[@aria-labelledby='livre-titulo']" . $caminho),
+        );
+    }
+
+    public function testCategoriasDaBarraNaoRepetemACor(): void
+    {
+        $this->receita(100000);
+        foreach (['Primeira' => ['rosa', 60000], 'Segunda' => ['rosa', 4000], 'Terceira' => ['azul', 3000]] as $nome => [$cor, $centavos]) {
+            $categoria = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'grupo' => 'gasto', 'nome' => $nome, 'cor' => $cor]);
+            $this->gravar()->criar([
+                'chave_envio' => self::chave($this->envio++),
+                'tipo' => 'gasto',
+                'data' => '2027-05-06',
+                'valor_total_centavos' => $centavos,
+                'linhas' => [
+                    ['categoria_id' => $categoria, 'valor_centavos' => $centavos, 'competencia' => '2027-05-01'],
+                    ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => -$centavos],
+                ],
+            ]);
+        }
+
+        $this->get('/pessoal');
+
+        // A segunda rosa pega uma cor livre, e a azul também, porque o disponível é azul. O
+        // disponível vem primeiro, mesmo menor, e as outras da maior para a menor, na barra e na legenda.
+        $this->assertSame(['principal', 'rosa', 'verde', 'laranja'], $this->coresDoLivre('//polygon'));
+        $this->assertSame(['principal', 'rosa', 'verde', 'laranja'], $this->coresDoLivre("//ul//span[contains(@class,'inicio__chave')]"));
+    }
+
+    public function testContaDoCartaoNaoTemCaixaNoChecklist(): void
+    {
+        $this->contaFixa('Sistema de exemplo', 20, 5000);
+        $this->conexao->execute("UPDATE recorrencias SET conta_id = (SELECT id FROM contas WHERE tipo = 'cartao' LIMIT 1)");
+
+        $this->get('/pessoal');
+
+        $html = $this->pagina();
+        $this->assertStringContainsString('Entra sozinha na fatura em 20 de maio', $html);
+        $this->assertSame([], $this->nos($html, "//form[contains(@action,'/marcar')]"));
+    }
+
+    public function testFaturaAtrasadaDizQueVenceu(): void
+    {
+        $this->receita(100000);
+        $this->comprar(30000, '2027-05-05');
+        Chronos::setTestNow(new Chronos('2027-05-18 10:00:00', 'America/Sao_Paulo'));
+
+        foreach (['/pessoal', '/pessoal/cartoes'] as $tela) {
+            $this->get($tela);
+
+            $this->assertStringContainsString('venceu em 16 de maio', $this->pagina(), $tela);
+            $this->assertStringNotContainsString('vence em 16 de maio', $this->pagina(), $tela);
+        }
+        $this->get("/pessoal/cartoes/{$this->cartao}/faturas/2027-05/pagar");
+        $this->assertStringContainsString('Falta pagar R$ 300,00, venceu em 16 de maio.', $this->pagina());
     }
 }

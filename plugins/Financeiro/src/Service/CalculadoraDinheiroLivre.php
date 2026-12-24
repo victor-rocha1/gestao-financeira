@@ -23,7 +23,7 @@ use Financeiro\Model\PerfilAberto;
  *
  * O livre precisa durar até o 5º dia útil do mês seguinte (ou o fim do mês, pelo `livre_ate` do
  * perfil), mas as contas do mês seguinte não entram (decisão de 15/12/2026). As faturas depois
- * da em curso e as contas fixas dos próximos meses ficam no "Comprometido adiante". Pagar algo
+ * da em curso e as contas fixas dos próximos meses ficam no "Já comprometido nos próximos meses". Pagar algo
  * já previsto não muda o livre: o saldo cai e o compromisso some.
  */
 final class CalculadoraDinheiroLivre
@@ -31,7 +31,7 @@ final class CalculadoraDinheiroLivre
     use LocatorAwareTrait;
 
     /**
-     * Quantos meses o "Comprometido adiante" mostra.
+     * Quantos meses o "Já comprometido" mostra.
      */
     public const MESES_ADIANTE = 5;
 

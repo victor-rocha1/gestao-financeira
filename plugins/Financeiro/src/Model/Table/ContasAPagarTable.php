@@ -58,8 +58,8 @@ class ContasAPagarTable extends Table
     }
 
     /**
-     * A categoria é de gasto e ativa; a conta, quando há, é um banco ou a carteira ativos. As
-     * duas do perfil aberto (as Tables delas também filtram pelo perfil).
+     * A categoria é de gasto e ativa; a conta, quando há, é um banco ou a carteira ativos, ou o
+     * cartão, na conta fixa que ele cobra. As duas do perfil aberto (as Tables delas também filtram pelo perfil).
      */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
@@ -75,7 +75,11 @@ class ContasAPagarTable extends Table
         $rules->add(
             fn(EntityInterface $item): bool => $item->get('conta_id') === null || $this->Contas->exists([
                 'Contas.id' => (int)$item->get('conta_id'),
-                'Contas.tipo IN' => [TipoConta::Banco->value, TipoConta::Carteira->value],
+                'Contas.tipo IN' => [
+                    TipoConta::Banco->value,
+                    TipoConta::Carteira->value,
+                    ...($item->get('recorrencia_id') === null ? [] : [TipoConta::Cartao->value]),
+                ],
                 'Contas.arquivada_em IS' => null,
             ]),
             'contaAtiva',

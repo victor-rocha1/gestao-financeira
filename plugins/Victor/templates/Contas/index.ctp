@@ -4,13 +4,17 @@
  *
  * Computador: o painel com o resumo e, embaixo, duas colunas (contas à esquerda; reservas, o
  * dinheiro da mãe e as arquivadas à direita). Celular: uma coluna, os blocos de ponta a ponta.
+ * O valor de cada conta é tudo o que há naquele banco: na conta, investido e o da mãe. O crédito
+ * a pagar nos cartões do banco vem embaixo, sem mexer nesse valor. As reservas só aparecem quando há alguma.
  * Todo valor vem do SaldosDasContas: nada é digitado.
  *
  * @var \App\View\AppView $this
  * @var array<string, mixed> $resumo SaldosDasContas::resumo()
+ * @var array<int, list<array<string, mixed>>> $credito ListaDeCartoes::aPagarPorConta()
  */
 use App\Apoio\Formatador;
 use Cake\I18n\Date;
+use Cake\Utility\Text;
 use Financeiro\Enum\Banco;
 use Financeiro\Enum\TipoConta;
 
@@ -98,10 +102,14 @@ $this->end();
 <div class="contas">
     <section class="contas__painel" aria-label="Resumo das contas">
         <?= $this->element('resumo', ['itens' => [
-            ['rotulo' => 'Saldo total', 'valor' => $moeda($resumo['total'])],
-            ['rotulo' => 'Da sua mãe', 'valor' => $moeda($resumo['daPessoa']), 'cor' => 'mae'],
-            ['rotulo' => 'Seu dinheiro', 'valor' => $moeda($resumo['seu']), 'cor' => 'principal'],
+            ['rotulo' => 'Saldo total', 'valor' => $moeda($resumo['tudo']['total'])],
+            ['rotulo' => 'Da sua mãe', 'valor' => $moeda($resumo['tudo']['daPessoa']), 'cor' => 'mae'],
+            ['rotulo' => 'Seu dinheiro', 'valor' => $moeda($resumo['tudo']['total'] - $resumo['tudo']['daPessoa']), 'cor' => 'principal'],
         ]]) ?>
+        <?php if ($resumo['tudo']['investido'] !== 0) : ?>
+            <p class="conta__nota"><?= h('Com ' . $moeda($resumo['tudo']['investido']) . ' seus que estão investidos'
+                . ($resumo['tudo']['foraDasContas'] > 0 ? '. Destes totais, ' . $moeda($resumo['tudo']['foraDasContas']) . ' estão em aplicações de bancos sem conta nesta lista' : '') . '.') ?></p>
+        <?php endif; ?>
     </section>
     <div class="contas__colunas">
         <div class="contas__coluna contas__coluna--principal">
@@ -112,25 +120,33 @@ $this->end();
                 $ehBanco = $conta->tipo === TipoConta::Banco->value;
                 $banco = Banco::tryFrom((string)$conta->banco);
                 $descricao = $ehBanco ? ($banco !== null ? 'Banco ' . $banco->rotulo() : 'Banco') : 'Dinheiro vivo';
-                $dividida = $item['reservado'] !== 0 || $item['daPessoa'] !== 0;
+                $daPessoa = $item['daPessoa'] + $item['investidoDaPessoa'];
+                $dividida = $item['reservado'] !== 0 || $daPessoa !== 0 || $item['investido'] !== 0;
 
-                $corpo = '<div class="conta">'
-                    . '<p class="conta__descricao">' . h($descricao) . '</p>'
-                    . '<p class="conta__saldo">' . h($moeda($item['saldo'])) . '</p>';
+                $corpo = '<div class="conta"><div class="conta__cabeca">'
+                    . ($ehBanco
+                        ? $this->element('Financeiro.arte_cartao', ['banco' => $conta->banco, 'marca' => $conta->banco ?? $conta->nome, 'tamanho' => 'pequena'])
+                        : '<span class="linha__icone linha__icone--cinza">' . $this->element('icone', ['nome' => 'wallet', 'preenchido' => true]) . '</span>')
+                    . '<div><p class="conta__descricao">' . h($descricao) . '</p>'
+                    . '<p class="conta__saldo">' . h($moeda($item['noBanco'])) . '</p></div></div>';
                 if ($ehBanco) {
                     $corpo .= $this->element('Financeiro.barra_dividida', ['partes' => [
                         ['valor' => $item['seu'], 'cor' => Banco::cor($conta->banco)],
                         ['valor' => $item['reservado'], 'cor' => 'reservas'],
-                        ['valor' => $item['daPessoa'], 'cor' => 'mae'],
+                        ['valor' => $item['investido'], 'cor' => 'principal'],
+                        ['valor' => $daPessoa, 'cor' => 'mae'],
                     ]]);
                 }
                 if ($dividida) {
-                    $partes = [['rotulo' => 'Seu, sem destino', 'valor' => $moeda($item['seu'])]];
+                    $partes = [['rotulo' => $item['reservado'] !== 0 ? 'Seu, sem destino' : 'Seu, na conta', 'valor' => $moeda($item['seu'])]];
                     if ($item['reservado'] !== 0) {
                         $partes[] = ['rotulo' => 'Seu, reservado', 'valor' => $moeda($item['reservado'])];
                     }
-                    if ($item['daPessoa'] !== 0) {
-                        $partes[] = ['rotulo' => 'Da sua mãe', 'valor' => $moeda($item['daPessoa']), 'cor' => 'mae'];
+                    if ($item['investido'] !== 0) {
+                        $partes[] = ['rotulo' => 'Seu, investido', 'valor' => $moeda($item['investido'])];
+                    }
+                    if ($daPessoa !== 0) {
+                        $partes[] = ['rotulo' => 'Da sua mãe', 'valor' => $moeda($daPessoa), 'cor' => 'mae'];
                     }
                     $corpo .= $this->element('resumo', ['itens' => $partes]);
                 } elseif ($ehBanco) {
@@ -143,6 +159,23 @@ $this->end();
                         $nota .= ' Conferida com o banco em ' . Formatador::formatarData($conta->conferida_em) . '.';
                     }
                     $corpo .= '<p class="conta__nota">' . h($nota) . '</p>';
+                }
+                foreach ($credito[$conta->id] ?? [] as $divida) {
+                    $partes = [];
+                    foreach (['fechadas' => 'em fatura fechada', 'aberta' => 'na fatura aberta', 'proximas' => 'nas próximas'] as $parte => $onde) {
+                        if ($divida[$parte] > 0) {
+                            $partes[] = $moeda($divida[$parte]) . ' ' . $onde;
+                        }
+                    }
+                    $corDaLinha = Banco::cor($divida['cartao']->conta?->banco);
+                    $corpo .= $linha([
+                        'titulo' => 'Crédito a pagar' . (count($credito[$conta->id]) > 1 ? ', ' . $divida['cartao']->conta?->nome : ''),
+                        'descricao' => $partes === [] ? 'Nada a pagar no cartão' : Text::toList($partes, 'e'),
+                        'icone' => 'credit-card',
+                        'cor' => $corDaLinha === 'neutro' ? 'cinza' : $corDaLinha,
+                        'valor' => $moeda($divida['total']),
+                        'url' => '/pessoal/cartoes/' . $divida['cartao']->id,
+                    ]);
                 }
                 $corpo .= '</div>';
                 ?>
@@ -161,11 +194,8 @@ $this->end();
                     'valor' => $moeda($item['reserva']->valor_centavos),
                 ]);
             }
-            if ($reservas === '') {
-                $reservas = '<p class="contas__nada">Nenhuma reserva ainda.</p>';
-            }
             ?>
-            <?= $bloco('reservas', 'Reservas', $reservas) ?>
+            <?= $reservas === '' ? '' : $bloco('reservas', 'Reservas', $reservas) ?>
 
             <?php foreach ($resumo['pessoas'] as $item) : ?>
                 <?php

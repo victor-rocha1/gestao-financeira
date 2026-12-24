@@ -21,9 +21,10 @@ use Financeiro\Model\Entity\Recorrencia;
  * - fatura: a fatura do cartão que vence no mês está paga (HU-18);
  * - aplicação: um aporte no investimento (HU-24).
  * Sem registro, vale a marca feita à mão para o mês (`recorrencias_marcadas`). A assinatura
- * não se marca à mão.
+ * não se marca à mão. Paga pelo registro, o `valor` é o que saiu de fato; o `previsto` continua
+ * o do cadastro.
  *
- * @phpstan-type Item array{id: int, tipo: \Financeiro\Enum\TipoRecorrencia, nome: string, valor: int, vence_em: \Cake\I18n\Date, paga: bool, vencida: bool, dia: int, origem: 'lancamento'|'mao'|'nada'|null, quando: \Cake\I18n\Date|null, conta: string|null, conta_tipo: string|null, categoria_id: int|null, cartao_id: int|null, fatura: \Cake\I18n\Date|null, investimento_id: int|null, icone: string|null, cor: string|null}
+ * @phpstan-type Item array{id: int, tipo: \Financeiro\Enum\TipoRecorrencia, nome: string, valor: int, previsto: int, vence_em: \Cake\I18n\Date, paga: bool, vencida: bool, dia: int, origem: 'lancamento'|'mao'|'nada'|null, quando: \Cake\I18n\Date|null, conta: string|null, conta_tipo: string|null, categoria_id: int|null, cartao_id: int|null, fatura: \Cake\I18n\Date|null, investimento_id: int|null, icone: string|null, cor: string|null}
  */
 final class ChecklistDoMes
 {
@@ -100,9 +101,9 @@ final class ChecklistDoMes
             if ($item['origem'] === 'nada') {
                 $item['paga'] = true;
             } elseif ($registro !== null) {
-                $item = ['paga' => true, 'origem' => 'lancamento', 'quando' => $registro] + $item;
-            } elseif (($tipo->temCaixa() || $mes->lessThan($this->hoje->firstOfMonth())) && isset($maos[$item['id']])) {
-                // A assinatura só se marca num mês que passou ("Já estava paga", HU-34).
+                $item = ['paga' => true, 'origem' => 'lancamento', 'quando' => $registro['data'], 'valor' => $registro['valor']] + $item;
+            } elseif (isset($maos[$item['id']]) && (self::temCaixa($item) || $mes->lessThan($this->hoje->firstOfMonth()))) {
+                // A assinatura e a conta do cartão só se marcam num mês que passou ("Já estava paga", HU-34).
                 $item = ['paga' => true, 'origem' => 'mao', 'quando' => $maos[$item['id']]] + $item;
             }
             $item['vencida'] = !$item['paga'] && $item['vence_em']->lessThan($this->hoje);
@@ -195,6 +196,7 @@ final class ChecklistDoMes
             'tipo' => TipoRecorrencia::from((string)$recorrencia->get('tipo')),
             'nome' => (string)$recorrencia->get('nome'),
             'valor' => (int)$recorrencia->get('valor_centavos'),
+            'previsto' => (int)$recorrencia->get('valor_centavos'),
             'dia' => (int)$recorrencia->get('dia_vencimento'),
             'vence_em' => $mes->day($dia),
             'paga' => false,
@@ -263,7 +265,7 @@ final class ChecklistDoMes
      * em maio a conta de abril não marca a de maio.
      *
      * @param array<int, array{data: \Cake\I18n\Date, categorias: array<int, true>, principais: array<int, true>, contas: array<int, true>, valor: int}> $gastos
-     * @return array<int, \Cake\I18n\Date>
+     * @return array<int, array{data: \Cake\I18n\Date, valor: int}>
      */
     private function pagasPelaLista(Date $mes, array &$gastos): array
     {
@@ -279,7 +281,7 @@ final class ChecklistDoMes
         foreach ($linhas as $linha) {
             unset($gastos[(int)$linha->lancamento_id]);
             if ($linha->lancamento !== null && $linha->recorrencia_id !== null && $linha->competencia->equals($mes)) {
-                $pagas[(int)$linha->recorrencia_id] = $linha->lancamento->data;
+                $pagas[(int)$linha->recorrencia_id] = ['data' => $linha->lancamento->data, 'valor' => (int)$linha->lancamento->valor_total_centavos];
             }
         }
 
@@ -294,12 +296,14 @@ final class ChecklistDoMes
      * barato continua pago. Com "valor varia", qualquer valor serve. Cadastrada num banco ou
      * na carteira, vale o gasto de qualquer banco ou da carteira (paguei a internet pelo
      * Bradesco em vez do Inter: senão o livre descontaria duas vezes, HU-35); no cartão, só o
-     * gasto nele.
+     * gasto nele, de até uma vez e meia o previsto: ali a cobrança entra sozinha, e uma compra bem
+     * maior na mesma categoria não pode tomar o lugar dela.
      *
      * @param array<int, array{data: \Cake\I18n\Date, categorias: array<int, true>, principais: array<int, true>, contas: array<int, true>, valor: int}> $gastos
      * @param 'categorias'|'principais' $chave
+     * @return array{data: \Cake\I18n\Date, valor: int}|null
      */
-    private function usarGasto(Recorrencia $recorrencia, array &$gastos, string $chave): ?Date
+    private function usarGasto(Recorrencia $recorrencia, array &$gastos, string $chave): ?array
     {
         $categoria = (int)$recorrencia->get('categoria_id');
         $conta = $recorrencia->get('conta_id');
@@ -310,6 +314,8 @@ final class ChecklistDoMes
             ->all()
             ->combine('id', fn(): bool => true)
             ->toArray();
+        $noCartao = $conta !== null && !isset($doDinheiro[(int)$conta]);
+        $maximo = $noCartao && !$recorrencia->get('valor_varia') ? intdiv((int)$recorrencia->get('valor_centavos') * 3, 2) : PHP_INT_MAX;
         $serve = function (array $contas) use ($conta, $doDinheiro): bool {
             if ($conta === null || isset($contas[(int)$conta])) {
                 return true;
@@ -318,10 +324,10 @@ final class ChecklistDoMes
             return isset($doDinheiro[(int)$conta]) && array_intersect_key($contas, $doDinheiro) !== [];
         };
         foreach ($gastos as $id => $gasto) {
-            if (isset($gasto[$chave][$categoria]) && $gasto['valor'] >= $minimo && $serve($gasto['contas'])) {
+            if (isset($gasto[$chave][$categoria]) && $gasto['valor'] >= $minimo && $gasto['valor'] <= $maximo && $serve($gasto['contas'])) {
                 unset($gastos[$id]);
 
-                return $gasto['data'];
+                return ['data' => $gasto['data'], 'valor' => $gasto['valor']];
             }
         }
 
@@ -334,15 +340,17 @@ final class ChecklistDoMes
      * último pagamento. Fechada sem compras: nada a pagar (origem `nada`).
      *
      * @param Item $item
+     * @return array{data: \Cake\I18n\Date, valor: int}|null
      */
-    private function fatura(Recorrencia $recorrencia, Date $mes, array &$item): ?Date
+    private function fatura(Recorrencia $recorrencia, Date $mes, array &$item): ?array
     {
         /** @var \Financeiro\Model\Entity\Cartao|null $cartao */
         $cartao = $this->fetchTable('Financeiro.Cartoes')->find()->where(['Cartoes.conta_id' => (int)$recorrencia->get('conta_id')])->first();
         if ($cartao === null) {
             return null;
         }
-        $fatura = (new FaturasDoCartao())->fatura($cartao, $mes, $this->hoje);
+        $faturas = new FaturasDoCartao();
+        $fatura = $faturas->fatura($cartao, $mes, $this->hoje);
         $paga = $fatura['situacao'] === 'paga' || ($fatura['situacao'] === 'parcial' && $fatura['falta'] === 0);
         $item = ['valor' => $paga ? $fatura['total'] : $fatura['falta'], 'vence_em' => $fatura['vence_em'], 'cartao_id' => (int)$cartao->id, 'fatura' => $fatura['mes']] + $item;
         if ($fatura['situacao'] === 'vazia') {
@@ -353,28 +361,23 @@ final class ChecklistDoMes
         if (!$paga || $fatura['id'] === null) {
             return null;
         }
-        $ultimo = $this->fetchTable('Financeiro.Lancamentos')->find()
-            ->select(['Lancamentos.data'])
-            ->innerJoinWith('Linhas', fn(SelectQuery $linhas) => $linhas->where(['Linhas.fatura_id' => $fatura['id']]))
-            ->where(['Lancamentos.deleted_at IS' => null, 'Lancamentos.tipo' => TipoLancamento::PagamentoFatura->value])
-            ->orderBy(['Lancamentos.data' => 'DESC'])
-            ->disableHydration()
-            ->first();
 
-        return $ultimo['data'] ?? $this->hoje;
+        return ['data' => $faturas->pagaEm($fatura['id']) ?? $this->hoje, 'valor' => $fatura['total']];
     }
 
     /**
-     * O primeiro aporte do mês, até hoje, na conta do investimento.
+     * O primeiro aporte do mês, até hoje, na conta do investimento, e quanto foi aplicado ao todo.
+     *
+     * @return array{data: \Cake\I18n\Date, valor: int}|null
      */
-    private function aporte(Recorrencia $recorrencia, Date $mes, Date $ate): ?Date
+    private function aporte(Recorrencia $recorrencia, Date $mes, Date $ate): ?array
     {
         $conta = $recorrencia->get('investimento')?->conta_id;
         if ($conta === null) {
             return null;
         }
-        $aporte = $this->fetchTable('Financeiro.Lancamentos')->find()
-            ->select(['Lancamentos.data'])
+        $aportes = $this->fetchTable('Financeiro.Lancamentos')->find()
+            ->select(['data' => 'Lancamentos.data', 'valor' => 'Linhas.valor_centavos'])
             ->innerJoinWith('Linhas', fn(SelectQuery $linhas) => $linhas->where(['Linhas.conta_id' => (int)$conta]))
             ->where([
                 'Lancamentos.deleted_at IS' => null,
@@ -384,9 +387,24 @@ final class ChecklistDoMes
             ])
             ->orderBy(['Lancamentos.data' => 'ASC'])
             ->disableHydration()
-            ->first();
+            ->all()
+            ->toList();
 
-        return $aporte['data'] ?? null;
+        return $aportes === [] ? null : [
+            'data' => $aportes[0]['data'] instanceof Date ? $aportes[0]['data'] : new Date((string)$aportes[0]['data']),
+            'valor' => array_sum(array_map(intval(...), array_column($aportes, 'valor'))),
+        ];
+    }
+
+    /**
+     * Se o item se marca à mão no mês de hoje. A conta que cai no cartão não: marcada, ela sairia
+     * do que falta pagar sem entrar na fatura, e o disponível subiria sem motivo.
+     *
+     * @param array<string, mixed> $item Do ler().
+     */
+    public static function temCaixa(array $item): bool
+    {
+        return $item['tipo']->temCaixa() && ($item['tipo'] === TipoRecorrencia::Fatura || $item['conta_tipo'] !== TipoConta::Cartao->value);
     }
 
     /**

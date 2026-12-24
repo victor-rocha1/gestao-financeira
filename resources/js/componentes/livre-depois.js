@@ -2,7 +2,7 @@
 // Co-vr-lanc-ar-retirada e Co-lanc-ar-despesa). Alpine CSP: só nomes registrados. data-livre traz
 // o livre de agora (centavos) e data-sinal diz se o valor soma (entrada, aporte) ou tira (gasto,
 // retirada). A compra parcelada no cartão tira só a primeira parcela, a da fatura em curso (as
-// outras vão para o "Comprometido adiante"). É uma prévia: a compra com data antiga, cujas
+// outras vão para o "Já comprometido nos próximos meses"). É uma prévia: a compra com data antiga, cujas
 // parcelas já caíram em faturas fechadas, e o pagamento de uma conta já prevista (que não muda o
 // livre) mudam diferente depois de salvar. Sem JavaScript, fica só o "Agora são".
 import { centavos, moeda } from './movimentar-conta.js';

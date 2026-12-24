@@ -43,7 +43,7 @@ class EstruturaTest extends TestCase
             'Lancamentos', 'LinhasLancamento', 'Recorrencias', 'ContasAPagar', 'Orcamentos', 'HistoricoAlteracoes'];
 
         // Depois das 14 que criam as tabelas, cada mudança é uma migration nova (nunca editar as antigas).
-        $novas = ['GuardadoNaContaDaPessoa', 'InvestimentoExcluido', 'ParteDePessoaNoInvestimento', 'ChecklistDoMes', 'TemaClaroComoPadrao'];
+        $novas = ['GuardadoNaContaDaPessoa', 'InvestimentoExcluido', 'ParteDePessoaNoInvestimento', 'ChecklistDoMes', 'TemaClaroComoPadrao', 'MetaDaFatura'];
         $this->assertSame(
             [...array_map(fn($nome) => 'Criar' . $nome, $esperado), ...$novas],
             array_column($migrations, 'migration_name'),
@@ -141,7 +141,7 @@ class EstruturaTest extends TestCase
                 $this->assertSame('bigint', $coluna['tipo'], "{$coluna['tabela']}.{$coluna['coluna']}");
             }
         }
-        $this->assertSame(10, $centavos, 'O SQL de referência tem 10 colunas de dinheiro.');
+        $this->assertSame(11, $centavos, 'As 10 do SQL de referência e a meta da fatura.');
     }
 
     public function testRegrasCheck(): void

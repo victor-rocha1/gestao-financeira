@@ -41,7 +41,9 @@ final class AvisosDeVencimento
     {
         return array_values(array_filter(
             [...$grupos['atrasadas'], ...$grupos['proximas'], ...$grupos['depois']],
-            fn(array $item): bool => !$item['vence_em']->lessThan($de) && !$item['vence_em']->greaterThan($ate),
+            // A cobrada no cartão entra sozinha na fatura: não há o que lembrar de pagar.
+            fn(array $item): bool => ($item['no_cartao'] ?? null) === null
+                && !$item['vence_em']->lessThan($de) && !$item['vence_em']->greaterThan($ate),
         ));
     }
 }

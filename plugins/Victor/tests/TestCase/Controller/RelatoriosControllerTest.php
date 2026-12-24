@@ -177,7 +177,7 @@ class RelatoriosControllerTest extends TestCase
         $this->assertSame(['Receitas', 'Despesas', 'Sobrou'], $this->lista("$bloco//dt"));
         $this->assertSame([self::reais(900000), self::reais(113600), self::reais(786400)], $this->lista("$bloco//dd"));
         $this->assertSame(['jan', 'fev', 'mar', 'abr', 'mai'], $this->lista("$bloco//*[contains(@class,'colunas__nome')]"));
-        $this->assertSame(['Maio ainda não terminou.'], $this->lista("$bloco//p[contains(@class,'relatorio__ajuste')]"));
+        $this->assertSame(['É o que recebeu menos o que gastou, não o saldo da conta.', 'Maio ainda não terminou.'], $this->lista("$bloco//p[contains(@class,'relatorio__ajuste')]"));
         $categorias = $this->bloco('Para onde foi o dinheiro no ano?');
         $this->assertSame(['Mercado 84% ' . self::reais(95600), 'Lazer 16% ' . self::reais(18000)], $this->lista("$categorias//*[contains(@class,'relatorio__cabeca')]"));
         $this->assertSame('/pessoal/movimentacoes?categoria=' . $cat['Mercado'] . '&periodo=2027', $this->nos($this->pagina(), "$categorias//a")[0]->getAttribute('href'));
@@ -203,6 +203,17 @@ class RelatoriosControllerTest extends TestCase
 
         $this->assertSame(['Ano de 2027, só os seus gastos'], $this->lista("//*[contains(@class,'topo__subtitulo')]"));
         $this->assertSame(['Ano de 2027', 'Ano de 2028'], $this->lista("//select[@name='ano']/option"));
+    }
+
+    public function testPrimeiroMesDoSistemaNaoComparaComOAnterior(): void
+    {
+        $this->gasto($this->categoria('Mercado'), 15000, '2027-01-10');
+
+        $this->get(self::ENDERECO . '?mes=2027-01');
+
+        $bloco = $this->bloco('Para onde foi o dinheiro?');
+        $this->assertSame(['Mercado ' . self::reais(15000)], $this->lista("$bloco//*[contains(@class,'relatorio__cabeca')]"));
+        $this->assertSame([], $this->lista("$bloco//*[contains(@class,'relatorio__anterior')]"));
     }
 
     public function testMesSoComAjusteNaoDeixaFraseVazia(): void
@@ -234,5 +245,14 @@ class RelatoriosControllerTest extends TestCase
         $this->assertSame(['Como paguei os gastos de abril?'], $this->lista("//h2[starts-with(.,'Como paguei')]"));
         $this->get(self::ENDERECO . '?mes[]=x');
         $this->assertResponseOk();
+    }
+
+    public function testSobrouExplicaQueNaoEOSaldoDaConta(): void
+    {
+        $this->receita(100000, '2027-05-05');
+
+        $this->get('/pessoal/relatorios');
+
+        $this->assertStringContainsString('É o que recebeu menos o que gastou, não o saldo da conta.', $this->pagina());
     }
 }

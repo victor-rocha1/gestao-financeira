@@ -258,4 +258,39 @@ class PainelDoMesTest extends TestCase
             array_map(fn(array $fatura): array => [$fatura['mes']->format('Y-m'), $fatura['situacao'], $fatura['falta']], $faturas),
         );
     }
+
+    public function testBancoDizQuantoEstaInvestidoNele(): void
+    {
+        $this->conexao->update('contas', ['banco' => 'bradesco'], ['id' => $this->ids['conta_bradesco']]);
+        $aplicacao = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Aplicação', 'banco' => 'bradesco']);
+        $this->receita(20000, '2027-05-03', 'bradesco');
+        $this->lancar('aporte', '2027-05-04', 15000, [
+            ['conta_id' => $this->ids['conta_bradesco'], 'valor_centavos' => -15000],
+            ['conta_id' => $aplicacao, 'valor_centavos' => 15000],
+        ]);
+
+        $bancos = $this->painel()->bancos((new SaldosDasContas())->resumo());
+        $bradesco = array_values(array_filter($bancos, fn(array $banco): bool => $banco['conta']->id === $this->ids['conta_bradesco']))[0];
+
+        $this->assertSame([5000, 15000], [$bradesco['saldo'], $bradesco['investido']]);
+    }
+
+    public function testOndeMaisGasteiNaoRepeteASubcategoria(): void
+    {
+        $refeicao = $this->ids['categoria_refeicao'];
+        $lanches = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'categoria_pai_id' => $refeicao, 'grupo' => 'gasto', 'nome' => 'Lanches']);
+        $this->gasto(5000, '2027-05-03');
+        $this->lancar('gasto', '2027-05-04', 2000, [
+            ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => -2000],
+            ['categoria_id' => $lanches, 'valor_centavos' => 2000, 'competencia' => '2027-05-01'],
+        ]);
+        $limite = fn(int $categoria): int => $this->inserir('orcamentos', ['perfil_id' => $this->ids['perfil_pessoal'], 'categoria_id' => $categoria, 'a_partir_de' => '2027-01-01', 'limite_centavos' => 10000]);
+        $lista = fn(): array => array_map(fn(array $item): array => [$item['nome'], $item['gasto']], $this->painel()->ondeMaisGastei());
+
+        $limite($lanches);
+        $this->assertSame([['Categoria refeicao, sem Lanches', 5000], ['Lanches', 2000]], $lista());
+
+        $limite($refeicao);
+        $this->assertSame([['Categoria refeicao', 7000]], $lista());
+    }
 }

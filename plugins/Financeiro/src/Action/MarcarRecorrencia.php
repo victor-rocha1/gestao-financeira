@@ -69,7 +69,7 @@ final class MarcarRecorrencia
     /**
      * O item no checklist do mês, se ele aceita a marca à mão.
      *
-     * @param bool $atrasada Mês que passou: a assinatura também se marca.
+     * @param bool $atrasada Mês que passou: a assinatura e a conta do cartão também se marcam.
      * @return array<string, mixed>
      */
     private function conferir(int $id, Date $mes, bool $atrasada): array
@@ -88,6 +88,9 @@ final class MarcarRecorrencia
             }
             if ($item['origem'] === 'nada') {
                 throw new MarcaRecusadaException(sprintf('%s não tem compras neste mês: não há o que pagar.', $item['nome']));
+            }
+            if (!$atrasada && !ChecklistDoMes::temCaixa($item)) {
+                throw new MarcaRecusadaException(sprintf('%s cai no cartão: ela se marca sozinha quando entra na fatura.', $item['nome']));
             }
 
             return $item;

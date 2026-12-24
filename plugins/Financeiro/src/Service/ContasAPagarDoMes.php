@@ -6,6 +6,7 @@ namespace Financeiro\Service;
 use App\Apoio\Formatador;
 use Cake\I18n\Date;
 use Cake\ORM\Locator\LocatorAwareTrait;
+use Financeiro\Enum\TipoConta;
 use Financeiro\Enum\TipoRecorrencia;
 use Financeiro\Model\Entity\Recorrencia;
 
@@ -16,7 +17,8 @@ use Financeiro\Model\Entity\Recorrencia;
  * avulsas ainda abertas de meses anteriores entram como atrasadas, e as contas fixas que não
  * foram pagas nos últimos meses também (HU-34 C3).
  *
- * @phpstan-type Item array{recorrencia_id: int|null, id: int|null, nome: string, valor: int, vence_em: \Cake\I18n\Date, competencia: \Cake\I18n\Date, pago_em: \Cake\I18n\Date|null, lancamento_id: int|null, categoria_id: int, conta_id: int|null}
+ * @phpstan-type Item array{recorrencia_id: int|null, id: int|null, nome: string, valor: int, vence_em: \Cake\I18n\Date, competencia: \Cake\I18n\Date, pago_em: \Cake\I18n\Date|null, lancamento_id: int|null, categoria_id: int, conta_id: int|null, no_cartao: string|null}
+ *   `no_cartao`: o nome do cartão que cobra a conta fixa (entra na fatura, não sai do banco).
  */
 final class ContasAPagarDoMes
 {
@@ -77,9 +79,13 @@ final class ContasAPagarDoMes
                 'lancamento_id' => $pago === null ? null : (int)$linha->lancamento_id,
                 'categoria_id' => (int)$linha->categoria_id,
                 'conta_id' => $linha->conta_id === null ? null : (int)$linha->conta_id,
+                'no_cartao' => null,
             ];
         }
         $candidatas = $this->recorrencias($desde, $mes);
+        $cartoes = $this->fetchTable('Financeiro.Contas')->find('list', valueField: 'nome')
+            ->where(['Contas.tipo' => TipoConta::Cartao->value, 'Contas.arquivada_em IS' => null])
+            ->toArray();
         $checklist = new ChecklistDoMes($hoje);
         for ($competencia = $desde; !$mes->lessThan($competencia); $competencia = $competencia->addMonths(1)) {
             $doMes = array_filter($candidatas, fn(Recorrencia $recorrencia): bool => self::valeNoMes($recorrencia, $competencia)
@@ -92,7 +98,7 @@ final class ContasAPagarDoMes
             foreach ($checklist->ler($competencia, true) as $grupo => $lista) {
                 foreach (in_array($grupo, ['contas', 'assinaturas'], true) ? $lista : [] as $item) {
                     if ($item['paga']) {
-                        $pagas[$item['id']] = $item['quando'] ?? $item['vence_em'];
+                        $pagas[$item['id']] = ['data' => $item['quando'] ?? $item['vence_em'], 'valor' => $item['valor']];
                     }
                 }
             }
@@ -105,13 +111,15 @@ final class ContasAPagarDoMes
                     'recorrencia_id' => (int)$recorrencia->id,
                     'id' => $semPagamento[self::chave((int)$recorrencia->id, $competencia)] ?? null,
                     'nome' => (string)$recorrencia->nome,
-                    'valor' => (int)$recorrencia->valor_centavos,
+                    // Paga: o que saiu de fato, como no checklist.
+                    'valor' => $pago['valor'] ?? (int)$recorrencia->valor_centavos,
                     'vence_em' => self::vencimento($recorrencia, $competencia),
                     'competencia' => $competencia,
-                    'pago_em' => $pago,
+                    'pago_em' => $pago['data'] ?? null,
                     'lancamento_id' => null,
                     'categoria_id' => (int)$recorrencia->categoria_id,
                     'conta_id' => $recorrencia->conta_id === null ? null : (int)$recorrencia->conta_id,
+                    'no_cartao' => $cartoes[(int)$recorrencia->conta_id] ?? null,
                 ];
             }
         }
@@ -129,7 +137,7 @@ final class ContasAPagarDoMes
 
     /**
      * O que as contas fixas e as avulsas ainda abertas pedem nos meses seguintes ao de hoje
-     * (HU-35, "Comprometido adiante"). A conta fixa já paga adiantada não conta.
+     * (HU-35, "Já comprometido nos próximos meses"). A conta fixa já paga adiantada não conta.
      *
      * @return array<string, int> "AAAA-MM" => centavos, do mês seguinte em diante.
      */
@@ -220,17 +228,18 @@ final class ContasAPagarDoMes
      * hoje a hoje + 7) e Depois, cada grupo com o total, e o "Falta pagar no mês" dividido em
      * contas e faturas. A fatura vem da própria fatura (o que falta pagar) e leva a ela; ela fica
      * fora do `ler()`, que o livre usa e já desconta o cartão inteiro. `leitura` é o `ler()`
-     * já feito, para não ler duas vezes.
+     * já feito, para não ler duas vezes. Fora dos totais: `faturas_pagas`, as do mês já quitadas, e
+     * `proximas_faturas`, as que vencem depois do mês e o disponível já desconta.
      *
      * @param array<string, mixed>|null $leitura
-     * @return array{atrasadas: list<array<string, mixed>>, proximas: list<array<string, mixed>>, depois: list<array<string, mixed>>, totais: array{atrasadas: int, proximas: int, depois: int}, falta: array{contas: int, faturas: list<array{nome: string, valor: int}>, total: int}}
+     * @return array{faturas_pagas: list<array<string, mixed>>, proximas_faturas: list<array<string, mixed>>, atrasadas: list<array<string, mixed>>, proximas: list<array<string, mixed>>, depois: list<array<string, mixed>>, totais: array{atrasadas: int, proximas: int, depois: int}, falta: array{contas: int, faturas: list<array{nome: string, valor: int}>, total: int}}
      */
     public function grupos(Date $hoje, ?array $leitura = null): array
     {
         $grupos = ['atrasadas' => [], 'proximas' => [], 'depois' => []];
         $limite = $hoje->addDays(7);
         $leitura ??= $this->ler($hoje);
-        $faturas = $this->faturas($hoje);
+        ['pendentes' => $faturas, 'pagas' => $pagas, 'proximas' => $proximas] = $this->faturas($hoje);
         $itens = array_merge($leitura['pendentes'], $faturas);
         usort($itens, fn(array $a, array $b): int => [$a['vence_em'], $a['nome']] <=> [$b['vence_em'], $b['nome']]);
         foreach ($itens as $item) {
@@ -246,23 +255,24 @@ final class ContasAPagarDoMes
                 'faturas' => $falta,
                 'total' => $leitura['total_pendente'] + array_sum(array_column($falta, 'valor')),
             ],
+            'faturas_pagas' => $pagas,
+            'proximas_faturas' => $proximas,
         ];
     }
 
     /**
-     * As faturas dos cartões ativos que vencem no mês e ainda têm o que pagar.
+     * As faturas dos cartões ativos: as que vencem no mês, com o que falta pagar ou já pagas, e as
+     * que vencem depois até a aberta (a que recebe as compras de hoje).
      *
-     * @return list<array<string, mixed>>
+     * @return array{pendentes: list<array<string, mixed>>, pagas: list<array<string, mixed>>, proximas: list<array<string, mixed>>}
      */
     private function faturas(Date $hoje): array
     {
-        $faturas = [];
+        $faturas = new FaturasDoCartao();
+        $mes = $hoje->firstOfMonth();
+        $resultado = ['pendentes' => [], 'pagas' => [], 'proximas' => []];
         foreach ((new ListaDeCartoes())->ativos() as $cartao) {
-            $fatura = (new FaturasDoCartao())->fatura($cartao, $hoje->firstOfMonth(), $hoje);
-            if ($fatura['falta'] <= 0 || $fatura['situacao'] === 'vazia') {
-                continue;
-            }
-            $faturas[] = [
+            $item = fn(array $fatura): array => [
                 'recorrencia_id' => null,
                 'id' => null,
                 'cartao_id' => (int)$cartao->id,
@@ -274,9 +284,20 @@ final class ContasAPagarDoMes
                 'situacao' => $fatura['situacao'],
                 'pago_em' => null,
             ];
+            $doMes = $faturas->fatura($cartao, $mes, $hoje);
+            if ($doMes['falta'] > 0 && $doMes['situacao'] !== 'vazia') {
+                $resultado['pendentes'][] = $item($doMes);
+            } elseif ($doMes['pago'] > 0 && $doMes['id'] !== null) {
+                $resultado['pagas'][] = ['valor' => (int)$doMes['pago'], 'pago_em' => $faturas->pagaEm($doMes['id']) ?? $hoje] + $item($doMes);
+            }
+            foreach ($faturas->doLivre($cartao, $hoje)['descontar'] as $fatura) {
+                if ($fatura['mes']->greaterThan($mes)) {
+                    $resultado['proximas'][] = $item($fatura);
+                }
+            }
         }
 
-        return $faturas;
+        return $resultado;
     }
 
     /**
@@ -410,7 +431,7 @@ final class ContasAPagarDoMes
      * Se a regra cobra no mês: dentro do início e do fim, no intervalo e, nos meses que
      * passaram, só depois do cadastro (cadastrar em maio não cria atrasos de antes).
      */
-    private static function valeNoMes(Recorrencia $recorrencia, Date $mes): bool
+    public static function valeNoMes(Recorrencia $recorrencia, Date $mes): bool
     {
         $fim = $recorrencia->termina_em;
         $criada = $recorrencia->created_at;

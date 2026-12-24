@@ -39,7 +39,7 @@ class PessoalSeed extends SeedDoPerfil
                 ['nome' => 'Mercado', 'icone' => 'shopping-cart', 'cor' => 'verde', 'subcategorias' => [
                     'Supermercado', 'Sacolão', 'Padaria',
                 ]],
-                ['nome' => 'Restaurantes', 'icone' => 'fork-knife', 'cor' => 'rosa', 'subcategorias' => [
+                ['nome' => 'Alimentação', 'icone' => 'fork-knife', 'cor' => 'rosa', 'subcategorias' => [
                     'Refeição', 'Lanches', 'Açaí e doces',
                 ]],
                 ['nome' => 'Transporte', 'icone' => 'car', 'cor' => 'roxo', 'subcategorias' => [

@@ -20,6 +20,7 @@ class RelatorioTest extends TestCase
 {
     use DadosDoPerfilTrait;
     use LancamentosDeExemploTrait;
+    use ChecklistDeExemploTrait;
 
     private int $mercado;
 
@@ -269,5 +270,56 @@ class RelatorioTest extends TestCase
         $this->assertTrue($abril['vazio']);
         $this->assertSame([0], array_column($abril['categorias'], 'valor'));
         $this->assertSame([90000], array_column($abril['categorias'], 'anterior'));
+    }
+
+    public function testFaturaPagaEInvestidoAparecemForaDaSobra(): void
+    {
+        $this->receita(100000, '2027-05-05');
+        $this->compra($this->mercado, 30000, '2027-04-10');
+        (new \Financeiro\Action\PagarFatura($this->gravar()))->executar($this->cartao, new Date('2027-05-01'), [
+            'valor_centavos' => 30000,
+            'conta_id' => $this->ids['conta_inter'],
+            'data' => new Date('2027-05-10'),
+            'juros_centavos' => 0,
+            'juros_categoria_id' => null,
+            'chave_envio' => self::chave($this->envio++),
+        ]);
+        $investimento = $this->investimento();
+        $this->aporte($investimento, 20000, '2027-05-11');
+        $this->aporte($investimento, 5000, '2027-04-11');
+
+        $this->assertSame(['faturas' => 30000, 'investido' => 20000], $this->mes()['fora']);
+        $this->assertSame(['faturas' => 30000, 'investido' => 25000], (new Relatorio(new Date('2027-05-14')))->doAno(2027)['fora']);
+        $this->assertSame(['faturas' => 0, 'investido' => 0], $this->mes('2027-03-01')['fora']);
+    }
+
+    public function testExplicacaoSoCitaOQueHouveNoPeriodo(): void
+    {
+        $inicio = 'É o que recebeu menos o que gastou, não o saldo da conta.';
+        $texto = fn(int $faturas, int $investido): string => str_replace("\u{a0}", ' ', Relatorio::explicacao(['faturas' => $faturas, 'investido' => $investido]));
+
+        $this->assertSame($inicio, $texto(0, 0));
+        $this->assertSame("$inicio Também saíram da conta R$ 300,00 de fatura, que já contaram no mês da compra, e R$ 200,00 investidos, que continuam seus.", $texto(30000, 20000));
+        $this->assertSame("$inicio Também saíram da conta R$ 200,00 investidos, que continuam seus.", $texto(0, 20000));
+        $this->assertSame("$inicio Também saíram da conta R$ 300,00 de fatura, que já contaram no mês da compra.", $texto(30000, -5000));
+    }
+
+    public function testGastosDaContaPorCategoriaSemOCartao(): void
+    {
+        $feira = $this->categoria('Feira', $this->mercado);
+        $this->gasto($this->mercado, 15000, '2027-05-03');
+        $this->gasto($feira, 5000, '2027-05-04');
+        $this->gasto($this->lazer, 30000, '2027-05-05');
+        $this->gasto($this->lazer, 7000, '2027-04-05');
+        $this->compra($this->lazer, 9000, '2027-05-02');
+
+        $pagamento = $this->mes()['pagamento'];
+
+        // A subcategoria soma na principal; a maior primeiro.
+        $this->assertSame([['Lazer', 'rosa', 30000], ['Mercado', 20000]], array_map(
+            fn(array $item): array => $item['nome'] === 'Lazer' ? [$item['nome'], $item['cor'], $item['valor']] : [$item['nome'], $item['valor']],
+            $pagamento['categorias'],
+        ));
+        $this->assertSame($pagamento['conta'], array_sum(array_column($pagamento['categorias'], 'valor')));
     }
 }

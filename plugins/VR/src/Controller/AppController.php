@@ -8,6 +8,7 @@ use Cake\Core\Configure;
 use Cake\Event\EventInterface;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Action\MovimentarSocio;
+use Financeiro\Controller\CobraNoCartao;
 use Financeiro\Model\PerfilAberto;
 
 /**
@@ -15,6 +16,8 @@ use Financeiro\Model\PerfilAberto;
  */
 class AppController extends BaseController
 {
+    use CobraNoCartao;
+
     /**
      * Endereço do saldo inicial (HU-33 F1). Sem ele concluído, o perfil só mostra essa tela.
      */
@@ -39,6 +42,8 @@ class AppController extends BaseController
     {
         parent::beforeFilter($event);
         if (!PerfilAberto::definido() || $this->comecado()) {
+            $this->cobrarNoCartao();
+
             return;
         }
         $this->set('semMenu', true);

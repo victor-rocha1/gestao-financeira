@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 namespace Victor\Test\TestCase\Controller;
 
+use Cake\Chronos\Chronos;
 use Cake\I18n\Date;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 use Financeiro\Action\GravarLancamento;
+use Financeiro\Action\LancarCompraNoCartao;
 use Financeiro\Model\PerfilAberto;
 use Financeiro\Test\TestCase\Action\DadosDoPerfilTrait;
 use Financeiro\Test\TestCase\View\Element\MenuTest;
@@ -38,6 +40,7 @@ class ContasControllerTest extends TestCase
     protected function tearDown(): void
     {
         $this->apagarDados();
+        Chronos::setTestNow();
         parent::tearDown();
     }
 
@@ -388,5 +391,77 @@ class ContasControllerTest extends TestCase
         $this->get(self::ENDERECO);
 
         $this->assertRedirectContains('/entrar');
+    }
+
+    public function testContaMostraTudoOQueHaNoBancoComOInvestidoEODaMae(): void
+    {
+        $this->receita('bradesco', 100000);
+        $this->dinheiroDaMae(30000);
+        $this->conexao->update('contas', ['banco' => 'bradesco'], ['id' => $this->ids['conta_bradesco']]);
+        $aplicacao = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Guardado de exemplo', 'banco' => 'bradesco']);
+        $this->lancar('aporte', 40000, [
+            ['conta_id' => $this->ids['conta_bradesco'], 'valor_centavos' => -40000],
+            ['conta_id' => $aplicacao, 'valor_centavos' => 40000],
+        ]);
+
+        $this->get(self::ENDERECO);
+
+        $bradesco = $this->cartao('Conta bradesco');
+        $this->assertSame(['R$ 1.300,00'], $this->textos($bradesco, "//*[contains(@class,'conta__saldo')]"));
+        $this->assertSame(
+            ['Seu, na conta' => 'R$ 600,00', 'Seu, investido' => 'R$ 400,00', 'Da sua mãe' => 'R$ 300,00'],
+            array_combine($this->textos($bradesco, "//*[contains(@class,'resumo__rotulo')]"), $this->textos($bradesco, "//*[contains(@class,'resumo__valor')]")),
+        );
+        $this->assertSame(['Saldo total' => 'R$ 1.300,00', 'Da sua mãe' => 'R$ 300,00', 'Seu dinheiro' => 'R$ 1.000,00'], $this->topo());
+        $this->assertSame([], $this->nos($this->pagina(), "//h2[@id='reservas-titulo']"), 'Sem reserva, sem o quadro.');
+    }
+
+    /**
+     * Um cartão do Inter pago pela conta de mesmo banco, com uma compra em 2 parcelas.
+     */
+    private function cartaoDoInter(): int
+    {
+        $this->conexao->update('contas', ['banco' => 'inter'], ['id' => $this->ids['conta_inter']]);
+        $conta = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'cartao', 'nome' => 'Crédito de exemplo', 'banco' => 'inter']);
+        $cartao = $this->inserir('cartoes', [
+            'perfil_id' => $this->ids['perfil_pessoal'], 'conta_id' => $conta, 'conta_pagamento_id' => $this->ids['conta_bradesco'],
+            'limite_centavos' => 900000, 'dia_fechamento' => 8, 'dia_vencimento' => 16,
+        ]);
+        PerfilAberto::definir($this->ids['perfil_pessoal']);
+        Chronos::setTestNow(new Chronos('2027-01-15 10:00:00', 'America/Sao_Paulo'));
+        $hoje = Date::today();
+        (new LancarCompraNoCartao(new GravarLancamento($hoje)))->executar([
+            'valor_centavos' => 30000, 'categoria_id' => $this->ids['categoria_refeicao'], 'cartao_id' => $cartao, 'parcelas' => 2,
+            'data' => $hoje, 'descricao' => null, 'chave_envio' => self::chave($this->chave++),
+        ]);
+
+        return $cartao;
+    }
+
+    public function testBancoMostraOCreditoAPagarSemMexerNoSaldo(): void
+    {
+        $cartao = $this->cartaoDoInter();
+        $this->receita('inter', 100000);
+
+        $this->get(self::ENDERECO);
+
+        $inter = $this->cartao('Conta inter');
+        $this->assertSame(['R$ 1.000,00'], $this->textos($inter, "//*[contains(@class,'conta__saldo')]"));
+        $linha = "//a[@href='/pessoal/cartoes/$cartao']";
+        $this->assertSame(['Crédito a pagar'], $this->textos($inter, $linha . "//*[contains(@class,'linha__titulo')]"));
+        $this->assertSame(['R$ 300,00'], $this->textos($inter, $linha . "//*[contains(@class,'linha__valor')]"));
+        $this->assertSame(['R$ 150,00 na fatura aberta e R$ 150,00 nas próximas'], $this->textos($inter, $linha . "//*[contains(@class,'linha__descricao')]"));
+        // Fica no banco do cartão, não no que paga a fatura.
+        $this->assertStringNotContainsString('Crédito a pagar', $this->cartao('Conta bradesco'));
+    }
+
+    public function testCadaBancoComAArteDele(): void
+    {
+        $this->conexao->update('contas', ['banco' => 'bradesco'], ['id' => $this->ids['conta_bradesco']]);
+
+        $this->get(self::ENDERECO);
+
+        $this->assertCount(1, $this->nos($this->cartao('Conta bradesco'), "//*[contains(@class,'arte-cartao--bradesco')]"));
+        $this->assertCount(0, $this->nos($this->cartao('Conta carteira'), "//*[contains(@class,'arte-cartao')]"));
     }
 }

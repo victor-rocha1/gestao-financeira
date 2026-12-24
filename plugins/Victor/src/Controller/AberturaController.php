@@ -22,16 +22,20 @@ use Financeiro\Form\CompraDaAberturaForm;
 use Financeiro\Model\Entity\Cartao;
 use Financeiro\Model\Entity\Investimento;
 use Financeiro\Model\Entity\Recorrencia;
+use Financeiro\Service\CalculadoraDinheiroLivre;
+use Financeiro\Service\LimitesDoOrcamento;
 use Financeiro\Service\OpcoesDaConta;
 use Financeiro\Service\OpcoesDaContaFixa;
 use Financeiro\Service\OpcoesDoCartao;
 use Financeiro\Service\OpcoesDoInvestimento;
+use Financeiro\Service\OrcamentoDoMes;
 use Financeiro\Service\PosicaoDeAbertura;
+use Financeiro\Service\SaldosDasContas;
 
 /**
- * Abertura do perfil Pessoal (HU-14 e HU-32): a posição de 31/12/2026 em 7 passos. Contas e
- * saldos, dinheiro de outras pessoas, cartões, parcelas em andamento, investimentos, contas fixas e
- * o conferir, que trava. Tudo se cadastra dentro do passo. Quem grava são a GravarAbertura e a
+ * Abertura do perfil Pessoal (HU-14 e HU-32): a posição de 31/12/2026 em 8 passos. Contas e
+ * saldos, dinheiro de outras pessoas, cartões, parcelas em andamento, investimentos, contas fixas,
+ * tetos de gasto e o conferir, que trava. Tudo se cadastra dentro do passo. Quem grava são a GravarAbertura e a
  * CadastrarNaAbertura.
  */
 class AberturaController extends AppController
@@ -39,13 +43,13 @@ class AberturaController extends AppController
     private const ABERTURA = '/pessoal/abertura';
 
     /**
-     * Abre no passo onde parou. Travada, no 7.
+     * Abre no passo onde parou. Travada, no último.
      */
     public function index(): ?Response
     {
         $posicao = (new PosicaoDeAbertura())->ler();
 
-        return $this->passo((string)($posicao['travada'] ? 7 : min(7, max(1, $posicao['passo']))));
+        return $this->passo((string)($posicao['travada'] ? PosicaoDeAbertura::PASSOS : min(PosicaoDeAbertura::PASSOS, max(1, $posicao['passo']))));
     }
 
     /**
@@ -61,8 +65,11 @@ class AberturaController extends AppController
             return $this->mostrar($numero, [], [], $this->corrigir($numero));
         }
         $dados = (array)$this->request->getData();
-        if ($numero === 7) {
+        if ($numero === PosicaoDeAbertura::PASSOS) {
             return $this->travar();
+        }
+        if ($numero === 7) {
+            return $this->tetos($dados);
         }
         $tirar = is_numeric($dados['tirar'] ?? null) ? (int)$dados['tirar'] : null;
         if ($tirar !== null) {
@@ -153,7 +160,36 @@ class AberturaController extends AppController
     }
 
     /**
-     * O passo 7: começa a usar e trava os saldos.
+     * O passo 7: os tetos de gasto, os mesmos do Orçamento. Com erro, volta o que foi digitado.
+     *
+     * @param array<string, mixed> $dados
+     */
+    private function tetos(array $dados): ?Response
+    {
+        $digitados = [];
+        foreach (['tetos', 'faturas', 'investimentos'] as $campo) {
+            $digitados[$campo] = is_array($dados[$campo] ?? null) ? $dados[$campo] : [];
+        }
+        $fica = isset($dados['adicionar']);
+        try {
+            $erros = $this->cadastro()->tetos($digitados['tetos'], $digitados['faturas'], $digitados['investimentos'], !$fica);
+        } catch (LancamentoRecusadoException $recusado) {
+            $this->Flash->erro($recusado->getMessage());
+
+            return $this->mostrar(7, [], [], new CompraDaAberturaForm());
+        }
+        $quantos = array_sum(array_map(count(...), $erros));
+        if ($quantos === 0) {
+            return $this->depoisDeSalvar(7, $dados, null, $fica, null);
+        }
+        $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $quantos, $quantos === 1 ? 'campo' : 'campos'));
+        $this->set('tetos', (new OrcamentoDoMes(Date::today()))->camposDosTetos($digitados, $erros));
+
+        return $this->mostrar(7, [], [], new CompraDaAberturaForm());
+    }
+
+    /**
+     * O passo 8: começa a usar e trava os saldos.
      */
     private function travar(): ?Response
     {
@@ -162,7 +198,7 @@ class AberturaController extends AppController
         } catch (LancamentoRecusadoException $recusado) {
             $this->Flash->erro($recusado->getMessage());
 
-            return $this->mostrar(7, [], [], new CompraDaAberturaForm());
+            return $this->mostrar(PosicaoDeAbertura::PASSOS, [], [], new CompraDaAberturaForm());
         }
         $this->Flash->sucesso('Abertura concluída. Os saldos de 31/12/2026 estão travados.');
 
@@ -245,7 +281,7 @@ class AberturaController extends AppController
     public function reabrir(): ?Response
     {
         $this->abertura()->reabrir();
-        $this->Flash->sucesso('Abertura reaberta. Ao terminar, comece de novo no passo 7.');
+        $this->Flash->sucesso('Abertura reaberta. Ao terminar, comece de novo no passo 8.');
 
         return $this->redirect(self::ABERTURA . '/1');
     }
@@ -340,12 +376,20 @@ class AberturaController extends AppController
             ->all()
             ->toList();
 
+        if ($numero === 7 && !$posicao['travada'] && !$this->viewBuilder()->hasVar('tetos')) {
+            $this->set('tetos', (new OrcamentoDoMes(Date::today()))->camposDosTetos());
+        }
+        $quantosTetos = count((new LimitesDoOrcamento())->doMes(DefinirLimite::primeiroMes(Date::today())))
+            + count(array_filter($cartoes, fn($cartao): bool => $cartao->meta_fatura_centavos !== null));
+
         $this->set([
+            'quantosTetos' => $quantosTetos,
             'titulo' => 'Abertura de janeiro de 2027',
             'subtitulo' => 'Posição em 31 de dezembro de 2026',
             'secao' => 'abertura',
             'passo' => $numero,
             'posicao' => $posicao,
+            'paraGastar' => $numero === PosicaoDeAbertura::PASSOS && !$posicao['travada'] ? $this->paraGastar() : null,
             'contas' => array_values(array_filter($contas, fn($conta): bool => in_array($conta->tipo, $comSaldo, true))),
             'pessoas' => array_values(array_filter($contas, fn($conta): bool => $conta->tipo === TipoConta::Pessoa->value)),
             'cartoes' => array_map(fn($cartao): array => ['cartao' => $cartao] + GravarAbertura::faturasDaAbertura($cartao), $cartoes),
@@ -368,6 +412,33 @@ class AberturaController extends AppController
         $this->render('index');
 
         return null;
+    }
+
+    /**
+     * O que o Início vai mostrar como disponível, antes de travar: o seu dinheiro em cada conta e
+     * o que já sai dele.
+     *
+     * @return array{contas: list<array{nome: string, valor: int}>, faturas: int, outros: int, livre: int}
+     */
+    private function paraGastar(): array
+    {
+        $hoje = Date::today();
+        $saldos = (new SaldosDasContas())->resumo();
+        $livre = (new CalculadoraDinheiroLivre())->ler($hoje, null, $saldos);
+        $contas = [];
+        foreach ($saldos['contas'] as $item) {
+            $valor = $item['saldo'] - $item['daPessoa'];
+            if ($valor !== 0) {
+                $contas[] = ['nome' => (string)$item['conta']->nome, 'valor' => $valor];
+            }
+        }
+
+        return [
+            'contas' => $contas,
+            'faturas' => array_sum(array_column($livre['faturas'], 'total')),
+            'outros' => $livre['pendentes'] + $livre['guardar'] + $livre['reservas']['total'],
+            'livre' => $livre['livre'],
+        ];
     }
 
     /**

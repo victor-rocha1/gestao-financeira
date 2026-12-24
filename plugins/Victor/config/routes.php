@@ -12,12 +12,12 @@ return function (RouteBuilder $routes): void {
         $rotas->get('/', ['controller' => 'Inicio', 'action' => 'index', 'perfil' => 'pessoal']);
         $rotas->get('/menu', ['controller' => 'Secoes', 'action' => 'menu', 'perfil' => 'pessoal']);
 
-        // Abertura (HU-14 e HU-32): os 7 passos, as compras parceladas do passo 4 e o Reabrir.
+        // Abertura (HU-14 e HU-32): os 8 passos, as compras parceladas do passo 4 e o Reabrir.
         $abertura = ['controller' => 'Abertura', 'perfil' => 'pessoal'];
         $rotas->get('/abertura', $abertura + ['action' => 'index']);
         $rotas->connect('/abertura/{passo}', $abertura + ['action' => 'passo'], [
             '_method' => ['GET', 'POST'],
-            'passo' => '[1-7]',
+            'passo' => '[1-8]',
             'pass' => ['passo'],
         ]);
         $rotas->post('/abertura/compras', $abertura + ['action' => 'compra']);
@@ -219,6 +219,8 @@ return function (RouteBuilder $routes): void {
 
         // Orçamento do mês (HU-28): o mês vai em ?mes=AAAA-MM.
         $rotas->get('/orcamento', ['controller' => 'Orcamento', 'action' => 'index', 'perfil' => 'pessoal']);
+        // Definir tetos: todas as categorias de uma vez, por cima do Orçamento.
+        $rotas->connect('/orcamento/tetos', ['controller' => 'Orcamento', 'action' => 'tetos', 'perfil' => 'pessoal'], ['_method' => ['GET', 'POST']]);
 
         // Relatório do mês (HU-29): o mês vai em ?mes=AAAA-MM.
         $rotas->get('/relatorios', ['controller' => 'Relatorios', 'action' => 'index', 'perfil' => 'pessoal']);

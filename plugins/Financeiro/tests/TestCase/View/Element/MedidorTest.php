@@ -51,4 +51,12 @@ class MedidorTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->medidor(1, 2, '#ff0000');
     }
+
+    public function testOQueAindaVaiCairApareceMaisClaro(): void
+    {
+        $html = (new AppView())->element('Financeiro.medidor', ['valor' => 5000, 'previsto' => 2500, 'total' => 10000, 'cor' => 'tranquilo', 'tamanho' => 'normal']);
+
+        $this->assertSame('75%', $this->nos($html, "//*[contains(@class,'medidor__previsto')]")[0]->getAttribute('width'));
+        $this->assertCount(0, $this->nos($this->medidor(5000, 10000), "//*[contains(@class,'medidor__previsto')]"));
+    }
 }

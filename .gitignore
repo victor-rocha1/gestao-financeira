@@ -19,6 +19,9 @@ ehthumbs.db
 Thumbs.db
 .directory
 
+# Graphify specific files #
+graphify-out
+
 # Tool specific files #
 #######################
 # PHPUnit

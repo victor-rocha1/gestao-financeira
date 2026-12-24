@@ -1077,6 +1077,21 @@ button.linha {
     fill: var(--cor-borda);
 }
 
+/* As categorias (Início: o que já saiu da conta). */
+.barra-dividida__parte--azul { fill: var(--cor-categoria-azul); }
+.barra-dividida__parte--verde { fill: var(--cor-categoria-verde); }
+.barra-dividida__parte--roxo { fill: var(--cor-categoria-roxo); }
+.barra-dividida__parte--rosa { fill: var(--cor-categoria-rosa); }
+.barra-dividida__parte--laranja { fill: var(--cor-categoria-laranja); }
+.barra-dividida__parte--petroleo { fill: var(--cor-categoria-petroleo); }
+.barra-dividida__parte--cinza { fill: var(--cor-categoria-cinza); }
+.barra-dividida__parte--amarelo { fill: var(--cor-serie-amarelo); }
+.barra-dividida__parte--marrom { fill: var(--cor-serie-marrom); }
+.barra-dividida__parte--ceu { fill: var(--cor-serie-ceu); }
+.barra-dividida__parte--lima { fill: var(--cor-serie-lima); }
+.barra-dividida__parte--lilas { fill: var(--cor-serie-lilas); }
+.barra-dividida__parte--vinho { fill: var(--cor-serie-vinho); }
+
 /* Resumo de valores (Figma: "Resumo" em Contas bancárias). No celular, duas colunas de 176. */
 .resumo {
     display: flex;
@@ -1414,6 +1429,10 @@ button.linha {
 
 .medidor__trilho {
     fill: var(--cor-borda);
+}
+
+.medidor__previsto {
+    opacity: 0.35;
 }
 
 .medidor__valor--tranquilo {

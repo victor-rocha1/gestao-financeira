@@ -14,6 +14,7 @@ use Cake\ORM\Entity;
  * @property int $conta_id
  * @property int|null $conta_pagamento_id
  * @property int $limite_centavos
+ * @property int|null $meta_fatura_centavos
  * @property int $dia_fechamento
  * @property int $dia_vencimento
  * @property \Financeiro\Model\Entity\Conta|null $conta

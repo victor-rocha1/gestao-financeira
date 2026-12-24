@@ -112,6 +112,6 @@ class ModalTest extends TestCase
      */
     public function testFechaAoSairDaPagina(): void
     {
-        $this->assertMatchesRegularExpression("/addEventListener\('pagehide',[^;]*close\(\)/", $this->alpine());
+        $this->assertMatchesRegularExpression("/aoSair = \(\) => dialogo\.close\(\);\s*window\.addEventListener\('pagehide', this\.aoSair\)/", $this->alpine());
     }
 }

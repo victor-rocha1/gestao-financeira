@@ -28,6 +28,11 @@ final class PosicaoDeAbertura
     use LocatorAwareTrait;
 
     /**
+     * Quantos passos a Abertura tem. O último é o conferir, que trava.
+     */
+    public const PASSOS = 8;
+
+    /**
      * @return array{
      *     saldos: array<int, int>,
      *     terceiros: array<int, array<int, int>>,

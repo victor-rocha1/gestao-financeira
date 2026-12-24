@@ -85,6 +85,8 @@ class CartoesController extends AppController
             'cartao' => $cartao,
             'mes' => $hoje->firstOfMonth(),
             'limite' => $faturas->limite($cartao, $hoje),
+            'aberta' => $faturas->faturaAberta($cartao, $hoje),
+            'paga' => $faturas->quitada($cartao, $hoje),
             'compras' => $faturas->porCategoria($cartao, $hoje->firstOfMonth()),
             'ano' => $faturas->doAno($cartao, $hoje),
         ]);
@@ -361,6 +363,7 @@ class CartoesController extends AppController
             'nome' => $cartao->conta?->nome,
             'banco' => $cartao->conta?->banco,
             'limite' => Formatador::formatarCampo($cartao->limite_centavos),
+            'meta' => $cartao->meta_fatura_centavos === null ? '' : Formatador::formatarCampo($cartao->meta_fatura_centavos),
         ]);
         if ($this->request->is('post')) {
             $cartao = $cadastrar->editar((int)$id, (array)$this->request->getData());
