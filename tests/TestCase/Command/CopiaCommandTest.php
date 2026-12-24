@@ -37,7 +37,8 @@ class CopiaCommandTest extends TestCase
     public function testADiariaGuardaACopiaLimpaAsAntigasEEsqueceAFalha(): void
     {
         $copia = new CopiaDeSeguranca();
-        foreach (range(2, 9) as $dias) {
+        // 19 dias seguidos: em qualquer dia do ano, sobram dias da mesma semana para limpar.
+        foreach (range(2, 20) as $dias) {
             $copia->guardar('x', DateTime::now()->subYears(2)->subDays($dias), 'diaria');
         }
         $copia->registrarFalha('Teste.', DateTime::now());
@@ -49,7 +50,7 @@ class CopiaCommandTest extends TestCase
         $nova = $copia->listar()[0];
         $this->assertSame('diaria', $nova['tipo']);
         $this->assertNotEmpty($copia->ler($nova['caminho'])['tabelas']['perfis']['linhas']);
-        $this->assertLessThan(9, count($copia->listar()));
+        $this->assertLessThan(20, count($copia->listar()));
         $this->assertNull($copia->problema(DateTime::now()));
     }
 
