@@ -1035,10 +1035,6 @@ button.linha {
     height: 72px;
 }
 
-.barra-dividida--fina {
-    height: 20px;
-}
-
 .barra-dividida svg {
     display: block;
     width: 100%;
@@ -1053,12 +1049,20 @@ button.linha {
     fill: var(--cor-cartao-bradesco);
 }
 
+.barra-dividida__parte--neutro {
+    fill: var(--cor-cartao-neutro);
+}
+
 .barra-dividida__parte--principal {
     fill: var(--cor-principal);
 }
 
 .barra-dividida__parte--pendentes {
     fill: var(--cor-corte-pendentes);
+}
+
+.barra-dividida__parte--guardar {
+    fill: var(--cor-categoria-petroleo);
 }
 
 .barra-dividida__parte--reservas {
@@ -1259,8 +1263,8 @@ button.linha {
     border-radius: 6px;
     background: linear-gradient(105deg, var(--arte-1) 0 52%, var(--arte-2) 52% 100%);
     color: var(--cor-sobre-principal);
-    --arte-1: var(--cor-principal);
-    --arte-2: var(--cor-principal-forte);
+    --arte-1: var(--cor-cartao-arte-neutro);
+    --arte-2: var(--cor-cartao-arte-neutro-2);
 }
 
 .arte-cartao--inter {

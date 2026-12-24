@@ -32,7 +32,7 @@ class ArteCartaoTest extends TestCase
         $classes = fn(string $html): string => $this->nos($html, '//span[@aria-hidden="true"]')[0]->getAttribute('class');
 
         $this->assertSame('arte-cartao arte-cartao--inter arte-cartao--grande', $classes($this->arte('inter', 'Inter', 'grande')));
-        $this->assertSame('arte-cartao arte-cartao--principal arte-cartao--pequena', $classes($this->arte(null, 'Outro')));
+        $this->assertSame('arte-cartao arte-cartao--neutro arte-cartao--pequena', $classes($this->arte(null, 'Outro')));
         $this->assertSame(['inter'], $this->textos($this->arte('inter', 'Inter'), "//*[@class='arte-cartao__marca']"));
     }
 

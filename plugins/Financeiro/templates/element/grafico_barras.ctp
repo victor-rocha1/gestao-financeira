@@ -6,9 +6,9 @@
  *
  * @var \App\View\AppView $this
  * @var list<array{rotulo: string, valor: int}> $barras Valor em centavos.
- * @var string $cor Cor das barras: inter, bradesco ou principal (Banco::cor()).
+ * @var string $cor Cor das barras: inter, bradesco, neutro (Banco::cor()) ou principal.
  */
-if (!in_array($cor, ['inter', 'bradesco', 'principal'], true)) {
+if (!in_array($cor, ['inter', 'bradesco', 'neutro', 'principal'], true)) {
     throw new InvalidArgumentException("Cor de gráfico desconhecida: $cor");
 }
 $maior = max([1, ...array_column($barras, 'valor')]);

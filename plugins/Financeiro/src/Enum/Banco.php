@@ -5,7 +5,7 @@ namespace Financeiro\Enum;
 
 /**
  * Os bancos com arte e cores próprias (Banco de dados, coluna contas.banco). Outro banco fica
- * vazio e usa a cor principal.
+ * vazio e usa a cor neutra, que não lembra nenhum banco.
  */
 enum Banco: string
 {
@@ -24,15 +24,29 @@ enum Banco: string
     }
 
     /**
-     * Cor da parte "seu" na barra dividida (Financeiro.barra_dividida). Outro banco: a principal.
+     * Cor da parte "seu" na barra dividida (Financeiro.barra_dividida). Outro banco: a neutra.
      */
     public static function cor(?string $banco): string
     {
         return match (self::tryFrom((string)$banco)) {
             self::Inter => 'inter',
             self::Bradesco => 'bradesco',
-            null => 'principal',
+            null => 'neutro',
         };
+    }
+
+    /**
+     * O banco que o nome de uma conta ou de um cartão diz ("Cartão do Inter"), pela palavra
+     * inteira. Nulo quando não diz nenhum ou diz mais de um.
+     */
+    public static function doNome(string $nome): ?self
+    {
+        $ditos = array_values(array_filter(
+            self::cases(),
+            fn(self $banco): bool => preg_match('/(?<!\pL)' . $banco->value . '(?!\pL)/iu', $nome) === 1,
+        ));
+
+        return count($ditos) === 1 ? $ditos[0] : null;
     }
 
     /**

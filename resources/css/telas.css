@@ -958,8 +958,7 @@
     color: var(--cor-texto-secundario);
 }
 
-/* A aplicação que conta no dinheiro livre: caixa de 20 px dentro de uma linha de 44 px. */
-.abertura__opcao,
+/* A opção de marcar do formulário: caixa de 20 px dentro de uma linha de 44 px. */
 .formulario__opcao {
     display: flex;
     align-items: center;
@@ -970,7 +969,6 @@
     cursor: pointer;
 }
 
-.abertura__opcao input,
 .formulario__opcao input {
     width: 20px;
     height: 20px;
@@ -1409,6 +1407,7 @@ a.passos__titulo:hover {
 
 .grafico-ano__preenchido--inter { fill: var(--cor-cartao-inter); }
 .grafico-ano__preenchido--bradesco { fill: var(--cor-cartao-bradesco); }
+.grafico-ano__preenchido--neutro { fill: var(--cor-cartao-neutro); }
 .grafico-ano__preenchido--principal { fill: var(--cor-principal); }
 
 .grafico-ano__nome {
@@ -1619,7 +1618,7 @@ a.passos__titulo:hover {
     text-decoration: none;
 }
 
-.fatura { --cor-do-cartao: var(--cor-principal); }
+.fatura { --cor-do-cartao: var(--cor-cartao-neutro); }
 .fatura--inter { --cor-do-cartao: var(--cor-cartao-inter); }
 .fatura--bradesco { --cor-do-cartao: var(--cor-cartao-bradesco); }
 
@@ -2170,6 +2169,10 @@ a.passos__titulo:hover {
     color: var(--cor-texto-secundario);
 }
 
+.checklist__numeros strong {
+    white-space: nowrap;
+}
+
 .checklist__numeros strong,
 .checklist__rodape strong {
     font-weight: 600;
@@ -2675,30 +2678,31 @@ a.contas-fixas__tipo:focus-visible {
     background: var(--cor-principal);
 }
 
-.inicio__cor {
-    background: var(--cor-principal);
-}
-
-.inicio__chave--inter,
-.inicio__cor--inter {
+.inicio__chave--inter {
     background: var(--cor-cartao-inter);
 }
 
-.inicio__chave--bradesco,
-.inicio__cor--bradesco {
+.inicio__chave--bradesco {
     background: var(--cor-cartao-bradesco);
+}
+
+.inicio__chave--neutro {
+    background: var(--cor-cartao-neutro);
 }
 
 .inicio__chave--pendentes {
     background: var(--cor-corte-pendentes);
 }
 
+.inicio__chave--guardar {
+    background: var(--cor-categoria-petroleo);
+}
+
 .inicio__chave--reservas {
     background: var(--cor-corte-reservas);
 }
 
-.inicio__chave--mae,
-.inicio__cor--mae {
+.inicio__chave--mae {
     background: var(--cor-corte-mae);
 }
 
@@ -2835,14 +2839,9 @@ a.contas-fixas__tipo:focus-visible {
     white-space: nowrap;
 }
 
-.inicio__lista--faturas li,
-.inicio__lista--partes li {
+.inicio__lista--faturas li {
     padding: 0;
     box-shadow: inset 0 1px var(--cor-borda);
-}
-
-.inicio__lista--partes li {
-    padding: 8px 0;
 }
 
 .inicio__lista a {
@@ -2855,13 +2854,6 @@ a.contas-fixas__tipo:focus-visible {
 
 .inicio__lista a strong {
     display: block;
-}
-
-.inicio__cor {
-    flex: 0 0 auto;
-    width: 12px;
-    height: 12px;
-    border-radius: 3px;
 }
 
 .inicio__movimento {
@@ -2900,39 +2892,6 @@ a.contas-fixas__tipo:focus-visible {
 
 .inicio__entrou {
     color: var(--cor-sucesso);
-}
-
-.inicio__saiu {
-    color: var(--cor-erro);
-}
-
-.inicio__rendimento {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--cor-sucesso-suave);
-    font-size: 14px;
-    line-height: 20px;
-}
-
-.inicio__rendimento > i {
-    font-size: 20px;
-    line-height: 1;
-    color: var(--cor-sucesso);
-}
-
-.inicio__rendimento > span {
-    flex: 1 1 0;
-    min-width: 0;
-}
-
-.inicio__rendimento strong {
-    font-size: 16px;
-    line-height: 24px;
-    font-weight: 600;
-    white-space: nowrap;
 }
 
 .inicio__vencimentos {
@@ -3060,12 +3019,12 @@ a.contas-fixas__tipo:focus-visible {
 }
 
 .inicio__coluna-parcelas {
-    fill: var(--cor-cartao-inter);
+    fill: var(--cor-principal);
 }
 
 @media (min-width: 768px) {
     .inicio__composicao {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     }
 }
 

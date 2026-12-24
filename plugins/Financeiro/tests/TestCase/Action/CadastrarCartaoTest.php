@@ -174,4 +174,25 @@ class CadastrarCartaoTest extends TestCase
         $this->expectException(RecordNotFoundException::class);
         $this->cadastrar->editar($cartaoVr, $this->dados());
     }
+
+    public function testSemBancoEscolhidoValeODoNome(): void
+    {
+        $cartao = $this->cadastrar->criar($this->dados(['nome' => 'Cartão do Inter', 'banco' => '']));
+        $this->assertSame('inter', $this->cartao($cartao->id)['banco']);
+
+        $outro = $this->cadastrar->criar($this->dados(['nome' => 'Cartão Internacional', 'banco' => '']));
+        $this->assertNull($this->cartao($outro->id)['banco'], 'Só a palavra inteira.');
+    }
+
+    public function testNomeDeUmBancoComOutroEscolhidoERecusado(): void
+    {
+        $cartao = $this->cadastrar->criar($this->dados(['nome' => 'Cartão do Inter', 'banco' => 'bradesco']));
+        $this->assertSame('O nome diz Inter, mas o banco escolhido é Bradesco. Acerte um dos dois.', current($cartao->getError('banco')));
+        $this->assertSame(0, $this->contar('cartoes'));
+
+        $certo = $this->cadastrar->criar($this->dados(['nome' => 'Cartão do Inter']));
+        $editado = $this->cadastrar->editar($certo->id, $this->dados(['nome' => 'Cartão do Inter', 'banco' => 'bradesco']));
+        $this->assertArrayHasKey('banco', $editado->getErrors());
+        $this->assertSame('inter', $this->cartao($certo->id)['banco']);
+    }
 }

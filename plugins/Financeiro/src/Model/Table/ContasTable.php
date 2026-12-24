@@ -40,7 +40,8 @@ class ContasTable extends Table
     }
 
     /**
-     * Tira os espaços das pontas do nome e trata o campo vazio do formulário como vazio.
+     * Tira os espaços das pontas do nome e trata o campo vazio do formulário como vazio. Sem
+     * banco escolhido, vale o que o nome diz ("Cartão do Inter").
      *
      * @param \Cake\Event\EventInterface<\Cake\ORM\Table> $event
      * @param \ArrayObject<string, mixed> $data
@@ -54,6 +55,9 @@ class ContasTable extends Table
             if (array_key_exists($campo, (array)$data) && $data[$campo] === '') {
                 $data[$campo] = null;
             }
+        }
+        if (array_key_exists('banco', (array)$data) && $data['banco'] === null && is_string($data['nome'] ?? null)) {
+            $data['banco'] = Banco::doNome($data['nome'])?->value;
         }
     }
 
@@ -73,6 +77,18 @@ class ContasTable extends Table
             ->inList('tipo', $cadastraveis, 'Escolha banco, carteira ou pessoa.')
             ->allowEmptyString('banco')
             ->inList('banco', array_column(Banco::cases(), 'value'), 'Banco desconhecido.')
+            // O cartão do Inter não pode sair com a cara do Bradesco.
+            ->add('banco', 'doNome', [
+                'rule' => function (mixed $banco, array $context): bool|string {
+                    $nome = $context['data']['nome'] ?? null;
+                    $dito = is_string($nome) ? Banco::doNome($nome) : null;
+                    $escolhido = Banco::tryFrom((string)$banco);
+
+                    return $dito === null || $escolhido === null || $dito === $escolhido
+                        ? true
+                        : sprintf('O nome diz %s, mas o banco escolhido é %s. Acerte um dos dois.', $dito->rotulo(), $escolhido->rotulo());
+                },
+            ])
             ->allowEmptyString('guardado_em_conta_id')
             ->naturalNumber('guardado_em_conta_id', 'Escolha onde o dinheiro está guardado.');
     }

@@ -56,6 +56,9 @@
     --color-cartao-arte-inter-2: var(--cor-cartao-arte-inter-2);
     --color-cartao-arte-bradesco: var(--cor-cartao-arte-bradesco);
     --color-cartao-arte-bradesco-2: var(--cor-cartao-arte-bradesco-2);
+    --color-cartao-neutro: var(--cor-cartao-neutro);
+    --color-cartao-arte-neutro: var(--cor-cartao-arte-neutro);
+    --color-cartao-arte-neutro-2: var(--cor-cartao-arte-neutro-2);
     --color-cartao-chip: var(--cor-cartao-chip);
     --color-faixa-verde: var(--cor-faixa-verde);
     --color-faixa-amarela: var(--cor-faixa-amarela);

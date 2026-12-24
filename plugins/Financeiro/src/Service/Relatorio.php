@@ -334,8 +334,7 @@ final class Relatorio
             $repetido = $banco !== null && $porBanco[$banco->value] > 1;
             $lista[] = [
                 'nome' => $banco === null || $repetido ? (string)$cartoes[$id]->nome : $banco->rotulo(),
-                // Sem banco, a cor das reservas, para não confundir com a da conta.
-                'cor' => $banco === null ? 'reservas' : Banco::cor($banco->value),
+                'cor' => Banco::cor($banco?->value),
                 'valor' => $valor,
             ];
         }

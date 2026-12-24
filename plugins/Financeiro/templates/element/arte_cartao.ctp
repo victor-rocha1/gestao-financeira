@@ -2,7 +2,7 @@
 /**
  * Arte do cartão (HU-17; Figma: Co-carto-es e Co-carta-o-inter): o cartão desenhado com as
  * cores do banco, o nome do banco, o chip, o símbolo de aproximação e a bandeira. Banco sem
- * arte própria usa a cor principal. É decorativa: quem chama mostra o nome em texto ao lado.
+ * arte própria usa a arte neutra. É decorativa: quem chama mostra o nome em texto ao lado.
  *
  * Uso: <?= $this->element('Financeiro.arte_cartao', ['banco' => 'inter', 'marca' => 'inter', 'tamanho' => 'pequena']) ?>
  *

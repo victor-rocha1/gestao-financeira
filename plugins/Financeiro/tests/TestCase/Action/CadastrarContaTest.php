@@ -112,11 +112,11 @@ class CadastrarContaTest extends TestCase
 
     public function testEditarTrocaNomeEBancoMasNaoOTipo(): void
     {
-        $conta = $this->cadastrar->editar($this->ids['conta_inter'], ['nome' => 'Inter', 'tipo' => 'pessoa', 'banco' => 'bradesco']);
+        $conta = $this->cadastrar->editar($this->ids['conta_inter'], ['nome' => 'Conta nova', 'tipo' => 'pessoa', 'banco' => 'bradesco']);
 
         $this->assertSame([], $conta->getErrors());
         $linha = $this->linha($this->ids['conta_inter']);
-        $this->assertSame(['Inter', 'banco', 'bradesco'], [$linha['nome'], $linha['tipo'], $linha['banco']]);
+        $this->assertSame(['Conta nova', 'banco', 'bradesco'], [$linha['nome'], $linha['tipo'], $linha['banco']]);
     }
 
     public function testContaDeOutroPerfilNaoAparece(): void
