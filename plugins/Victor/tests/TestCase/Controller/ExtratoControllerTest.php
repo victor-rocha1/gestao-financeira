@@ -79,6 +79,16 @@ class ExtratoControllerTest extends TestCase
         $this->assertContains($this->endereco('conta_inter'), $enderecos);
     }
 
+    public function testRegistrarMovimentoLevaAContaDoExtrato(): void
+    {
+        $this->get($this->endereco());
+
+        $this->assertSame(
+            '/pessoal/contas-bancarias/movimentar?conta=' . $this->ids['conta_bradesco'],
+            $this->nos($this->pagina(), "//a[normalize-space(.)='Registrar movimento']")[0]->getAttribute('href'),
+        );
+    }
+
     public function testEntradasERetiradasSeparadasComOTotalDeCada(): void
     {
         $this->get($this->endereco());

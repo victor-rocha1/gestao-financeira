@@ -44,7 +44,7 @@ class OrcamentoController extends AppController
 
                 return $this->redirect('/pessoal/orcamento');
             }
-            $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $quantos, $quantos === 1 ? 'campo' : 'campos'));
+            $this->avisarErros($quantos);
         }
         $this->mostrar(null);
         $this->set('tetos', (new OrcamentoDoMes($hoje))->camposDosTetos($digitados, $erros));

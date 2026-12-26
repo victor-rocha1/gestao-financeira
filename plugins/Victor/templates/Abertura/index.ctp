@@ -39,16 +39,6 @@ $moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
 $data = fn($dia): string => $dia->format('d/m/Y');
 $feito = $posicao['passo'];
 $travada = $posicao['travada'];
-$botao = fn(array $dados): string => $this->element('botao', $dados + [
-    'variacao' => 'principal',
-    'icone' => null,
-    'imagem' => null,
-    'tipo' => 'button',
-    'url' => null,
-    'desativado' => false,
-    'carregando' => false,
-    'atributos' => [],
-]);
 // Um campo de dinheiro. No erro, volta o que foi digitado; senão, o valor guardado.
 $dinheiro = function (string $nome, string $rotulo, string $enviado, int $guardado) use ($erros, $campo): string {
     $id = 'campo-' . preg_replace('/[^0-9a-z]+/', '-', $nome);
@@ -96,8 +86,8 @@ $jaEstavaNaConta = function (string $nome, string $enviado, string $guardado) us
 // apertaria o "Continuar depois".
 $botaoDoEnter = '<button type="submit" class="sr-only" name="adicionar" value="se-preenchido" tabindex="-1" aria-hidden="true">Guardar</button>';
 $acoes = '<div class="abertura__acoes">'
-    . $botao(['texto' => 'Continuar depois', 'variacao' => 'secundario', 'tipo' => 'submit', 'atributos' => ['name' => 'depois', 'value' => '1']])
-    . $botao(['texto' => 'Salvar e continuar', 'tipo' => 'submit'])
+    . $this->element('botao', ['texto' => 'Continuar depois', 'variacao' => 'secundario', 'tipo' => 'submit', 'atributos' => ['name' => 'depois', 'value' => '1']])
+    . $this->element('botao', ['texto' => 'Salvar e continuar', 'tipo' => 'submit'])
     . '</div>';
 // O formulário do passo: só seguir (4) ou com os campos e o bloco de adicionar.
 $formulario = fn(string $campos = ''): string => $this->Form->create($adicionar['item'] ?? null, [
@@ -107,7 +97,7 @@ $formulario = fn(string $campos = ''): string => $this->Form->create($adicionar[
     'x-data' => 'abertura',
 ]) . $botaoDoEnter . $campos . $acoes . $this->Form->end();
 // O bloco de adicionar (ou corrigir) do passo, dentro do formulário dele.
-$blocoDeAdicionar = function (string $titulo, string $campos, bool $aberto) use ($adicionar, $botao, $abertura, $passo, $textos, $erros, $pedidoDoTipo): string {
+$blocoDeAdicionar = function (string $titulo, string $campos, bool $aberto) use ($adicionar, $abertura, $passo, $textos, $erros, $pedidoDoTipo): string {
     if ($adicionar === null) {
         return '';
     }
@@ -128,8 +118,8 @@ $blocoDeAdicionar = function (string $titulo, string $campos, bool $aberto) use 
         . ($corrigindo !== null ? '<input type="hidden" name="corrigindo" value="' . $corrigindo . '">' : '')
         . $campos
         . '<div class="formulario__acoes">'
-        . $botao(['texto' => $corrigindo !== null ? 'Salvar correção' : 'Adicionar', 'icone' => 'check', 'variacao' => 'secundario', 'tipo' => 'submit', 'atributos' => ['name' => 'adicionar', 'value' => '1']])
-        . ($corrigindo !== null ? $botao(['texto' => 'Cancelar', 'variacao' => 'discreto', 'url' => $abertura . '/' . $passo]) : '')
+        . $this->element('botao', ['texto' => $corrigindo !== null ? 'Salvar correção' : 'Adicionar', 'icone' => 'check', 'variacao' => 'secundario', 'tipo' => 'submit', 'atributos' => ['name' => 'adicionar', 'value' => '1']])
+        . ($corrigindo !== null ? $this->element('botao', ['texto' => 'Cancelar', 'variacao' => 'discreto', 'url' => $abertura . '/' . $passo]) : '')
         . '</div></div></details>';
 };
 // Os campos do cadastro são montados antes do formulário do passo: o create() dá a eles os
@@ -143,8 +133,8 @@ $camposDoNovo = function (string $elemento, array $dados) use ($adicionar): stri
 };
 // Corrigir e Tirar de um item: são botões do formulário, então guardam o que já foi digitado.
 $acoesDoItem = fn(int $id, string $nome): string => '<div class="abertura__item-acoes">'
-    . $botao(['texto' => 'Corrigir', 'icone' => 'pencil-simple', 'variacao' => 'discreto', 'tipo' => 'submit', 'atributos' => ['name' => 'corrigir', 'value' => (string)$id, 'aria-label' => 'Corrigir ' . $nome]])
-    . $botao(['texto' => 'Tirar', 'icone' => 'trash', 'variacao' => 'discreto', 'tipo' => 'submit', 'atributos' => ['name' => 'tirar', 'value' => (string)$id, 'aria-label' => 'Tirar ' . $nome . ' da Abertura']])
+    . $this->element('botao', ['texto' => 'Corrigir', 'icone' => 'pencil-simple', 'variacao' => 'discreto', 'tipo' => 'submit', 'atributos' => ['name' => 'corrigir', 'value' => (string)$id, 'aria-label' => 'Corrigir ' . $nome]])
+    . $this->element('botao', ['texto' => 'Tirar', 'icone' => 'trash', 'variacao' => 'discreto', 'tipo' => 'submit', 'atributos' => ['name' => 'tirar', 'value' => (string)$id, 'aria-label' => 'Tirar ' . $nome . ' da Abertura']])
     . '</div>';
 $itemDoPasso = fn(string $conteudo, int $id, string $nome): string => '<div class="abertura__item">' . $conteudo . $acoesDoItem($id, $nome) . '</div>';
 $enviado = fn(string $grupo, int|string ...$chaves): string => (string)array_reduce(
@@ -155,7 +145,7 @@ $enviado = fn(string $grupo, int|string ...$chaves): string => (string)array_red
 $vazio = fn(string $titulo, string $texto, string $acao, string $url): string => $this->element('estado_vazio', [
     'titulo' => $titulo,
     'texto' => $texto,
-    'acao' => $botao(['texto' => $acao, 'icone' => 'plus', 'variacao' => 'secundario', 'url' => $url]),
+    'acao' => $this->element('botao', ['texto' => $acao, 'icone' => 'plus', 'variacao' => 'secundario', 'url' => $url]),
 ]);
 $nomeDoCartao = [];
 foreach ($cartoes as $item) {
@@ -216,7 +206,7 @@ $titulos = [
         <?php if ($travada) : ?>
             <p class="abertura__texto">A Abertura está concluída e os saldos de 31/12/2026 estão travados. Para mudar algum valor, reabra: fica registrado no histórico.</p>
             <div class="abertura__acoes">
-                <?= $botao(['texto' => 'Reabrir a Abertura', 'icone' => 'lock-open', 'variacao' => 'secundario', 'atributos' => [
+                <?= $this->element('botao', ['texto' => 'Reabrir a Abertura', 'icone' => 'lock-open', 'variacao' => 'secundario', 'atributos' => [
                     'aria-haspopup' => 'dialog',
                     'x-data' => 'modal',
                     'data-modal' => 'confirmar-reabrir',
@@ -226,8 +216,8 @@ $titulos = [
             <?php
             $confirmar = '<p class="modal__texto">Os valores de 31/12/2026 voltam a mudar. A reabertura fica no histórico; ao terminar, comece de novo no passo 8.</p>'
                 . $this->Form->create(null, ['url' => $abertura . '/reabrir', 'class' => 'modal__acoes'])
-                . $botao(['texto' => 'Cancelar', 'variacao' => 'secundario', 'atributos' => ['x-on:click' => 'fechar', 'autofocus' => 'autofocus']])
-                . $botao(['texto' => 'Reabrir', 'tipo' => 'submit'])
+                . $this->element('botao', ['texto' => 'Cancelar', 'variacao' => 'secundario', 'atributos' => ['x-on:click' => 'fechar', 'autofocus' => 'autofocus']])
+                . $this->element('botao', ['texto' => 'Reabrir', 'tipo' => 'submit'])
                 . $this->Form->end();
             ?>
             <?= $this->element('modal', ['id' => 'confirmar-reabrir', 'titulo' => 'Reabrir a Abertura?', 'conteudo' => $confirmar, 'vidro' => false]) ?>
@@ -255,7 +245,7 @@ $titulos = [
                         )) . '</p>';
                     }
                 }
-                $novo = $camposDoNovo('campos_conta', $adicionar['campos']);
+                $novo = $camposDoNovo('campos/campos_conta', $adicionar['campos']);
                 if ($adicionar['corrigindo'] === null) {
                     $novo .= $dinheiro('novo_saldo', 'Quanto tinha em 31/12/2026', $enviado('novo_saldo'), 0);
                 }
@@ -271,7 +261,7 @@ $titulos = [
                 $campos = '';
                 if ($contasComSaldo === []) {
                     $campos .= '<p class="abertura__nota">Nenhuma conta com saldo. Informe os saldos no <a href="'
-                        . h($this->Url->build($abertura . '/1')) . '">passo 1</a> antes.</p>';
+                        . $this->Url->build($abertura . '/1') . '">passo 1</a> antes.</p>';
                 }
                 foreach ($pessoas as $pessoa) {
                     $valores = '<fieldset class="abertura__pessoa"><legend class="abertura__subtitulo">De ' . h($pessoa->nome) . '</legend>';
@@ -285,7 +275,7 @@ $titulos = [
                     }
                     $campos .= $itemDoPasso($valores . '</fieldset>', $pessoa->id, $pessoa->nome);
                 }
-                $novo = $camposDoNovo('campos_conta', $adicionar['campos']);
+                $novo = $camposDoNovo('campos/campos_conta', $adicionar['campos']);
                 if ($adicionar['corrigindo'] === null) {
                     $novo .= $dinheiro('novo_valor', 'Quanto era dela em 31/12/2026', $enviado('novo_valor'), 0);
                 }
@@ -321,7 +311,7 @@ $titulos = [
                 $campos .= $itemDoPasso($faturas . '</fieldset>', $cartao->id, $nomeDoCartao[$cartao->id]);
             }
             if ($adicionar !== null) {
-                $novo = $camposDoNovo('Financeiro.campos_cartao', $adicionar['campos']);
+                $novo = $camposDoNovo('Financeiro.campos/campos_cartao', $adicionar['campos']);
                 $campos .= $blocoDeAdicionar($cartoes === [] ? 'Adicionar um cartão' : 'Adicionar outro cartão', $novo, false);
             }
             ?>
@@ -338,19 +328,14 @@ $titulos = [
                         'descricao' => ($nomeDoCartao[$parcelada['cartao_id']] ?? 'Cartão') . ', comprada em ' . $data($parcelada['data'])
                             . ', faltam ' . $parcelada['faltam'] . ' de ' . $parcelada['total'] . ' parcelas de ' . $moeda($parcelada['parcela']),
                         'icone' => 'credit-card',
-                        'cor' => 'principal',
-                        'url' => null,
-                        'tipo' => null,
                         'valor' => $moeda($parcelada['falta_pagar']),
-                        'complemento' => null,
-                        'atributos' => [],
                     ]);
                     if (!$travada) {
-                        $lista .= $botao(['texto' => 'Corrigir', 'icone' => 'pencil-simple', 'variacao' => 'discreto', 'url' => $abertura . '/4?corrigir=' . $parcelada['id'] . '#compra-titulo', 'atributos' => [
+                        $lista .= $this->element('botao', ['texto' => 'Corrigir', 'icone' => 'pencil-simple', 'variacao' => 'discreto', 'url' => $abertura . '/4?corrigir=' . $parcelada['id'] . '#compra-titulo', 'atributos' => [
                             'aria-label' => 'Corrigir ' . $parcelada['descricao'],
                         ]])
                             . $this->Form->create(null, ['url' => $abertura . '/compras/' . $parcelada['id'] . '/excluir'])
-                            . $botao(['texto' => 'Tirar', 'icone' => 'trash', 'variacao' => 'discreto', 'tipo' => 'submit', 'atributos' => [
+                            . $this->element('botao', ['texto' => 'Tirar', 'icone' => 'trash', 'variacao' => 'discreto', 'tipo' => 'submit', 'atributos' => [
                                 'aria-label' => 'Tirar ' . $parcelada['descricao'] . ' da Abertura',
                             ]])
                             . $this->Form->end();
@@ -362,7 +347,6 @@ $titulos = [
                     'id' => 'parceladas',
                     'titulo' => 'Compras parceladas',
                     'descricao' => $parceladas . ($parceladas === 1 ? ' compra, ' : ' compras, ') . $moeda($posicao['totalParcelas']) . ' a pagar',
-                    'complemento' => null,
                     'conteudo' => $lista,
                 ]) ?>
             <?php endif; ?>
@@ -390,10 +374,10 @@ $titulos = [
                     <p class="abertura__ajuda" id="faltam-ajuda">Conte só as parcelas que ainda não estão na fatura fechada: a que já fechou entra no passo 3, com o total dela.</p>
                     <div class="abertura__acoes">
                         <?php if ($corrigindo) : ?>
-                            <?= $botao(['texto' => 'Cancelar', 'variacao' => 'discreto', 'url' => $abertura . '/4']) ?>
-                            <?= $botao(['texto' => 'Salvar correção', 'icone' => 'check', 'variacao' => 'secundario', 'tipo' => 'submit']) ?>
+                            <?= $this->element('botao', ['texto' => 'Cancelar', 'variacao' => 'discreto', 'url' => $abertura . '/4']) ?>
+                            <?= $this->element('botao', ['texto' => 'Salvar correção', 'icone' => 'check', 'variacao' => 'secundario', 'tipo' => 'submit']) ?>
                         <?php else : ?>
-                            <?= $botao(['texto' => 'Adicionar compra', 'icone' => 'plus', 'variacao' => 'secundario', 'tipo' => 'submit']) ?>
+                            <?= $this->element('botao', ['texto' => 'Adicionar compra', 'icone' => 'plus', 'variacao' => 'secundario', 'tipo' => 'submit']) ?>
                         <?php endif; ?>
                     </div>
                 <?= $this->Form->end() ?>
@@ -443,7 +427,7 @@ $titulos = [
                 $campos .= $itemDoPasso($dela . '</fieldset>', $investimento->id, (string)$investimento->conta?->nome);
             }
             if ($adicionar !== null) {
-                $novo = $camposDoNovo('campos_investimento', $adicionar['campos']);
+                $novo = $camposDoNovo('campos/campos_investimento', $adicionar['campos']);
                 if ($adicionar['corrigindo'] === null) {
                     $novo .= $dinheiro('novo_saldo', 'Saldo em 31/12/2026', $enviado('novo_saldo'), 0);
                     $novo .= $jaEstavaNaConta('novo_conta', $enviado('novo_conta'), '');
@@ -462,14 +446,9 @@ $titulos = [
                 $linha = $this->element('linha', [
                     'titulo' => (string)$recorrencia->get('nome'),
                     'descricao' => $tipo->rotulo() . ', todo dia ' . $recorrencia->get('dia_vencimento'),
-                    'icone' => null,
-                    'cor' => 'principal',
                     // Travada, a conta fixa continua corrigível pelo cadastro: não é valor de 31/12/2026.
                     'url' => $travada ? '/pessoal/contas-fixas/' . $recorrencia->id . '/editar?volta=' . $abertura . '/6' : null,
-                    'tipo' => null,
                     'valor' => $tipo === TipoRecorrencia::Fatura ? 'Valor da fatura' : $moeda((int)$recorrencia->get('valor_centavos')),
-                    'complemento' => null,
-                    'atributos' => [],
                 ]);
                 $campos .= $travada ? $linha : $itemDoPasso($linha, $recorrencia->id, (string)$recorrencia->get('nome'));
             }
@@ -480,12 +459,11 @@ $titulos = [
                     'id' => 'contas-fixas',
                     'titulo' => 'Contas fixas e assinaturas',
                     'descricao' => $cadastradas . ($cadastradas === 1 ? ' cadastrada' : ' cadastradas'),
-                    'complemento' => null,
                     'conteudo' => $campos,
                 ]);
             }
             if ($adicionar !== null) {
-                $novo = $camposDoNovo('Financeiro.campos_conta_fixa', $adicionar['campos'] + ['enderecoDoTipo' => $abertura . '/6', 'ancora' => '#adicionar']);
+                $novo = $camposDoNovo('Financeiro.campos/campos_conta_fixa', $adicionar['campos'] + ['enderecoDoTipo' => $abertura . '/6', 'ancora' => '#adicionar']);
                 $campos .= $blocoDeAdicionar($recorrencias === [] ? 'Adicionar uma conta fixa' : 'Adicionar outra conta fixa', $novo, false);
             }
             ?>
@@ -493,11 +471,11 @@ $titulos = [
 
         <?php elseif ($passo === 7) : ?>
             <?php if ($travada) : ?>
-                <p class="abertura__texto">Os tetos mudam a qualquer hora, sem reabrir a Abertura: <a href="<?= h($this->Url->build('/pessoal/orcamento/tetos')) ?>">Definir tetos, no Orçamento</a>.</p>
+                <p class="abertura__texto">Os tetos mudam a qualquer hora, sem reabrir a Abertura: <a href="<?= $this->Url->build('/pessoal/orcamento/tetos') ?>">Definir tetos, no Orçamento</a>.</p>
             <?php else : ?>
                 <p class="abertura__texto">Um limite seu para a fatura do cartão e para cada categoria. É opcional: preencha só o que quer acompanhar. Se não quer agora, é só salvar e continuar.</p>
                 <p class="abertura__nota">Teto não bloqueia nada nem muda o disponível: o Orçamento mostra quanto dele você já usou no mês. Dá para mudar lá quando quiser.</p>
-                <?= $formulario('<div class="tetos">' . $this->element('campos_tetos', ['tetos' => $tetos]) . '</div>') ?>
+                <?= $formulario('<div class="tetos">' . $this->element('campos/campos_tetos', ['tetos' => $tetos]) . '</div>') ?>
             <?php endif; ?>
 
         <?php else : ?>
@@ -517,7 +495,7 @@ $titulos = [
                         <?php endif; ?>
                         <div class="abertura__total"><dt>Disponível para gastar</dt><dd><?= h($moeda($paraGastar['livre'])) ?></dd></div>
                     </dl>
-                    <p class="abertura__nota">Tem reserva no meio desse dinheiro? Cadastre no <a href="<?= h($this->Url->build($abertura . '/5')) ?>">passo 5</a> e diga em qual conta ela está: ela sai do disponível.</p>
+                    <p class="abertura__nota">Tem reserva no meio desse dinheiro? Cadastre no <a href="<?= $this->Url->build($abertura . '/5') ?>">passo 5</a> e diga em qual conta ela está: ela sai do disponível.</p>
                 </section>
             <?php endif; ?>
             <?php if ($avisos !== []) : ?>
@@ -533,8 +511,8 @@ $titulos = [
             <?php endif; ?>
             <?php if (!$travada) : ?>
                 <div class="abertura__acoes">
-                    <?= $botao(['texto' => 'Continuar depois', 'variacao' => 'secundario', 'url' => '/pessoal']) ?>
-                    <?= $botao(['texto' => 'Começar a usar', 'icone' => 'flag', 'atributos' => [
+                    <?= $this->element('botao', ['texto' => 'Continuar depois', 'variacao' => 'secundario', 'url' => '/pessoal']) ?>
+                    <?= $this->element('botao', ['texto' => 'Começar a usar', 'icone' => 'flag', 'atributos' => [
                         'aria-haspopup' => 'dialog',
                         'x-data' => 'modal',
                         'data-modal' => 'confirmar-comeco',
@@ -544,8 +522,8 @@ $titulos = [
                 <?php
                 $confirmar = '<p class="modal__texto">Patrimônio inicial de ' . h($moeda($posicao['patrimonio'])) . '. Depois de começar, os valores de 31/12/2026 só mudam se você reabrir a Abertura.</p>'
                     . $this->Form->create(null, ['url' => $abertura . '/8', 'class' => 'modal__acoes'])
-                    . $botao(['texto' => 'Cancelar', 'variacao' => 'secundario', 'atributos' => ['x-on:click' => 'fechar', 'autofocus' => 'autofocus']])
-                    . $botao(['texto' => 'Começar', 'tipo' => 'submit'])
+                    . $this->element('botao', ['texto' => 'Cancelar', 'variacao' => 'secundario', 'atributos' => ['x-on:click' => 'fechar', 'autofocus' => 'autofocus']])
+                    . $this->element('botao', ['texto' => 'Começar', 'tipo' => 'submit'])
                     . $this->Form->end();
                 ?>
                 <?= $this->element('modal', ['id' => 'confirmar-comeco', 'titulo' => 'Começar a usar?', 'conteudo' => $confirmar, 'vidro' => false]) ?>
@@ -579,7 +557,7 @@ $titulos = [
                             <?= $estado === 'feito' ? $this->element('icone', ['nome' => 'check', 'preenchido' => false]) : $numero ?>
                         </span>
                         <span class="passos__texto">
-                            <a class="passos__titulo" href="<?= h($this->Url->build($abertura . '/' . $numero)) ?>"><?= h($item['titulo']) ?></a>
+                            <a class="passos__titulo" href="<?= $this->Url->build($abertura . '/' . $numero) ?>"><?= h($item['titulo']) ?></a>
                             <span class="passos__descricao"><?= h($item['descricao']) ?></span>
                         </span>
                     </li>

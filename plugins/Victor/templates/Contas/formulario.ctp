@@ -13,16 +13,6 @@
  * @var array<int, string> $guardaDinheiro Bancos e carteira ativos do perfil.
  */
 $lista = '/pessoal/contas-bancarias';
-$botao = fn(array $dados): string => $this->element('botao', $dados + [
-    'variacao' => 'principal',
-    'icone' => null,
-    'imagem' => null,
-    'tipo' => 'button',
-    'url' => null,
-    'desativado' => false,
-    'carregando' => false,
-    'atributos' => [],
-]);
 $nova = $conta->isNew();
 
 $campos = $this->Form->create($conta, [
@@ -30,25 +20,25 @@ $campos = $this->Form->create($conta, [
     'class' => 'formulario',
     'novalidate' => true,
 ])
-    . $this->element('campos_conta', compact('conta', 'tipos', 'bancos', 'guardaDinheiro'))
+    . $this->element('campos/campos_conta', compact('conta', 'tipos', 'bancos', 'guardaDinheiro'))
     . '<div class="formulario__acoes">'
-    . $botao(['texto' => $nova ? 'Cadastrar conta' : 'Salvar', 'tipo' => 'submit'])
-    . $botao(['texto' => 'Cancelar', 'variacao' => 'secundario', 'url' => $lista])
+    . $this->element('botao', ['texto' => $nova ? 'Cadastrar conta' : 'Salvar', 'tipo' => 'submit'])
+    . $this->element('botao', ['texto' => 'Cancelar', 'variacao' => 'secundario', 'url' => $lista])
     . '</div>'
     . $this->Form->end();
 ?>
 <div class="contas-formulario">
-    <?= $this->element('secao', ['id' => 'dados-da-conta', 'titulo' => 'Dados da conta', 'conteudo' => $campos, 'complemento' => null, 'descricao' => null]) ?>
+    <?= $this->element('secao', ['id' => 'dados-da-conta', 'titulo' => 'Dados da conta', 'conteudo' => $campos]) ?>
 
     <?php if ($nova) : ?>
         <?php
         $outros = '<div class="formulario"><p class="formulario__ajuda">Cartão de crédito não guarda dinheiro: mostra o que você deve na fatura. Investimento é o dinheiro aplicado, como CDB, porquinho e ações. Cada um tem o cadastro dele.</p>'
             . '<div class="formulario__acoes">'
-            . $botao(['texto' => 'Cadastrar cartão', 'variacao' => 'secundario', 'icone' => 'credit-card', 'url' => '/pessoal/cartoes/novo'])
-            . $botao(['texto' => 'Cadastrar investimento', 'variacao' => 'secundario', 'icone' => 'trend-up', 'url' => '/pessoal/investimentos/novo'])
+            . $this->element('botao', ['texto' => 'Cadastrar cartão', 'variacao' => 'secundario', 'icone' => 'credit-card', 'url' => '/pessoal/cartoes/novo'])
+            . $this->element('botao', ['texto' => 'Cadastrar investimento', 'variacao' => 'secundario', 'icone' => 'trend-up', 'url' => '/pessoal/investimentos/novo'])
             . '</div></div>';
         ?>
-        <?= $this->element('secao', ['id' => 'outros-cadastros', 'titulo' => 'É cartão ou investimento?', 'conteudo' => $outros, 'complemento' => null, 'descricao' => null]) ?>
+        <?= $this->element('secao', ['id' => 'outros-cadastros', 'titulo' => 'É cartão ou investimento?', 'conteudo' => $outros]) ?>
     <?php else : ?>
         <?php
         $endereco = "$lista/{$conta->id}";
@@ -60,9 +50,9 @@ $campos = $this->Form->create($conta, [
             . '</p>'
             . '<div class="formulario__acoes">'
             . $this->Form->create(null, ['url' => $endereco . ($arquivada ? '/reativar' : '/arquivar')])
-            . $botao(['texto' => $arquivada ? 'Reativar conta' : 'Arquivar conta', 'variacao' => 'secundario', 'tipo' => 'submit'])
+            . $this->element('botao', ['texto' => $arquivada ? 'Reativar conta' : 'Arquivar conta', 'variacao' => 'secundario', 'tipo' => 'submit'])
             . $this->Form->end()
-            . $botao([
+            . $this->element('botao', [
                 'texto' => 'Apagar conta',
                 'variacao' => 'perigo',
                 'atributos' => [
@@ -77,15 +67,15 @@ $campos = $this->Form->create($conta, [
         // O foco abre no Cancelar: apagar não deve ser o caminho de um Enter distraído.
         $confirmar = '<p class="modal__texto">A conta ' . h($conta->nome) . ' sai do sistema. Com movimentação, ela não é apagada: arquive.</p>'
             . $this->Form->create(null, ['url' => $endereco . '/apagar', 'class' => 'modal__acoes'])
-            . $botao([
+            . $this->element('botao', [
                 'texto' => 'Cancelar',
                 'variacao' => 'secundario',
                 'atributos' => ['x-on:click' => 'fechar', 'autofocus' => 'autofocus'],
             ])
-            . $botao(['texto' => 'Apagar', 'variacao' => 'perigo', 'tipo' => 'submit'])
+            . $this->element('botao', ['texto' => 'Apagar', 'variacao' => 'perigo', 'tipo' => 'submit'])
             . $this->Form->end();
         ?>
-        <?= $this->element('secao', ['id' => 'arquivar-ou-apagar', 'titulo' => 'Arquivar ou apagar', 'conteudo' => $guardar, 'complemento' => null, 'descricao' => null]) ?>
+        <?= $this->element('secao', ['id' => 'arquivar-ou-apagar', 'titulo' => 'Arquivar ou apagar', 'conteudo' => $guardar]) ?>
         <?= $this->element('modal', ['id' => 'confirmar-apagar-conta', 'titulo' => 'Apagar a conta?', 'conteudo' => $confirmar, 'vidro' => false]) ?>
     <?php endif; ?>
 </div>

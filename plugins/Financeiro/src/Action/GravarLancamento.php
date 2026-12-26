@@ -113,6 +113,26 @@ final class GravarLancamento
     }
 
     /**
+     * Grava um lançamento novo com o que veio do formulário e as linhas já montadas.
+     *
+     * @param array<string, mixed> $dados chave_envio, data, descricao e valor_centavos.
+     * @param array<int, array<string, mixed>> $linhas
+     * @throws \Financeiro\Action\Exception\LancamentoRecusadoException
+     * @throws \Financeiro\Action\Exception\EnvioRepetidoException
+     */
+    public function criarCom(TipoLancamento $tipo, array $dados, array $linhas): Lancamento
+    {
+        return $this->criar([
+            'chave_envio' => $dados['chave_envio'],
+            'tipo' => $tipo->value,
+            'data' => $dados['data'],
+            'descricao' => $dados['descricao'],
+            'valor_total_centavos' => $dados['valor_centavos'],
+            'linhas' => $linhas,
+        ]);
+    }
+
+    /**
      * Grava um lançamento novo com as linhas.
      *
      * @param array<string, mixed> $dados

@@ -5,7 +5,7 @@
  * @var \App\View\AppView $this
  */
 ?>
-<?= $this->element('Financeiro.lista_menu', ['itens' => [
+<?= $this->element('Financeiro.navegacao/lista_menu', ['itens' => [
     ['texto' => 'Faturas', 'icone' => 'invoice', 'url' => '/vr/faturas'],
     ['texto' => 'Relatórios', 'icone' => 'chart-bar', 'url' => '/vr/relatorios'],
     ['texto' => 'Configurações', 'icone' => 'gear', 'url' => '/vr/configuracoes'],

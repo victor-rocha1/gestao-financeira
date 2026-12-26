@@ -281,16 +281,10 @@ final class EditarCompraNoCartao
      */
     private function linhas(Cartao $cartao, Date $data, int $categoriaId, array $valores, array $meses, bool $parcelado, ?array $dela): array
     {
-        $faturas = $this->fetchTable('Financeiro.Faturas');
-        $linhas = LancarCompraNoCartao::linhasDaCategoria($categoriaId, $data, $valores, $dela['valor'] ?? 0, $parcelado);
-        foreach ($valores as $indice => $valor) {
-            $linhas[] = [
-                'conta_id' => $cartao->conta_id,
-                'valor_centavos' => -$valor,
-                'fatura_id' => $faturas->garantir($cartao, $meses[$indice])->id,
-                'parcela' => $parcelado ? $indice + 1 : null,
-            ];
-        }
+        $linhas = [
+            ...LancarCompraNoCartao::linhasDaCategoria($categoriaId, $data, $valores, $dela['valor'] ?? 0, $parcelado),
+            ...LancarCompraNoCartao::linhasDasFaturas($cartao, $valores, $meses, $parcelado),
+        ];
         if ($dela !== null && $dela['valor'] > 0) {
             $linhas[] = ['conta_id' => $dela['conta_id'], 'valor_centavos' => $dela['valor']];
         }

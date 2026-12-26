@@ -52,7 +52,7 @@ class NavegacaoSuaveTest extends TestCase
     {
         $this->assertMatchesRegularExpression(
             "#'/configuracoes/copia', 'data-recarregar' => #",
-            $this->ler('plugins/Financeiro/templates/element/configuracoes.ctp'),
+            $this->ler('plugins/Financeiro/templates/element/configuracoes/configuracoes.ctp'),
         );
     }
 }

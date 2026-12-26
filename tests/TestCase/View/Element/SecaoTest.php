@@ -27,7 +27,7 @@ class SecaoTest extends TestCase
      */
     private function regra(string $seletor, string $css): array
     {
-        $this->assertSame(1, preg_match('/(?:^|\}|\*\/)\s*' . preg_quote($seletor, '/') . '\s*\{([^}]*)\}/', $css, $achado), "Falta a regra $seletor");
+        $this->assertSame(1, preg_match('/(?:^|\}|\*\/)\s*' . preg_quote($seletor, '/') . '\s*(?:,[^{}]*)?\{([^}]*)\}/', $css, $achado), "Falta a regra $seletor");
         preg_match_all('/([a-z-]+)\s*:\s*([^;]+);/', $achado[1], $partes, PREG_SET_ORDER);
 
         return array_column(array_map(fn(array $p): array => [$p[1], trim($p[2])], $partes), 1, 0);

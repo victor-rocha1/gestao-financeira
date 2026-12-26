@@ -143,10 +143,10 @@ class OrcamentoDoMesTest extends TestCase
 
         $this->assertSame([5000, 20000, 25, 'Transporte', false], [$item['gasto'], $item['limite'], $item['porcentagem'], $item['principal'], $item['jaContada']]);
         $this->assertSame([104910 + 5000, 169000 + 20000], [$orcamento['total']['gasto'], $orcamento['total']['limite']]);
-        // O resto da principal continua sem limite, sem repetir o da subcategoria.
+        // A principal sem teto aparece com o gasto inteiro, o mesmo do Relatório.
         $this->assertSame(
-            [['Outros', 2500, []], ['Transporte', 1500, ['Gasolina']]],
-            array_map(fn(array $um): array => [$um['categoria']->nome, $um['gasto'], $um['menos']], $orcamento['semLimite']),
+            [['Transporte', 6500], ['Outros', 2500]],
+            array_map(fn(array $um): array => [$um['categoria']->nome, $um['gasto']], $orcamento['semLimite']),
         );
     }
 
@@ -233,7 +233,7 @@ class OrcamentoDoMesTest extends TestCase
         $this->assertNotContains('Seguro', $nomes);
         $this->assertNotContains('Transporte', $nomes);
         $sem = array_column(array_map(fn(array $um): array => ['nome' => $um['categoria']->nome] + $um, $orcamento['semLimite']), null, 'nome');
-        $this->assertSame([1500, ['Gasolina', 'Seguro']], [$sem['Transporte']['gasto'], $sem['Transporte']['menos']]);
+        $this->assertSame(31500, $sem['Transporte']['gasto']);
         // Antes de a conta fixa começar, os tetos valiam.
         $this->conexao->update('orcamentos', ['a_partir_de' => '2027-04-01'], ['categoria_id' => $seguro]);
         $abril = array_map(fn(array $um): string => $um['categoria']->nome, $this->ler('2027-04-01')['itens']);

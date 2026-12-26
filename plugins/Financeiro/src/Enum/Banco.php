@@ -36,6 +36,18 @@ enum Banco: string
     }
 
     /**
+     * A imagem do cartão do banco, a partir do webroot (Financeiro.arte_cartao). Outro banco: nenhuma.
+     */
+    public static function imagem(?string $banco): ?string
+    {
+        return match (self::tryFrom((string)$banco)) {
+            self::Inter => 'img/cartoes/inter.webp',
+            self::Bradesco => 'img/cartoes/bradesco.webp',
+            null => null,
+        };
+    }
+
+    /**
      * O banco que o nome de uma conta ou de um cartão diz ("Cartão do Inter"), pela palavra
      * inteira. Nulo quando não diz nenhum ou diz mais de um.
      */

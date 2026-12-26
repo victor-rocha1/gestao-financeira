@@ -5,6 +5,7 @@ namespace App\Test\TestCase\View\Helper;
 
 use App\View\AppView;
 use App\View\Helper\FormHelper;
+use Cake\Form\Form;
 use Cake\Http\ServerRequest;
 use Cake\ORM\Entity;
 use Cake\TestSuite\TestCase;
@@ -24,5 +25,15 @@ class FormHelperTest extends TestCase
             $this->assertStringContainsString('method="post"', $html);
             $this->assertStringNotContainsString('_method', $html);
         }
+    }
+
+    public function testPrimeiroErroDoCampo(): void
+    {
+        $form = new Form();
+        $form->setErrors(['valor' => ['vazio' => 'Diga o valor.', 'outro' => 'Outro.']]);
+        $view = new AppView();
+
+        $this->assertSame('Diga o valor.', $view->Form->primeiroErro($form, 'valor'));
+        $this->assertNull($view->Form->primeiroErro($form, 'data'));
     }
 }

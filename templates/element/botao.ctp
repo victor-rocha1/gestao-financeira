@@ -43,7 +43,7 @@ $extras = $this->Html->templater()->formatAttributes(
 );
 ?>
 <?php if (!empty($url)) : ?>
-<a class="<?= $classe ?>"<?= $extras ?><?= $desativado ? ' aria-disabled="true" tabindex="-1"' : ' href="' . h($this->Url->build($url)) . '"' ?>><?= $conteudo ?></a>
+<a class="<?= $classe ?>"<?= $extras ?><?= $desativado ? ' aria-disabled="true" tabindex="-1"' : ' href="' . $this->Url->build($url) . '"' ?>><?= $conteudo ?></a>
 <?php else : ?>
 <button type="<?= $tipo ?>" class="<?= $classe ?>"<?= $extras ?><?= $desativado ? ' disabled' : '' ?><?= $carregando ? ' aria-busy="true"' : '' ?>><?= $conteudo ?></button>
 <?php endif; ?>

@@ -60,8 +60,7 @@ class SaldoInicialController extends AppController
                     $this->Flash->erro($recusado->getMessage());
                 }
             } else {
-                $quantos = count($erros);
-                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $quantos, $quantos === 1 ? 'campo' : 'campos'));
+                $this->avisarErros(count($erros));
             }
         }
         $this->set([
@@ -97,7 +96,7 @@ class SaldoInicialController extends AppController
             $novo = $this->centavos($texto);
             if ($novo === null) {
                 $erros['saldo'] = self::ERRO;
-                $this->Flash->erro('Não foi salvo. Confira 1 campo.');
+                $this->avisarErros(1);
             } else {
                 try {
                     $gravar->corrigir($novo, 'Conta da ' . $empresa);

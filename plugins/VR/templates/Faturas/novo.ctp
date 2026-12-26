@@ -5,4 +5,4 @@
  * @var \App\View\AppView $this
  */
 ?>
-<?= $this->element('Financeiro.formulario_cartao', ['lista' => '/vr/faturas', 'comMeta' => false]) ?>
+<?= $this->element('Financeiro.formularios/formulario_cartao', ['lista' => '/vr/faturas', 'comMeta' => false]) ?>

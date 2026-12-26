@@ -34,18 +34,8 @@ $quando = function (array $item) use ($hoje, $dia): string {
         default => $dia($item['vence_em']),
     };
 };
-$linha = fn(array $dados): string => $this->element('linha', $dados + [
-    'descricao' => null,
-    'icone' => null,
-    'cor' => 'principal',
-    'valor' => null,
-    'complemento' => null,
-    'url' => null,
-    'tipo' => null,
-    'atributos' => [],
-]);
 $enderecoDaFatura = fn(array $item): string => '/pessoal/cartoes/' . $item['cartao_id'] . '/faturas/' . $item['competencia']->format('Y-m');
-$grupo = function (string $id, string $titulo, string $chave) use ($grupos, $linha, $quando, $moeda, $hoje, $enderecoDaFatura): string {
+$grupo = function (string $id, string $titulo, string $chave) use ($grupos, $quando, $moeda, $hoje, $enderecoDaFatura): string {
     if ($grupos[$chave] === []) {
         return '';
     }
@@ -53,7 +43,7 @@ $grupo = function (string $id, string $titulo, string $chave) use ($grupos, $lin
     foreach ($grupos[$chave] as $item) {
         // A fatura do cartão leva ao pagar da própria fatura.
         $fatura = isset($item['cartao_id']);
-        $itens .= $linha([
+        $itens .= $this->element('linha', [
             'titulo' => $item['nome'],
             'descricao' => $quando($item),
             'icone' => $chave === 'atrasadas' ? 'warning-circle' : ($fatura || ($item['no_cartao'] ?? null) !== null ? 'credit-card' : 'calendar-blank'),
@@ -69,8 +59,6 @@ $grupo = function (string $id, string $titulo, string $chave) use ($grupos, $lin
         'id' => $id,
         'titulo' => $titulo . ', ' . $moeda($grupos['totais'][$chave]),
         'conteudo' => $itens,
-        'complemento' => null,
-        'descricao' => null,
     ]);
 };
 // "Falta pagar no mês": as contas e cada fatura (Figma: Co-contas-a-pagar).
@@ -84,7 +72,7 @@ if ($grupos['falta']['faturas'] !== []) {
 }
 ?>
 <div class="pagamentos">
-    <?= $this->element('abas_contas_a_pagar', ['nasRecorrentes' => false]) ?>
+    <?= $this->element('navegacao/abas_contas_a_pagar', ['nasRecorrentes' => false]) ?>
 
     <?php if ($grupos['falta']['total'] === 0) : ?>
         <?= $this->element('estado_vazio', [
@@ -94,12 +82,6 @@ if ($grupos['falta']['faturas'] !== []) {
                 'texto' => 'Nova conta',
                 'icone' => 'plus',
                 'url' => '/pessoal/contas-a-pagar/nova',
-                'variacao' => 'principal',
-                'imagem' => null,
-                'tipo' => 'button',
-                'desativado' => false,
-                'carregando' => false,
-                'atributos' => [],
             ]),
         ]) ?>
     <?php else : ?>
@@ -115,7 +97,6 @@ if ($grupos['falta']['faturas'] !== []) {
                 . '<p class="pagamentos__ajuda">Tudo isso já está descontado do disponível no Início.</p>',
             'complemento' => '<span class="pagamentos__atalhos"><a class="botao botao--discreto" href="/pessoal/contas-a-pagar/nova">Nova conta</a>'
                 . '<a class="botao botao--discreto" href="/pessoal/contas-fixas">Contas fixas</a></span>',
-            'descricao' => null,
         ]) ?>
     <?php endif; ?>
 
@@ -123,7 +104,7 @@ if ($grupos['falta']['faturas'] !== []) {
         <?php
         $proximas = '';
         foreach ($grupos['proximas_faturas'] as $item) {
-            $proximas .= $linha([
+            $proximas .= $this->element('linha', [
                 'titulo' => $item['nome'],
                 'descricao' => 'Vence em ' . $dia($item['vence_em']) . ($item['situacao'] === 'aberta' ? ', ainda recebe compras' : ', já fechou'),
                 'icone' => 'credit-card',
@@ -135,7 +116,6 @@ if ($grupos['falta']['faturas'] !== []) {
             'id' => 'proxima-fatura',
             'titulo' => (count($grupos['proximas_faturas']) === 1 ? 'Próxima fatura, ' : 'Próximas faturas, ') . $moeda(array_sum(array_column($grupos['proximas_faturas'], 'valor'))),
             'conteudo' => $proximas,
-            'complemento' => null,
             'descricao' => 'Não vence neste mês, mas já está descontada do disponível no Início.',
         ]);
         ?>
@@ -149,7 +129,7 @@ if ($grupos['falta']['faturas'] !== []) {
         <?php
         $pagas = '';
         foreach ($itensPagos as $item) {
-            $pagas .= $linha([
+            $pagas .= $this->element('linha', [
                 'titulo' => $item['nome'],
                 'descricao' => 'Paga em ' . $dia($item['pago_em']),
                 'icone' => 'check-circle',
@@ -166,11 +146,9 @@ if ($grupos['falta']['faturas'] !== []) {
             'id' => 'pagas',
             'titulo' => 'Pagas, ' . $moeda(array_sum(array_column($itensPagos, 'valor'))),
             'conteudo' => $pagas,
-            'complemento' => null,
-            'descricao' => null,
         ]);
         ?>
     <?php endif; ?>
 </div>
 
-<?= $pagando === null ? '' : $this->element('Financeiro.confirmar_pagamento', ['lista' => '/pessoal/contas-a-pagar', 'livre' => 'O seu disponível no Início não muda.']) ?>
+<?= $pagando === null ? '' : $this->element('Financeiro.formularios/confirmar_pagamento', ['lista' => '/pessoal/contas-a-pagar', 'livre' => 'O seu disponível no Início não muda.']) ?>

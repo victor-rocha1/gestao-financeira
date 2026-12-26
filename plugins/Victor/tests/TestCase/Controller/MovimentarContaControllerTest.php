@@ -140,6 +140,30 @@ class MovimentarContaControllerTest extends TestCase
         $this->assertSame(['Saiu de'], $this->textos($this->pagina(), "//label[@for='conta-id']"));
     }
 
+    public function testVindoDoExtratoAContaJaVemEscolhidaEmTodasAsAbas(): void
+    {
+        $id = $this->id('bradesco');
+        foreach (['transferir' => 'origem_id', 'entrada' => 'conta_id', 'retirada' => 'conta_id', 'ajustar' => 'conta_id'] as $aba => $campo) {
+            $this->get(self::ENDERECO . "/$aba?conta=$id");
+            $this->assertSame($id, $this->nos($this->pagina(), "//select[@name='$campo']/option[@selected]")[0]->getAttribute('value'), $aba);
+            $this->assertCount(4, $this->nos($this->pagina(), "//nav[contains(@class,'abas')]/a[contains(@href,'?conta=$id')]"), $aba);
+        }
+
+        $this->get(self::ENDERECO . '/retirada?conta[]=1');
+        $this->assertResponseOk();
+    }
+
+    public function testRetiradaSemCarteiraDizComoTerUma(): void
+    {
+        $aviso = "//fieldset//a[@href='/pessoal/contas-bancarias/nova']";
+        $this->get(self::ENDERECO . '/retirada');
+        $this->assertCount(0, $this->nos($this->pagina(), $aviso));
+
+        $this->conexao->update('contas', ['arquivada_em' => '2027-05-01 00:00:00'], ['id' => $this->id('carteira')]);
+        $this->get(self::ENDERECO . '/retirada');
+        $this->assertCount(1, $this->nos($this->pagina(), $aviso));
+    }
+
     public function testTransferirSalvaAsDuasPontasEAvisaComDesfazer(): void
     {
         $this->post(self::ENDERECO, $this->envio(['valor' => '500,00', 'origem_id' => $this->id('inter'), 'destino_id' => $this->id('carteira')]));

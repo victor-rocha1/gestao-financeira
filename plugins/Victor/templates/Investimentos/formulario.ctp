@@ -19,27 +19,8 @@
  * @var bool $parteTravada A aplicação já tem registros: a parte não muda mais.
  * @var array<int, string> $contasOrigem Bancos e carteira ativos do perfil.
  */
-use Cake\I18n\Date;
-use Financeiro\Action\GravarLancamento;
 
 $lista = '/pessoal/investimentos';
-$botao = fn(array $dados): string => $this->element('botao', $dados + [
-    'variacao' => 'principal',
-    'icone' => null,
-    'imagem' => null,
-    'tipo' => 'button',
-    'url' => null,
-    'desativado' => false,
-    'carregando' => false,
-    'atributos' => [],
-]);
-$secao = fn(string $id, string $titulo, string $conteudo): string => $this->element('secao', [
-    'id' => $id,
-    'titulo' => $titulo,
-    'conteudo' => $conteudo,
-    'complemento' => null,
-    'descricao' => null,
-]);
 $novo = $investimento->isNew();
 
 $campos = $this->Form->create($investimento, [
@@ -48,7 +29,7 @@ $campos = $this->Form->create($investimento, [
     'novalidate' => true,
 ])
     . ($chave !== null ? $this->Form->hidden('chave_envio', ['value' => $chave]) : '')
-    . $this->element('campos_investimento', compact('investimento', 'bancos', 'tipos', 'resgates', 'objetivos', 'pessoas', 'umaPessoa', 'parteTravada'));
+    . $this->element('campos/campos_investimento', compact('investimento', 'bancos', 'tipos', 'resgates', 'objetivos', 'pessoas', 'umaPessoa', 'parteTravada'));
 
 if ($novo) {
     $campos .= $this->Form->control('valor', [
@@ -67,13 +48,7 @@ if ($novo) {
             'empty' => 'Escolha a conta',
             'required' => false,
         ])
-        . $this->Form->control('data', [
-            'type' => 'date',
-            'label' => 'Aplicado em',
-            'max' => $hoje->format('Y-m-d'),
-            'min' => (new Date(GravarLancamento::INICIO))->format('Y-m-d'),
-            'required' => false,
-        ])
+        . $this->element('Financeiro.campos/campo_data', ['hoje' => $hoje, 'rotulo' => 'Aplicado em'])
         . '</div>'
         . '<p class="formulario__ajuda">O dinheiro sai da conta escolhida e entra no investimento. Deixe o valor vazio se a aplicação é de antes de 2027: ela entra pela Abertura.</p>';
 } else {
@@ -81,13 +56,13 @@ if ($novo) {
 }
 
 $campos .= '<div class="formulario__acoes">'
-    . $botao(['texto' => $novo ? 'Cadastrar investimento' : 'Salvar', 'tipo' => 'submit'])
-    . $botao(['texto' => 'Cancelar', 'variacao' => 'secundario', 'url' => $lista])
+    . $this->element('botao', ['texto' => $novo ? 'Cadastrar investimento' : 'Salvar', 'tipo' => 'submit'])
+    . $this->element('botao', ['texto' => 'Cancelar', 'variacao' => 'secundario', 'url' => $lista])
     . '</div>'
     . $this->Form->end();
 ?>
 <div class="contas-formulario">
-    <?= $secao('dados-do-investimento', 'Dados do investimento', $campos) ?>
+    <?= $this->element('secao', ['id' => 'dados-do-investimento', 'titulo' => 'Dados do investimento', 'conteudo' => $campos]) ?>
 
     <?php if (!$novo) : ?>
         <?php
@@ -99,13 +74,13 @@ $campos .= '<div class="formulario__acoes">'
                 : 'Arquivar tira das listas o investimento sem saldo e guarda os registros dele.')
             . '</p>'
             . $this->Form->create(null, ['url' => "$endereco/" . ($arquivado ? 'reativar' : 'arquivar'), 'class' => 'formulario__acoes'])
-            . $botao(['texto' => $arquivado ? 'Reativar investimento' : 'Arquivar investimento', 'variacao' => 'secundario', 'tipo' => 'submit'])
+            . $this->element('botao', ['texto' => $arquivado ? 'Reativar investimento' : 'Arquivar investimento', 'variacao' => 'secundario', 'tipo' => 'submit'])
             . $this->Form->end()
             . '</div>';
 
         $excluir = '<div class="formulario"><p class="formulario__ajuda">Excluir tira o investimento e os registros dele, e o dinheiro volta às contas de onde saiu.</p>'
             . '<div class="formulario__acoes">'
-            . $botao([
+            . $this->element('botao', [
                 'texto' => 'Excluir investimento',
                 'variacao' => 'perigo',
                 'icone' => 'trash',
@@ -125,16 +100,16 @@ $campos .= '<div class="formulario__acoes">'
             'texto' => 'As aplicações, os resgates e os rendimentos dele deixam de contar. Dá para desfazer logo depois.',
         ])
             . $this->Form->create(null, ['url' => "$endereco/excluir", 'class' => 'modal__acoes'])
-            . $botao([
+            . $this->element('botao', [
                 'texto' => 'Manter investimento',
                 'variacao' => 'secundario',
                 'atributos' => ['x-on:click' => 'fechar', 'autofocus' => 'autofocus'],
             ])
-            . $botao(['texto' => 'Excluir investimento', 'variacao' => 'perigo', 'tipo' => 'submit'])
+            . $this->element('botao', ['texto' => 'Excluir investimento', 'variacao' => 'perigo', 'tipo' => 'submit'])
             . $this->Form->end();
         ?>
-        <?= $secao('arquivar', 'Arquivar', $guardar) ?>
-        <?= $secao('excluir', 'Excluir', $excluir) ?>
+        <?= $this->element('secao', ['id' => 'arquivar', 'titulo' => 'Arquivar', 'conteudo' => $guardar]) ?>
+        <?= $this->element('secao', ['id' => 'excluir', 'titulo' => 'Excluir', 'conteudo' => $excluir]) ?>
         <?= $this->element('modal', [
             'id' => 'confirmar-excluir',
             'titulo' => 'Excluir este investimento?',

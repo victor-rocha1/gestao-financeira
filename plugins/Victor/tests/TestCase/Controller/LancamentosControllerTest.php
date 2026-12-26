@@ -115,6 +115,24 @@ class LancamentosControllerTest extends TestCase
         $this->assertMatchesRegularExpression('/^[0-9a-f-]{36}$/', $chave);
     }
 
+    public function testAbasLevamAoFormularioDeCadaSituacao(): void
+    {
+        $this->get(self::ENDERECO);
+
+        $abas = $this->nos($this->pagina(), "//form[contains(@class,'lancar')]/nav[contains(@class,'abas')]/a");
+        $this->assertSame(
+            [
+                'Despesa' => '/pessoal/lancar',
+                'Entrada' => '/pessoal/contas-bancarias/movimentar/entrada',
+                'Retirada' => '/pessoal/contas-bancarias/movimentar/retirada',
+                'Transferir' => '/pessoal/contas-bancarias/movimentar/transferir',
+            ],
+            array_combine(array_map(fn($no): string => $no->getAttribute('aria-label'), $abas), array_map(fn($no): string => $no->getAttribute('href'), $abas)),
+        );
+        $this->assertSame('page', $abas[0]->getAttribute('aria-current'));
+        $this->assertFalse($abas[2]->hasAttribute('aria-current'));
+    }
+
     public function testAtalhosEEscolhaDaCategoria(): void
     {
         $this->gastar('acai');
@@ -243,7 +261,7 @@ class LancamentosControllerTest extends TestCase
         $this->assertResponseOk();
         // O Início fica por baixo, com o título e o menu dele; o formulário vai na gaveta.
         $this->assertSame(['Maio de 2027'], $this->textos($html, '//h1'));
-        $this->assertSame(['Início'], array_values(array_unique($this->textos($html, "//*[@aria-current='page']"))));
+        $this->assertSame(['Início', 'Despesa'], array_values(array_unique($this->textos($html, "//*[@aria-current='page']"))));
         $this->assertStringContainsString('Disponível para usar em maio', $html);
         $this->assertSame(['Lançar despesa'], $this->textos($html, "//dialog[@id='lancar']//h2[@class='gaveta__titulo']"));
         $this->assertCount(1, $this->nos($html, "//dialog[@id='lancar']//form[@action='/pessoal/lancar']"));
@@ -410,7 +428,7 @@ class LancamentosControllerTest extends TestCase
     {
         $this->get(self::ENDERECO);
 
-        $this->assertCount(0, $this->nos($this->pagina(), "//*[@aria-current='page']"));
+        $this->assertCount(0, $this->nos($this->pagina(), "//*[@aria-current='page'][not(ancestor::form)]"));
     }
 
     /**

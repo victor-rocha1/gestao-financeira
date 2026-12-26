@@ -382,13 +382,6 @@ final class AplicarOuResgatar
             $linhas[] = ['conta_id' => $investimento->pessoa_conta_id, 'valor_centavos' => -$dela, 'guardado_em_conta_id' => $investimento->conta_id];
         }
 
-        return $this->gravar->criar([
-            'chave_envio' => $dados['chave_envio'],
-            'tipo' => $tipo->value,
-            'data' => $dados['data'],
-            'descricao' => $dados['descricao'],
-            'valor_total_centavos' => $dados['valor_centavos'],
-            'linhas' => $linhas,
-        ]);
+        return $this->gravar->criarCom($tipo, $dados, $linhas);
     }
 }

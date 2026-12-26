@@ -29,7 +29,7 @@ class ListaMenuTest extends TestCase
      */
     private function lista(array $itens): string
     {
-        return (new AppView())->element('Financeiro.lista_menu', ['itens' => $itens]);
+        return (new AppView())->element('Financeiro.navegacao/lista_menu', ['itens' => $itens]);
     }
 
     public function testLinhasNaOrdemComLinkIconeESeta(): void

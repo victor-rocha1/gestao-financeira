@@ -71,7 +71,7 @@ trait TelaDeContasFixas
 
                 return $this->redirect($this->enderecoDaLista());
             }
-            $this->avisarErros($recorrencia);
+            $this->avisarErrosDaConta($recorrencia);
         }
         $this->formulario($recorrencia, $tipo, 'Nova conta fixa');
 
@@ -96,7 +96,7 @@ trait TelaDeContasFixas
 
                 return $this->redirect($this->telaDeVolta($this->enderecoDaLista()));
             }
-            $this->avisarErros($recorrencia);
+            $this->avisarErrosDaConta($recorrencia);
         }
         $this->formulario($recorrencia, $tipo, 'Editar: ' . $recorrencia->get('nome'));
 
@@ -166,10 +166,10 @@ trait TelaDeContasFixas
      * @param \Financeiro\Model\Entity\Recorrencia $recorrencia
      * @return void
      */
-    private function avisarErros(Recorrencia $recorrencia): void
+    private function avisarErrosDaConta(Recorrencia $recorrencia): void
     {
         $erros = count(array_intersect_key($recorrencia->getErrors(), array_flip(['tipo', 'nome', 'valor', 'dia_vencimento', 'categoria_id', 'conta_id', 'investimento_id', 'primeiro_mes', 'ultimo_mes'])));
-        $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', max(1, $erros), $erros > 1 ? 'campos' : 'campo'));
+        $this->avisarErros(max(1, $erros));
     }
 
     private function formulario(Recorrencia $recorrencia, TipoRecorrencia $tipo, string $titulo): void

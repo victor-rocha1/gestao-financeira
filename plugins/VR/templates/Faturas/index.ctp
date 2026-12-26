@@ -12,11 +12,6 @@ $cadastrar = $this->element('botao', [
     'icone' => 'plus',
     'variacao' => 'secundario',
     'url' => '/vr/faturas/novo',
-    'imagem' => null,
-    'tipo' => 'button',
-    'desativado' => false,
-    'carregando' => false,
-    'atributos' => [],
 ]);
 ?>
 <?php if ($cartoes === []) : ?>
@@ -33,14 +28,8 @@ $cadastrar = $this->element('botao', [
             'titulo' => (string)$cartao->conta?->nome,
             'descricao' => sprintf('Fecha todo dia %d e vence todo dia %d', $cartao->dia_fechamento, $cartao->dia_vencimento),
             'icone' => 'credit-card',
-            'cor' => 'principal',
-            'valor' => null,
-            'complemento' => null,
-            'url' => null,
-            'tipo' => null,
-            'atributos' => [],
         ]);
     }
     ?>
-    <?= $this->element('secao', ['id' => 'cartoes', 'titulo' => 'Cartões', 'conteudo' => $linhas, 'complemento' => $cadastrar, 'descricao' => null]) ?>
+    <?= $this->element('secao', ['id' => 'cartoes', 'titulo' => 'Cartões', 'conteudo' => $linhas, 'complemento' => $cadastrar]) ?>
 <?php endif; ?>

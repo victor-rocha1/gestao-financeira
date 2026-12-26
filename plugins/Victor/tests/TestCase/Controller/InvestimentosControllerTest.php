@@ -132,7 +132,7 @@ class InvestimentosControllerTest extends TestCase
             ['Aplicação de exemplo Objetivo de exemplo, sai no mesmo dia R$ 500,00 + R$ 0,00'],
             $this->textos("//section[@aria-labelledby='banco-inter-titulo']//a[contains(@class,'linha')]"),
         );
-        $this->assertCount(1, $this->nos($this->pagina(), "//a[@href='/pessoal/investimentos/$id']"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//section[@aria-labelledby='banco-inter-titulo']//a[@href='/pessoal/investimentos/$id']"));
 
         // Sem objetivo, a descrição começa com maiúscula.
         $this->conexao->update('investimentos', ['objetivo_id' => null], ['id' => $id]);
@@ -182,7 +182,7 @@ class InvestimentosControllerTest extends TestCase
             'Aplicação de exemplo, sua parte 80% da aplicação R$ 416,00 + R$ 16,00',
             'Aplicação de exemplo, da sua mãe 20%, fora do seu patrimônio R$ 104,00 + R$ 4,00',
         ], $this->textos("$banco//a[contains(@class,'linha')]"));
-        $this->assertCount(1, $this->nos($this->pagina(), "$banco//*[contains(@class,'barra-dividida__parte--bradesco')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), "$banco//*[contains(@class,'barra-dividida__parte--investimento')]"));
         $this->assertCount(1, $this->nos($this->pagina(), "$banco//*[contains(@class,'barra-dividida__parte--mae')]"));
 
         $this->get(self::ENDERECO . "/$id");
@@ -337,6 +337,78 @@ class InvestimentosControllerTest extends TestCase
         ]);
     }
 
+    public function testRendimentoDoMesEDoAno(): void
+    {
+        $quadro = "//section[@aria-labelledby='rendimento-titulo']";
+        $id = $this->cadastrar(['data' => '2027-03-10']);
+        $this->rendimento($id, 800, '2027-04-30');
+        $this->rendimento($id, 1250, '2027-05-12');
+
+        // Sem escolher, o mês de hoje.
+        $this->get(self::ENDERECO);
+        $this->assertSame(['Maio', 'Ano todo'], $this->textos("$quadro//nav[contains(@class,'abas')]/a"));
+        $this->assertSame(['Maio'], $this->textos("$quadro//nav[contains(@class,'abas')]/a[@aria-current='page']"));
+        $this->assertSame(['Rendeu + R$ 12,50', 'Aplicou R$ 0,00', 'Resgatou R$ 0,00'], $this->numeros($quadro));
+        $this->assertSame(['Aplicação de exemplo Nada aplicado nem resgatado + R$ 12,50'], $this->textos("$quadro//a[contains(@class,'linha')]"));
+
+        $this->get(self::ENDERECO . '?mes=2027-04');
+        $this->assertSame(['Abril'], $this->textos("$quadro//nav[contains(@class,'abas')]/a[@aria-current='page']"));
+        $this->assertSame(['Rendeu + R$ 8,00', 'Aplicou R$ 0,00', 'Resgatou R$ 0,00'], $this->numeros($quadro));
+
+        $this->get(self::ENDERECO . '?mes=2027-03');
+        $this->assertSame(['Rendeu + R$ 0,00', 'Aplicou R$ 500,00', 'Resgatou R$ 0,00'], $this->numeros($quadro));
+
+        $this->get(self::ENDERECO . '/ano?ano=2027');
+        $this->assertResponseOk();
+        $this->assertSame(['Ano todo'], $this->textos("$quadro//nav[contains(@class,'abas')]/a[@aria-current='page']"));
+        $this->assertSame(['Rendeu + R$ 20,50', 'Aplicou R$ 500,00', 'Resgatou R$ 0,00'], $this->numeros($quadro));
+        $this->assertSame(['Aplicação de exemplo Aplicou R$ 500,00 + R$ 20,50'], $this->textos("$quadro//a[contains(@class,'linha')][contains(@href,'/investimentos/$id')]"));
+        $this->assertSame(
+            ['Janeiro Nada aplicado nem resgatado + R$ 0,00', 'Fevereiro Nada aplicado nem resgatado + R$ 0,00', 'Março Aplicou R$ 500,00 + R$ 0,00', 'Abril Nada aplicado nem resgatado + R$ 8,00', 'Maio Nada aplicado nem resgatado + R$ 12,50'],
+            $this->textos("$quadro//a[contains(@class,'linha')][contains(@href,'?mes=')]"),
+        );
+    }
+
+    public function testResgateNaoViraRendimentoNegativo(): void
+    {
+        $quadro = "//section[@aria-labelledby='rendimento-titulo']";
+        $id = $this->cadastrar(['data' => '2027-03-10']);
+        $this->rendimento($id, 5000, '2027-04-30');
+        PerfilAberto::definir($this->ids['perfil_pessoal']);
+        (new GravarLancamento(new Date('2027-05-14')))->criar([
+            'chave_envio' => self::chave(99),
+            'tipo' => 'resgate',
+            'data' => '2027-05-10',
+            'valor_total_centavos' => 11000,
+            'linhas' => [
+                ['conta_id' => $this->contaDo($id), 'valor_centavos' => -11000],
+                ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => 11000],
+            ],
+        ]);
+
+        $this->get(self::ENDERECO);
+        $this->assertSame(['Rendeu + R$ 0,00', 'Aplicou R$ 0,00', 'Resgatou R$ 110,00'], $this->numeros($quadro));
+    }
+
+    public function testMesOuAnoInvalidoAbreODeHoje(): void
+    {
+        $quadro = "//section[@aria-labelledby='rendimento-titulo']";
+        $this->cadastrar(['data' => '2027-03-10']);
+        foreach (['?mes=2030-01', '?mes[]=x', '/ano?ano=1999', '/ano?ano[]=x'] as $endereco) {
+            $this->get(self::ENDERECO . $endereco);
+            $this->assertResponseOk();
+            $this->assertSame(['Maio'], $this->textos("$quadro//nav[contains(@class,'abas')]/a[1]"), $endereco);
+        }
+    }
+
+    /**
+     * @return list<string> "Rótulo valor" de cada número do quadro.
+     */
+    private function numeros(string $quadro): array
+    {
+        return array_map(fn(string $rotulo, string $valor): string => "$rotulo $valor", $this->textos("$quadro//dt"), $this->textos("$quadro//dd"));
+    }
+
     public function testTopoBancosEEvolucao(): void
     {
         $inter = $this->cadastrar(['data' => '2027-03-10']);
@@ -349,10 +421,10 @@ class InvestimentosControllerTest extends TestCase
         $this->assertSame(['Saldos informados por você em 12 de maio'], $this->textos("//p[contains(@class,'topo__subtitulo')]"));
         $this->assertSame(['Seu saldo', 'Você aplicou', 'Rendeu até agora'], $this->textos("//*[contains(@class,'investimentos__painel')]//dt"));
         $this->assertSame(['R$ 812,50', 'R$ 800,00', '+ R$ 12,50'], $this->textos("//*[contains(@class,'investimentos__painel')]//dd"));
-        $this->assertSame(['No Inter, R$ 512,50', 'No Bradesco, R$ 300,00', 'Evolução do seu saldo'], $this->textos("//h2[contains(@class,'secao__titulo')]"));
+        $this->assertSame(['Quanto rendeu', 'No Inter, R$ 512,50', 'No Bradesco, R$ 300,00', 'Evolução do seu saldo'], $this->textos("//h2[contains(@class,'secao__titulo')]"));
         $this->assertSame(['Aplicação de exemplo Objetivo de exemplo, sai no mesmo dia R$ 512,50 + R$ 12,50'], $this->textos("//section[@aria-labelledby='banco-inter-titulo']//a[contains(@class,'linha')]"));
         $this->assertSame(['Aplicação no Bradesco Fundo imobiliário R$ 300,00 + R$ 0,00'], $this->textos("//section[@aria-labelledby='banco-bradesco-titulo']//a[contains(@class,'linha')]"));
-        $this->assertCount(1, $this->nos($this->pagina(), "//section[@aria-labelledby='banco-bradesco-titulo']//span[contains(@class,'linha__icone--bradesco')]/i[contains(@class,'ph-trend-up')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//section[@aria-labelledby='banco-bradesco-titulo']//span[contains(@class,'linha__icone--investimento')]/i[contains(@class,'ph-trend-up')]"));
         $this->assertSame(['jan', 'fev', 'mar', 'abr', 'mai'], $this->textos("//*[contains(@class,'grafico-linha__meses')]/li"));
         $this->assertSame(
             'Seu saldo no fim de cada mês: jan R$ 0,00, fev R$ 0,00, mar R$ 500,00, abr R$ 800,00, mai R$ 812,50.',

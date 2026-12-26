@@ -9,6 +9,7 @@
  * @var \App\View\AppView $this
  * @var array<string, mixed> $resumo ListaDeInvestimentos::resumo()
  * @var list<array{investimento: \Financeiro\Model\Entity\Investimento, saldo: int, aplicado: int, rendeu: int}> $arquivados
+ * @var array<string, mixed> $periodo O rendimento do mês ou do ano: ver o elemento investimentos/rendimento.
  * @var bool $umaPessoa Só uma pessoa cadastrada: é a mãe.
  * @var array<string, array{nome: string, saldo: int, desde: string, nomes: list<string>}> $categorias As do Atualizar saldo (HU-23).
  * @var \Financeiro\Form\SaldoDoInvestimentoForm $formDoSaldo
@@ -22,26 +23,7 @@ use Financeiro\Enum\TipoInvestimento;
 
 $lista = '/pessoal/investimentos';
 $moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
-$sinal = fn(int $centavos): string => ($centavos < 0 ? '− ' : '+ ') . Formatador::formatarMoeda(abs($centavos));
-// O element() junta as variáveis da tela com as passadas: cada chamada leva todas as chaves.
-$botao = fn(array $dados): string => $this->element('botao', $dados + [
-    'variacao' => 'principal',
-    'icone' => null,
-    'imagem' => null,
-    'tipo' => 'button',
-    'url' => null,
-    'desativado' => false,
-    'carregando' => false,
-    'atributos' => [],
-]);
-$bloco = fn(string $id, string $titulo, string $conteudo): string => $this->element('secao', [
-    'id' => $id,
-    'titulo' => $titulo,
-    'conteudo' => $conteudo,
-    'complemento' => null,
-    'descricao' => null,
-]);
-$linhas = function (array $itens, bool $arquivados) use ($lista, $moeda, $sinal, $umaPessoa): string {
+$linhas = function (array $itens, bool $arquivados) use ($lista, $moeda, $umaPessoa): string {
     $html = '';
     foreach ($itens as $item) {
         /** @var \Financeiro\Model\Entity\Investimento $investimento */
@@ -71,28 +53,20 @@ $linhas = function (array $itens, bool $arquivados) use ($lista, $moeda, $sinal,
             'titulo' => $dela === null ? $nome : "$nome, sua parte",
             'descricao' => $dela === null ? ucfirst(implode(', ', $partes)) : (100 - $dela['porcentagem']) . '% da aplicação',
             'icone' => $arquivados ? 'archive' : $tipo->icone(),
-            'cor' => $arquivados ? 'principal' : match (Banco::tryFrom((string)$investimento->conta?->banco)) {
-                Banco::Inter => 'inter',
-                Banco::Bradesco => 'bradesco',
-                null => 'principal',
-            },
+            'cor' => $arquivados ? 'principal' : 'investimento',
             'url' => $arquivados ? "$lista/{$investimento->id}/editar" : "$lista/{$investimento->id}",
-            'tipo' => null,
             'valor' => $arquivados ? null : $moeda($item['saldo'] - ($dela['saldo'] ?? 0)),
-            'complemento' => $arquivados ? null : $sinal($item['rendeu'] - ($dela['rendeu'] ?? 0)),
-            'atributos' => [],
+            'complemento' => $arquivados ? null : Formatador::formatarComSinal($item['rendeu'] - ($dela['rendeu'] ?? 0), true),
         ]);
         if ($dela !== null) {
             $html .= $this->element('linha', [
                 'titulo' => $nome . ($umaPessoa ? ', da sua mãe' : ', de ' . $dela['nome']),
                 'descricao' => $dela['porcentagem'] . '%, fora do seu patrimônio',
                 'icone' => $tipo->icone(),
-                'cor' => 'petroleo',
+                'cor' => 'cinza',
                 'url' => "$lista/{$investimento->id}",
-                'tipo' => null,
                 'valor' => $moeda($dela['saldo']),
-                'complemento' => $sinal($dela['rendeu']),
-                'atributos' => [],
+                'complemento' => Formatador::formatarComSinal($dela['rendeu'], true),
             ]);
         }
     }
@@ -104,20 +78,24 @@ if ($resumo['ultimoSaldo'] !== null) {
     $this->set('subtitulo', 'Saldos informados por você em ' . Formatador::formatarData($resumo['ultimoSaldo']));
 }
 $this->start('acoes');
-echo $botao(['texto' => 'Novo investimento', 'variacao' => 'secundario', 'icone' => 'plus', 'url' => "$lista/novo"]);
+echo $this->element('botao', ['texto' => 'Novo investimento', 'variacao' => 'secundario', 'icone' => 'plus', 'url' => "$lista/novo"]);
 if ($resumo['bancos'] !== []) {
-    echo $botao(['texto' => 'Aplicar ou resgatar', 'variacao' => 'secundario', 'url' => "$lista/movimentar/aplicar"]);
+    echo $this->element('botao', ['texto' => 'Aplicar ou resgatar', 'variacao' => 'secundario', 'url' => "$lista/movimentar/aplicar"]);
 }
 $this->end();
 
-$arquivadas = $arquivados === [] ? '' : $bloco('arquivados', 'Arquivados', $linhas($arquivados, true));
+$arquivadas = $arquivados === [] ? '' : $this->element('secao', [
+    'id' => 'arquivados',
+    'titulo' => 'Arquivados',
+    'conteudo' => $linhas($arquivados, true),
+]);
 ?>
 <?php if ($resumo['bancos'] === []) : ?>
     <div class="investimentos">
         <?= $this->element('estado_vazio', [
             'titulo' => 'Nenhum investimento ainda',
             'texto' => 'Cadastre suas aplicações com o objetivo de cada uma para acompanhar quanto tem e quanto rende.',
-            'acao' => $botao(['texto' => 'Cadastrar o primeiro investimento', 'icone' => 'plus', 'url' => "$lista/novo"]),
+            'acao' => $this->element('botao', ['texto' => 'Cadastrar o primeiro investimento', 'icone' => 'plus', 'url' => "$lista/novo"]),
         ]) ?>
         <?= $arquivadas ?>
     </div>
@@ -127,10 +105,11 @@ $arquivadas = $arquivados === [] ? '' : $bloco('arquivados', 'Arquivados', $linh
         <?= $this->element('resumo', ['itens' => [
             ['rotulo' => 'Seu saldo', 'valor' => $moeda($resumo['saldo'])],
             ['rotulo' => 'Você aplicou', 'valor' => $moeda($resumo['aplicado'])],
-            ['rotulo' => 'Rendeu até agora', 'valor' => $sinal($resumo['rendeu']), 'cor' => 'sucesso'],
+            ['rotulo' => 'Rendeu até agora', 'valor' => Formatador::formatarComSinal($resumo['rendeu'], true), 'cor' => 'sucesso'],
         ]]) ?>
         <p class="investimentos__nota">Rendimento bruto, antes dos impostos.</p>
     </section>
+    <?= $this->element('Victor.investimentos/rendimento', ['periodo' => $periodo]) ?>
     <div class="investimentos__colunas">
         <div class="investimentos__coluna">
             <?php foreach ($resumo['bancos'] as $grupo) : ?>
@@ -138,29 +117,37 @@ $arquivadas = $arquivados === [] ? '' : $bloco('arquivados', 'Arquivados', $linh
                 $banco = Banco::tryFrom((string)$grupo['banco']);
                 $titulo = ($banco === null ? 'Em outros bancos' : 'No ' . $banco->rotulo()) . ', ' . $moeda($grupo['total']);
                 $delas = array_sum(array_column(array_filter(array_column($grupo['itens'], 'parte')), 'saldo'));
-                $barra = $delas === 0 ? '' : $this->element('Financeiro.barra_dividida', ['partes' => [
-                    ['valor' => $grupo['total'] - $delas, 'cor' => Banco::cor($grupo['banco'])],
+                $barra = $delas === 0 ? '' : $this->element('Financeiro.graficos/barra_dividida', ['partes' => [
+                    ['valor' => $grupo['total'] - $delas, 'cor' => 'investimento'],
                     ['valor' => $delas, 'cor' => 'mae'],
                 ]]);
                 ?>
-                <?= $bloco('banco-' . ($grupo['banco'] ?? 'outros'), $titulo, $barra . $linhas($grupo['itens'], false)) ?>
+                <?= $this->element('secao', [
+                    'id' => 'banco-' . ($grupo['banco'] ?? 'outros'),
+                    'titulo' => $titulo,
+                    'conteudo' => $barra . $linhas($grupo['itens'], false),
+                ]) ?>
             <?php endforeach; ?>
             <?= $arquivadas ?>
         </div>
         <div class="investimentos__coluna">
-            <?= $bloco('evolucao', 'Evolução do seu saldo', $this->element('Financeiro.grafico_linha', [
-                'pontos' => array_map(fn(array $mes): array => [
-                    'rotulo' => mb_substr(Formatador::nomeDoMes($mes['mes']), 0, 3),
-                    'valor' => $mes['valor'],
-                ], $resumo['evolucao']),
-                'descricao' => 'Seu saldo no fim de cada mês',
-            ]) . '<p class="investimentos__nota">Inclui os aportes que você fez.</p>') ?>
+            <?= $this->element('secao', [
+                'id' => 'evolucao',
+                'titulo' => 'Evolução do seu saldo',
+                'conteudo' => $this->element('Financeiro.graficos/grafico_linha', [
+                    'pontos' => array_map(fn(array $mes): array => [
+                        'rotulo' => mb_substr(Formatador::nomeDoMes($mes['mes']), 0, 3),
+                        'valor' => $mes['valor'],
+                    ], $resumo['evolucao']),
+                    'descricao' => 'Seu saldo no fim de cada mês',
+                ]) . '<p class="investimentos__nota">Inclui os aportes que você fez.</p>',
+            ]) ?>
         </div>
     </div>
 </div>
 <?php endif; ?>
 <?php if ($categorias !== []) : ?>
-    <?= $this->element('Victor.atualizar_saldo', [
+    <?= $this->element('Victor.investimentos/atualizar_saldo', [
         'categorias' => $categorias,
         'fixa' => false,
         'form' => $formDoSaldo,

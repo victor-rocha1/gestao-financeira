@@ -203,6 +203,11 @@ class CartoesControllerTest extends TestCase
             ['Faturas fechadas, a pagar R$ 599,10', 'Fatura de junho, aberta R$ 82,00', 'Próximas faturas R$ 0,00', 'Disponível R$ 818,90'],
             $this->textos($pagina, "//section[@aria-labelledby='limite-titulo']//*[contains(@class,'resumo__item')]"),
         );
+        // Cada valor com a chave da sua parte na barra.
+        $this->assertSame(
+            ['chave chave--pendentes', 'chave chave--inter', 'chave chave--inter chave--previsto', 'chave chave--vazia'],
+            array_map(fn($no): string => $no->getAttribute('class'), $this->nos($pagina, "//section[@aria-labelledby='limite-titulo']//*[contains(@class,'chave')]")),
+        );
         $this->assertSame(['Compras de maio por categoria'], $this->textos($pagina, "//h2[@id='categorias-titulo']"));
         $this->assertSame(['Mercado', 'Categoria refeicao'], $this->textos($pagina, "//section[@aria-labelledby='categorias-titulo']//*[contains(@class,'linha__titulo')]"));
         $this->assertSame(['Faturas de 2027'], $this->textos($pagina, "//h2[@id='ano-titulo']"));

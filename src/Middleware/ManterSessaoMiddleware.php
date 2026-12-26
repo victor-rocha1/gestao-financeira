@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
+use Cake\Core\Configure;
 use Cake\Http\Cookie\Cookie;
 use Cake\Http\Response;
 use Cake\Http\ServerRequest;
@@ -14,16 +15,11 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * Fechar o navegador não encerra a sessão (decisão do Victor na HU-02). O PHP só manda o
- * cookie da sessão quando ela começa; aqui ele volta a cada resposta, valendo 24 horas a
- * partir do último uso, como o Session.timeout.
+ * cookie da sessão quando ela começa; aqui ele volta a cada resposta, valendo o
+ * Session.timeout (config/app.php) a partir do último uso.
  */
 class ManterSessaoMiddleware implements MiddlewareInterface
 {
-    /**
-     * Validade do cookie da sessão, em segundos: 24 horas.
-     */
-    public const VALIDADE = 86400;
-
     /**
      * @param \Psr\Http\Message\ServerRequestInterface $request
      * @param \Psr\Http\Server\RequestHandlerInterface $handler
@@ -42,7 +38,7 @@ class ManterSessaoMiddleware implements MiddlewareInterface
         }
 
         return $resposta->withCookie(Cookie::create((string)session_name(), $id, [
-            'expires' => DateTime::now()->addSeconds(self::VALIDADE),
+            'expires' => DateTime::now()->addMinutes((int)Configure::read('Session.timeout')),
             'path' => '/',
             'httponly' => true,
             'secure' => $request->is('https'),

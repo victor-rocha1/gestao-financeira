@@ -23,17 +23,7 @@ use Financeiro\Enum\FaixaDoOrcamento;
 use Financeiro\Service\OrcamentoDoMes;
 
 $moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
-$botao = fn(array $dados): string => $this->element('botao', $dados + [
-    'variacao' => 'secundario',
-    'icone' => null,
-    'imagem' => null,
-    'tipo' => 'button',
-    'url' => null,
-    'desativado' => false,
-    'carregando' => false,
-    'atributos' => [],
-]);
-$medidor = fn(int $valor, int $total, string $cor, string $tamanho = 'normal', int $previsto = 0): string => $this->element('Financeiro.medidor', [
+$medidor = fn(int $valor, int $total, string $cor, string $tamanho = 'normal', int $previsto = 0): string => $this->element('Financeiro.graficos/medidor', [
     'valor' => $valor,
     'previsto' => $previsto,
     'total' => $total,
@@ -63,15 +53,15 @@ $aindaVaiCair = function (array $uso, int $previsto) use ($moeda): string {
 };
 
 // Uma linha com o medidor: a categoria ou a meta.
-$linhaDoUso = fn(string $nome, string $url, string $icone, string $cor, array $uso, string $etiqueta, string $resta, int $previsto = 0): string => '<a class="orcamento__item" href="' . h($url) . '">'
+$linhaDoUso = fn(string $nome, string $url, string $icone, string $cor, array $uso, string $etiqueta, string $resta, int $previsto = 0, ?string $corDaBarra = null): string => '<a class="orcamento__item" href="' . h($url) . '">'
     . '<span class="orcamento__linha"><span class="linha__icone linha__icone--' . h($cor) . '">' . $this->element('icone', ['nome' => $icone, 'preenchido' => true]) . '</span>'
     . '<span class="orcamento__texto"><span class="orcamento__nome">' . h($nome) . '</span>'
     . '<span class="orcamento__uso"><span class="orcamento__longo">R$ </span>' . h(Formatador::formatarCampo($uso['gasto']) . ' de ' . $moeda($uso['limite'])) . '</span></span>'
     . $etiqueta . $resta . '</span>'
-    . $medidor($uso['gasto'], $uso['limite'], $uso['faixa']->value, 'normal', $previsto) . $aindaVaiCair($uso, $previsto) . '</a>';
+    . $medidor($uso['gasto'], $uso['limite'], $corDaBarra ?? $uso['faixa']->value, 'normal', $previsto) . $aindaVaiCair($uso, $previsto) . '</a>';
 
 $this->start('acoes');
-echo $botao(['texto' => 'Definir tetos', 'icone' => 'pencil-simple', 'url' => '/pessoal/orcamento/tetos']);
+echo $this->element('botao', ['texto' => 'Definir tetos', 'variacao' => 'secundario', 'icone' => 'pencil-simple', 'url' => '/pessoal/orcamento/tetos']);
 $this->end();
 
 $total = $orcamento['total'];
@@ -88,7 +78,7 @@ $previstoTotal = array_sum(array_map(fn(array $item): int => $item['jaContada'] 
         <?= $this->element('estado_vazio', [
             'titulo' => in_array('fatura', array_column($metas, 'tipo'), true) ? 'Nenhum teto por categoria' : 'Nenhum teto definido',
             'texto' => 'Defina quanto pode gastar em cada categoria e na fatura do cartão e acompanhe aqui como o mês está indo.',
-            'acao' => $botao(['texto' => 'Definir tetos', 'variacao' => 'principal', 'url' => '/pessoal/orcamento/tetos']),
+            'acao' => $this->element('botao', ['texto' => 'Definir tetos', 'url' => '/pessoal/orcamento/tetos']),
         ]) ?>
     <?php else : ?>
         <section class="orcamento__painel orcamento__total" aria-label="Total do mês">
@@ -149,16 +139,17 @@ $previstoTotal = array_sum(array_map(fn(array $item): int => $item['jaContada'] 
                 );
                 continue;
             }
-            // Guardar é o contrário de gastar: chegar ao valor é bom, a cor fica sempre tranquila.
+            // Guardar é o contrário de gastar: chegar ao valor é bom. Em amarelo, como todo investimento.
             $falta = $meta['resta'] > 0;
             $linhas .= $linhaDoUso(
                 'Guardar em ' . $meta['nome'],
                 '/pessoal/investimentos/' . $meta['investimento_id'],
                 'piggy-bank',
-                'roxo',
-                ['faixa' => FaixaDoOrcamento::Tranquilo] + $meta,
+                'investimento',
+                $meta,
                 '<span class="faixa faixa--tranquilo">' . h($meta['porcentagem'] . '%') . '<span class="orcamento__longo">, guardado</span></span>',
                 '<span class="orcamento__resta"><strong>' . h($falta ? $moeda($meta['resta']) : 'Completo') . '</strong>' . ($falta ? ' <span>faltam</span>' : '') . '</span>',
+                corDaBarra: 'investimento',
             );
         }
         ?>
@@ -166,7 +157,6 @@ $previstoTotal = array_sum(array_map(fn(array $item): int => $item['jaContada'] 
             'id' => 'metas',
             'titulo' => 'Cartão e investimentos',
             'conteudo' => $linhas,
-            'complemento' => null,
             'descricao' => 'Ficam fora do total acima: as compras do cartão já contam nas categorias, e investir não é gasto.',
         ]) ?>
     <?php endif; ?>
@@ -177,15 +167,11 @@ $previstoTotal = array_sum(array_map(fn(array $item): int => $item['jaContada'] 
         foreach ($orcamento['semLimite'] as $item) {
             $aparencia = $lista->aparencia($item['categoria']);
             $linhas .= $this->element('linha', [
-                'titulo' => OrcamentoDoMes::nomeSemLimite($item),
-                'descricao' => null,
+                'titulo' => $item['categoria']->nome,
                 'icone' => $aparencia['icone'] ?? 'tag',
                 'cor' => $aparencia['cor'],
                 'url' => '/pessoal/movimentacoes?' . http_build_query(['categoria' => $item['categoria']->id, 'periodo' => $mes]),
-                'tipo' => null,
                 'valor' => $moeda($item['gasto']),
-                'complemento' => null,
-                'atributos' => [],
             ]);
         }
         ?>
@@ -193,8 +179,7 @@ $previstoTotal = array_sum(array_map(fn(array $item): int => $item['jaContada'] 
             'id' => 'sem-limite',
             'titulo' => 'Gastos sem teto',
             'conteudo' => $linhas,
-            'complemento' => null,
-            'descricao' => 'Ficam fora do total. Para acompanhar algum, toque em Definir tetos. Contas fixas e assinaturas não entram: o valor delas já é certo.',
+            'descricao' => 'Ficam fora do total. O valor é tudo o que saiu na categoria no mês, também o que já tem teto ou é conta fixa. Para acompanhar, toque em Definir tetos.',
         ]) ?>
     <?php endif; ?>
 </div>
@@ -203,6 +188,6 @@ $previstoTotal = array_sum(array_map(fn(array $item): int => $item['jaContada'] 
         'id' => 'tetos',
         'titulo' => 'Definir tetos',
         'fechar' => '/pessoal/orcamento',
-        'conteudo' => $this->element('tetos', ['tetos' => $tetos]),
+        'conteudo' => $this->element('orcamento/tetos', ['tetos' => $tetos]),
     ]) ?>
 <?php endif; ?>

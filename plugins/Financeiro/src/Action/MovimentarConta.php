@@ -63,7 +63,7 @@ final class MovimentarConta
         }
         $valor = $dados['valor_centavos'];
 
-        return $this->criar(TipoLancamento::Transferencia, $dados, [
+        return $this->gravar->criarCom(TipoLancamento::Transferencia, $dados, [
             ['conta_id' => $dados['origem_id'], 'valor_centavos' => -$valor],
             ['conta_id' => $dados['destino_id'], 'valor_centavos' => $valor],
         ]);
@@ -79,13 +79,13 @@ final class MovimentarConta
         $valor = $dados['valor_centavos'];
         $conta = ['conta_id' => $dados['conta_id'], 'valor_centavos' => $valor];
         if ($dados['pessoa_id'] !== null) {
-            return $this->criar(TipoLancamento::MovimentoTerceiro, $dados, [
+            return $this->gravar->criarCom(TipoLancamento::MovimentoTerceiro, $dados, [
                 $conta,
                 ['conta_id' => $dados['pessoa_id'], 'valor_centavos' => -$valor, 'guardado_em_conta_id' => $dados['conta_id']],
             ]);
         }
 
-        return $this->criar(TipoLancamento::Receita, $dados, [
+        return $this->gravar->criarCom(TipoLancamento::Receita, $dados, [
             $conta,
             [
                 'categoria_id' => $dados['categoria_id'],
@@ -127,18 +127,18 @@ final class MovimentarConta
 
         $sai = ['conta_id' => $origem, 'valor_centavos' => -$valor];
         if ($paraPessoa) {
-            return $this->criar(TipoLancamento::MovimentoTerceiro, $dados, [
+            return $this->gravar->criarCom(TipoLancamento::MovimentoTerceiro, $dados, [
                 $sai,
                 ['conta_id' => $pessoa, 'valor_centavos' => $valor, 'guardado_em_conta_id' => $origem],
             ]);
         }
         $entra = ['conta_id' => $destino->id, 'valor_centavos' => $valor];
         if ($pessoa === null) {
-            return $this->criar(TipoLancamento::Transferencia, $dados, [$sai, $entra]);
+            return $this->gravar->criarCom(TipoLancamento::Transferencia, $dados, [$sai, $entra]);
         }
 
         // Dinheiro dela que foi para a carteira: continua dela, guardado em outro lugar.
-        return $this->criar(TipoLancamento::MovimentoTerceiro, $dados, [
+        return $this->gravar->criarCom(TipoLancamento::MovimentoTerceiro, $dados, [
             $sai,
             $entra,
             ['conta_id' => $pessoa, 'valor_centavos' => $valor, 'guardado_em_conta_id' => $origem],
@@ -167,7 +167,7 @@ final class MovimentarConta
         $categorias = $this->fetchTable('Financeiro.Categorias');
 
         // A categoria do ajuste, se faltar, nasce na transação do lançamento: recusado, ela não fica.
-        return $categorias->getConnection()->transactional(fn(): Lancamento => $this->criar(
+        return $categorias->getConnection()->transactional(fn(): Lancamento => $this->gravar->criarCom(
             TipoLancamento::Ajuste,
             ['valor_centavos' => abs($diferenca), 'descricao' => $descricao] + $dados,
             [
@@ -179,21 +179,5 @@ final class MovimentarConta
                 ],
             ],
         ));
-    }
-
-    /**
-     * @param array<string, mixed> $dados
-     * @param array<int, array<string, mixed>> $linhas
-     */
-    private function criar(TipoLancamento $tipo, array $dados, array $linhas): Lancamento
-    {
-        return $this->gravar->criar([
-            'chave_envio' => $dados['chave_envio'],
-            'tipo' => $tipo->value,
-            'data' => $dados['data'],
-            'descricao' => $dados['descricao'],
-            'valor_total_centavos' => $dados['valor_centavos'],
-            'linhas' => $linhas,
-        ]);
     }
 }

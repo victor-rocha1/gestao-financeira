@@ -22,13 +22,7 @@ $endereco = '/pessoal/cartoes/' . $cartao->id . '/faturas/';
 $mes = $fatura['mes']->format('Y-m');
 $linhaDeResumo = fn(string $titulo, string $valor): string => $this->element('linha', [
     'titulo' => $titulo,
-    'descricao' => null,
-    'icone' => null,
-    'cor' => 'principal',
-    'url' => null,
-    'tipo' => null,
     'valor' => $valor,
-    'atributos' => [],
 ]);
 if ($fatura['falta'] > 0 && $fatura['situacao'] !== 'futura') {
     $this->start('acoes');
@@ -36,12 +30,7 @@ if ($fatura['falta'] > 0 && $fatura['situacao'] !== 'futura') {
         'texto' => 'Pagar fatura',
         'variacao' => 'secundario',
         'icone' => 'check-circle',
-        'imagem' => null,
-        'tipo' => 'button',
         'url' => $endereco . $mes . '/pagar',
-        'desativado' => false,
-        'carregando' => false,
-        'atributos' => [],
     ]);
     $this->end();
 }
@@ -82,16 +71,16 @@ $conferir = $this->Form->create(null, ['url' => $endereco . $mes . '/conferir', 
     . $resultado;
 ?>
 <div class="fatura fatura--<?= Banco::cor($cartao->conta?->banco) ?>">
-    <?= $this->element('Victor.abas_cartoes', ['cartoes' => $cartoes, 'atual' => $cartao->id, 'mes' => $mes]) ?>
+    <?= $this->element('Victor.navegacao/abas_cartoes', ['cartoes' => $cartoes, 'atual' => $cartao->id, 'mes' => $mes]) ?>
 
     <nav class="faixa-faturas" aria-label="Faturas de outros meses">
         <ol class="faixa-faturas__lista">
             <?php foreach ($linha as $item) : ?>
                 <li class="faixa-faturas__item<?= abs($item['mes']->diffInMonths($fatura['mes'], false)) === 2 ? ' faixa-faturas__item--longe' : '' ?>">
-                    <a class="faixa-faturas__mes" href="<?= h($this->Url->build($endereco . $item['mes']->format('Y-m'))) ?>"<?= $item['mes']->equals($fatura['mes']) ? ' aria-current="page"' : '' ?>>
+                    <a class="faixa-faturas__mes" href="<?= $this->Url->build($endereco . $item['mes']->format('Y-m')) ?>"<?= $item['mes']->equals($fatura['mes']) ? ' aria-current="page"' : '' ?>>
                         <span class="faixa-faturas__nome"><?= h(mb_convert_case(Formatador::nomeDoMes($item['mes']), MB_CASE_TITLE)) ?></span>
                         <span class="faixa-faturas__valor"><?= h($moeda($item['total'])) ?></span>
-                        <?= $this->element('Victor.situacao_fatura', ['situacao' => $item['situacao']]) ?>
+                        <?= $this->element('Victor.cartoes/situacao_fatura', ['situacao' => $item['situacao']]) ?>
                     </a>
                 </li>
             <?php endforeach; ?>
@@ -108,7 +97,7 @@ $conferir = $this->Form->create(null, ['url' => $endereco . $mes . '/conferir', 
                     <?php else : ?>
                         <ul class="movimentacoes__itens">
                             <?php foreach ($compras as $compra) : ?>
-                                <?= $this->element('Financeiro.movimentacao', [
+                                <?= $this->element('Financeiro.movimentacoes/movimentacao', [
                                     'item' => [
                                         'titulo' => $compra['titulo'],
                                         'detalhe' => $compra['detalhe'],
@@ -130,19 +119,19 @@ $conferir = $this->Form->create(null, ['url' => $endereco . $mes . '/conferir', 
             </section>
         </div>
         <div class="extrato__coluna extrato__coluna--lado">
-            <?= $this->element('secao', ['id' => 'resumo', 'titulo' => 'Resumo', 'conteudo' => $resumo, 'complemento' => null, 'descricao' => null]) ?>
-            <?= $this->element('secao', ['id' => 'conferir', 'titulo' => 'Conferir com o banco', 'conteudo' => $conferir, 'complemento' => null, 'descricao' => null]) ?>
+            <?= $this->element('secao', ['id' => 'resumo', 'titulo' => 'Resumo', 'conteudo' => $resumo]) ?>
+            <?= $this->element('secao', ['id' => 'conferir', 'titulo' => 'Conferir com o banco', 'conteudo' => $conferir]) ?>
         </div>
     </div>
 </div>
 <?php if ($detalhe !== null) : ?>
-    <?= $this->element('Victor.compra_detalhe', ['detalhe' => $detalhe, 'fatura' => $endereco . $mes]) ?>
+    <?= $this->element('Victor.cartoes/compra_detalhe', ['detalhe' => $detalhe, 'fatura' => $endereco . $mes]) ?>
 <?php elseif ($edicao !== null) : ?>
     <?= $this->element('gaveta', [
         'id' => 'editar-compra',
         'titulo' => 'Editar compra',
         'fechar' => $edicao['endereco'],
-        'conteudo' => $this->element('Financeiro.formulario_gasto', [
+        'conteudo' => $this->element('Financeiro.formularios/formulario_gasto', [
     'previaDasFaturas' => '/pessoal/lancar/faturas',
             'form' => $edicao['form'],
             'hoje' => $edicao['hoje'],

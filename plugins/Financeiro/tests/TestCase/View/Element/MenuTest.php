@@ -32,7 +32,7 @@ class MenuTest extends TestCase
      */
     private function menu(array $troca = []): string
     {
-        return $this->view->element('Financeiro.menu', $troca + [
+        return $this->view->element('Financeiro.navegacao/menu', $troca + [
             'perfil' => ['nome' => 'Perfil de teste', 'imagem' => null],
             'trocarPerfil' => '/outro',
             'escolherPerfil' => 'escolher-perfil',

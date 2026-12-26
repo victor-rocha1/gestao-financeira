@@ -19,7 +19,7 @@ $naFatura = $parceladas['noMes'] > 0 ? $parceladas['noMes'] : (int)current($parc
 $curto = fn(Date $data): string => mb_substr(Formatador::nomeDoMes($data), 0, 3) . ' ' . $data->year;
 ?>
 <div class="cartoes">
-    <?= $this->element('Victor.abas_cartoes', ['cartoes' => $cartoes, 'atual' => 'parceladas', 'mes' => $mes->format('Y-m')]) ?>
+    <?= $this->element('Victor.navegacao/abas_cartoes', ['cartoes' => $cartoes, 'atual' => 'parceladas', 'mes' => $mes->format('Y-m')]) ?>
 
     <?php if ($parceladas['compras'] === []) : ?>
         <?= $this->element('estado_vazio', [
@@ -43,7 +43,7 @@ $curto = fn(Date $data): string => mb_substr(Formatador::nomeDoMes($data), 0, 3)
                         <?php foreach ($parceladas['compras'] as $compra) : ?>
                             <?php $feito = (int)round(100 * $compra['pagas'] / $compra['parcelas']); ?>
                             <li>
-                                <a class="parcelada" href="<?= h($this->Url->build('/pessoal/movimentacoes/' . $compra['id'])) ?>">
+                                <a class="parcelada" href="<?= $this->Url->build('/pessoal/movimentacoes/' . $compra['id']) ?>">
                                     <span class="parcelada__topo">
                                         <span class="linha__icone linha__icone--<?= h($compra['cor']) ?>"><?= $this->element('icone', ['nome' => $compra['icone'], 'preenchido' => true]) ?></span>
                                         <span class="parcelada__nome">
@@ -78,9 +78,7 @@ $curto = fn(Date $data): string => mb_substr(Formatador::nomeDoMes($data), 0, 3)
                 <?= $this->element('secao', [
                     'id' => 'peso',
                     'titulo' => 'Gastos por mês',
-                    'conteudo' => ($barras === [] ? '' : $this->element('Financeiro.grafico_barras', ['barras' => $barras, 'cor' => $cor])) . $fim,
-                    'complemento' => null,
-                    'descricao' => null,
+                    'conteudo' => ($barras === [] ? '' : $this->element('Financeiro.graficos/grafico_barras', ['barras' => $barras, 'cor' => $cor])) . $fim,
                 ]) ?>
             </div>
         </div>

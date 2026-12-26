@@ -4,4 +4,4 @@
  *
  * @var \App\View\AppView $this
  */
-echo $this->element('Financeiro.relatorio_ano');
+echo $this->element('Financeiro.relatorios/relatorio_ano');

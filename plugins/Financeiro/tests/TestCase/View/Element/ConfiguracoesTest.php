@@ -19,7 +19,7 @@ class ConfiguracoesTest extends TestCase
 
     private function tela(?AppView $view = null): string
     {
-        return ($view ?? new AppView())->element('Financeiro.configuracoes', [
+        return ($view ?? new AppView())->element('Financeiro.configuracoes/configuracoes', [
             'enderecoDoPerfil' => '/pessoal',
             'preferencias' => ['tema' => 'claro', 'valores_ocultos' => false, 'dias_aviso_vencimento' => 3],
             'livreAte' => 'quinto_dia_util',

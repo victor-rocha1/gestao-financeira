@@ -36,6 +36,33 @@ class AppView extends View
     protected string $_ext = '.ctp';
 
     /**
+     * O que cada componente genérico usa quando a tela não diz. O element() do CakePHP mistura as
+     * variáveis da tela com as do componente: sem isto, o botão de uma tela com `$url` viraria
+     * link. A tela passa só o que muda.
+     */
+    private const PADROES = [
+        'botao' => [
+            'variacao' => 'principal', 'icone' => null, 'imagem' => null, 'tipo' => 'button', 'url' => null,
+            'desativado' => false, 'carregando' => false, 'atributos' => [],
+        ],
+        'linha' => [
+            'descricao' => null, 'icone' => null, 'cor' => 'principal', 'valor' => null, 'complemento' => null,
+            'url' => null, 'tipo' => null, 'atributos' => [],
+        ],
+        'secao' => ['complemento' => null, 'descricao' => null],
+        'Financeiro.campos/campo_data' => ['rotulo' => 'Data'],
+        'Financeiro.campos/campo_descricao' => ['rotulo' => 'Descrição (opcional)', 'exemplo' => null],
+    ];
+
+    /**
+     * @inheritDoc
+     */
+    public function element(string $name, array $data = [], array $options = []): string
+    {
+        return parent::element($name, $data + (self::PADROES[$name] ?? []), $options);
+    }
+
+    /**
      * @inheritDoc
      */
     protected function _getTemplateFileName(?string $name = null): string

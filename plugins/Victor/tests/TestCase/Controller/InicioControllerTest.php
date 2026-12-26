@@ -255,8 +255,8 @@ class InicioControllerTest extends TestCase
         $secao = "//section[@aria-labelledby='investimentos-titulo']";
         $this->assertSame(['R$ 500,00', '+ R$ 0,00'], $this->textos($html, $secao . '//dd'));
         $this->assertCount(1, $this->nos($html, $secao . "//a[@href='/pessoal/investimentos/{$id}']"));
-        // Aplicar não é despesa do mês.
-        $this->assertSame(['R$ 3.000,00', 'R$ 0,00', 'R$ 0,00'], $this->textos($html, "//section[@aria-labelledby='mes-titulo']//span[@class='inicio__valor']"));
+        // Aplicar não é despesa do mês: aparece à parte, em Investido.
+        $this->assertSame(['R$ 3.000,00', 'R$ 0,00', 'R$ 500,00', 'R$ 0,00'], $this->textos($html, "//section[@aria-labelledby='mes-titulo']//span[contains(@class,'inicio__valor')]"));
     }
 
     public function testNumerosDoMesSoComOQueEDoMes(): void
@@ -271,7 +271,7 @@ class InicioControllerTest extends TestCase
         // A receita e a compra de abril ficam fora; falta pagar o condomínio e a fatura de maio.
         $this->assertSame(
             ['R$ 5.000,00', 'R$ 600,00', 'R$ 1.700,00'],
-            $this->textos($html, "//section[@aria-labelledby='mes-titulo']//span[@class='inicio__valor']"),
+            $this->textos($html, "//section[@aria-labelledby='mes-titulo']//span[contains(@class,'inicio__valor')]"),
         );
         $this->get('/pessoal/contas-a-pagar');
         $this->assertContains('R$ 1.700,00', $this->textos($this->pagina(), "//section[@aria-labelledby='falta-pagar-titulo']//p"), 'O mesmo número de Contas a pagar.');
@@ -286,7 +286,7 @@ class InicioControllerTest extends TestCase
         $this->get('/pessoal');
 
         $html = $this->pagina();
-        $this->assertCount(1, $this->nos($html, "//ul[@class='inicio__legenda']//span[contains(@class,'inicio__chave--neutro')]"));
+        $this->assertCount(1, $this->nos($html, "//ul[@class='inicio__legenda']//span[contains(@class,'chave--neutro')]"));
         $this->assertCount(1, $this->nos($html, "//section[@aria-label='Cartão Exemplo']//*[contains(@class,'arte-cartao--neutro')]"));
         $this->assertCount(0, $this->nos($html, "//ul[@class='inicio__legenda']//span[contains(@class,'--inter')]"));
     }
@@ -407,7 +407,7 @@ class InicioControllerTest extends TestCase
         $this->assertSame(['R$ 0,00'], $this->textos($this->pagina(), "//p[contains(@class, 'inicio__livre')]"));
     }
 
-    public function testBancoNaoTemCaraDeCartaoEMostraOInvestidoSemSomar(): void
+    public function testBancoTemAArteDoCartaoEMostraOInvestidoSemSomar(): void
     {
         $this->receita(300000);
         $this->conexao->update('contas', ['banco' => 'inter'], ['id' => $this->ids['conta_inter']]);
@@ -426,8 +426,7 @@ class InicioControllerTest extends TestCase
         $this->get('/pessoal');
 
         $painel = "//section[@aria-label='inter']";
-        $this->assertSame([], $this->nos($this->pagina(), "$painel//*[contains(@class,'arte-cartao')]"));
-        $this->assertCount(1, $this->nos($this->pagina(), "$painel//*[contains(@class,'linha__icone--inter')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), "$painel//*[contains(@class,'arte-cartao--inter')]"));
         $this->assertSame(['R$ 2.000,00na conta'], $this->textos($this->pagina(), "$painel//*[@class='inicio__direita']"));
         $this->assertStringContainsString('Mais R$ 1.000,00 investidos neste banco.', $this->textos($this->pagina(), $painel)[0]);
     }
@@ -452,7 +451,10 @@ class InicioControllerTest extends TestCase
         $this->assertStringContainsString('Já saiu da conta em maio: R$ 200,00, sem contar o cartão', $html);
         // A compra de 600 no cartão, da mesma categoria, não entra.
         $this->assertSame(['Categoria refeicaoR$ 200,00'], $this->textos($html, "//ul[contains(@class,'inicio__legenda--gastos')]/li"));
-        // Uma barra só: o disponível primeiro e as outras partes da maior para a menor.
+        // O que está nas contas numa barra, com o disponível primeiro e as outras partes da maior
+        // para a menor; o que já saiu noutra, logo abaixo, na cor da categoria.
+        $grande = "//span[contains(@class,'barra-dividida--grande')]//polygon";
+        $this->assertSame(['principal', 'inter', 'reservas', 'pendentes'], $this->coresDoLivre($grande));
         $this->assertSame(['principal', 'inter', 'reservas', 'pendentes', 'cinza'], $this->coresDoLivre('//polygon'));
     }
 
@@ -469,7 +471,37 @@ class InicioControllerTest extends TestCase
         );
     }
 
-    public function testCategoriasDaBarraNaoRepetemACor(): void
+    public function testInvestidoApareceNaDistribuicaoSeparadoDosGastos(): void
+    {
+        $this->receita(500000);
+        $conta = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Reserva de exemplo']);
+        $this->gravar()->criar([
+            'chave_envio' => self::chave($this->envio++),
+            'tipo' => 'aporte',
+            'data' => '2027-05-03',
+            'valor_total_centavos' => 80000,
+            'linhas' => [
+                ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => -80000],
+                ['conta_id' => $conta, 'valor_centavos' => 80000],
+            ],
+        ]);
+        PerfilAberto::limpar();
+
+        $this->get('/pessoal');
+        $html = $this->pagina();
+
+        foreach (['Receitas' => 'entrada', 'Despesas' => 'saida', 'Investido' => 'aplicacao'] as $rotulo => $cor) {
+            $this->assertCount(1, $this->nos($html, "//li[.//*[.='$rotulo']]//*[@class='inicio__valor valor--$cor']"), $rotulo);
+        }
+        $this->assertSame(['Receitas', 'Despesas', 'Investido', 'Falta pagar'], $this->textos($html, "//section[.//h2[.='O mês de maio']]//li//*[contains(@class,'inicio__rotulo--forte')]"));
+        $bloco = "//section[.//h2[.='Onde mais gastei']]";
+        $this->assertSame(['Investido em maio: R$ 800,00'], $this->textos($html, "$bloco//p[contains(@class,'inicio__rotulo--forte')]"));
+        $this->assertCount(1, $this->nos($html, "$bloco//*[contains(@class,'medidor__valor--investimento')]"));
+        $this->assertCount(1, $this->nos($html, "//polygon[contains(@class,'barra-dividida__parte--investimento')]"));
+        $this->assertStringContainsString('Já saiu da conta em maio: R$ 0,00 em gastos e R$ 800,00 investidos, sem contar o cartão', str_replace("\u{a0}", ' ', $html));
+    }
+
+    public function testCategoriasDaBarraFicamComACorDelas(): void
     {
         $this->receita(100000);
         foreach (['Primeira' => ['rosa', 60000], 'Segunda' => ['rosa', 4000], 'Terceira' => ['azul', 3000]] as $nome => [$cor, $centavos]) {
@@ -488,10 +520,15 @@ class InicioControllerTest extends TestCase
 
         $this->get('/pessoal');
 
-        // A segunda rosa pega uma cor livre, e a azul também, porque o disponível é azul. O
-        // disponível vem primeiro, mesmo menor, e as outras da maior para a menor, na barra e na legenda.
-        $this->assertSame(['principal', 'rosa', 'verde', 'laranja'], $this->coresDoLivre('//polygon'));
-        $this->assertSame(['principal', 'rosa', 'verde', 'laranja'], $this->coresDoLivre("//ul//span[contains(@class,'inicio__chave')]"));
+        // Da maior para a menor, cada uma na cor que tem no resto do sistema, mesmo repetida: o
+        // ícone da legenda, na mesma cor, diz qual é qual.
+        $this->assertSame(['principal', 'rosa', 'rosa', 'azul'], $this->coresDoLivre('//polygon'));
+        $this->assertSame(['rosa', 'rosa', 'azul'], $this->coresDoLivre("//ul[contains(@class,'inicio__legenda--gastos')]//span[contains(@class,'cartao-painel__icone')]"));
+        // Sem teto, a barra de "Onde mais gastei" também tem a cor da categoria.
+        $this->assertSame(
+            ['rosa', 'rosa', 'azul'],
+            array_map(fn($no): string => (string)preg_replace('/^.*--/', '', $no->getAttribute('class')), $this->nos($this->pagina(), "//section[.//h2[.='Onde mais gastei']]//*[contains(@class,'medidor__valor--')]")),
+        );
     }
 
     public function testContaDoCartaoNaoTemCaixaNoChecklist(): void

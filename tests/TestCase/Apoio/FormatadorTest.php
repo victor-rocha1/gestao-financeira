@@ -30,6 +30,13 @@ class FormatadorTest extends TestCase
         $this->assertSame('-R$ 1.500,00', Formatador::formatarMoeda(-150000));
     }
 
+    public function testMoedaComSinal(): void
+    {
+        $this->assertSame('− ' . Formatador::formatarMoeda(100), Formatador::formatarComSinal(-100));
+        $this->assertSame(Formatador::formatarMoeda(100), Formatador::formatarComSinal(100));
+        $this->assertSame('+ ' . Formatador::formatarMoeda(100), Formatador::formatarComSinal(100, true));
+    }
+
     public function testMoedaNoLimiteDoInteiro(): void
     {
         $this->assertSame('-R$ 92.233.720.368.547.758,08', Formatador::formatarMoeda(PHP_INT_MIN));

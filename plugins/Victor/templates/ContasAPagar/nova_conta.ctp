@@ -14,16 +14,6 @@ use App\Apoio\Formatador;
 $lista = '/pessoal/contas-a-pagar';
 $valor = $conta->getInvalidField('valor')
     ?? ($conta->get('valor_centavos') ? Formatador::formatarCampo((int)$conta->get('valor_centavos')) : '');
-$botao = fn(array $dados): string => $this->element('botao', $dados + [
-    'variacao' => 'principal',
-    'icone' => null,
-    'imagem' => null,
-    'tipo' => 'button',
-    'url' => null,
-    'desativado' => false,
-    'carregando' => false,
-    'atributos' => [],
-]);
 $nova = $conta->isNew();
 $campos = $this->Form->create($conta, ['url' => $lista . ($nova ? '/nova' : '/avulsas/' . $conta->id . '/editar'), 'class' => 'formulario', 'novalidate' => true])
     . $this->Form->hidden('volta', ['value' => $voltar])
@@ -43,8 +33,8 @@ $campos = $this->Form->create($conta, ['url' => $lista . ($nova ? '/nova' : '/av
     . $this->Form->control('conta_id', ['type' => 'select', 'label' => 'De onde vai sair', 'options' => $contas, 'empty' => 'Não sei ainda', 'required' => false])
     . $this->Form->control('descricao', ['label' => 'Observação', 'maxlength' => 160, 'required' => false, 'autocomplete' => 'off'])
     . '<div class="formulario__acoes">'
-    . $botao(['texto' => $nova ? 'Cadastrar' : 'Salvar', 'tipo' => 'submit'])
-    . $botao(['texto' => 'Cancelar', 'variacao' => 'secundario', 'url' => $voltar])
+    . $this->element('botao', ['texto' => $nova ? 'Cadastrar' : 'Salvar', 'tipo' => 'submit'])
+    . $this->element('botao', ['texto' => 'Cancelar', 'variacao' => 'secundario', 'url' => $voltar])
     . '</div>'
     . $this->Form->end();
 ?>
@@ -53,7 +43,5 @@ $campos = $this->Form->create($conta, ['url' => $lista . ($nova ? '/nova' : '/av
         'id' => 'dados-da-conta',
         'titulo' => 'Dados',
         'conteudo' => $campos,
-        'complemento' => null,
-        'descricao' => null,
     ]) ?>
 </div>

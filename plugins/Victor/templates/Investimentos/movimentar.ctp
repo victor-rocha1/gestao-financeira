@@ -17,8 +17,6 @@
  * @var list<array{investimento: \Financeiro\Model\Entity\Investimento, saldo: int}> $aplicacoes As que servem nesta aba.
  */
 use App\Apoio\Formatador;
-use Cake\I18n\Date;
-use Financeiro\Action\GravarLancamento;
 use Financeiro\Form\AplicacaoForm;
 
 $lista = '/pessoal/investimentos';
@@ -71,11 +69,10 @@ $falta = match (true) {
 ]) ?>
     <?= $this->Form->hidden('chave_envio', ['value' => $chave]) ?>
 
-    <nav class="abas" aria-label="Tipo de movimentação">
-        <?php foreach ([AplicacaoForm::APLICAR => 'Aplicar', AplicacaoForm::RESGATAR => 'Resgatar'] as $chaveDaAba => $rotulo) : ?>
-            <a class="abas__aba" href="<?= h($this->Url->build("$lista/movimentar/$chaveDaAba$consulta")) ?>"<?= $chaveDaAba === $aba ? ' aria-current="page"' : '' ?>><?= h($rotulo) ?></a>
-        <?php endforeach; ?>
-    </nav>
+    <?= $this->element('Financeiro.navegacao/abas', ['nome' => 'Tipo de movimentação', 'aba' => $aba, 'abas' => [
+        AplicacaoForm::APLICAR => ['Aplicar', "$lista/movimentar/" . AplicacaoForm::APLICAR . $consulta],
+        AplicacaoForm::RESGATAR => ['Resgatar', "$lista/movimentar/" . AplicacaoForm::RESGATAR . $consulta],
+    ]]) ?>
 
     <?php if ($falta !== null) : ?>
         <?= $this->element('estado_vazio', [
@@ -83,14 +80,7 @@ $falta = match (true) {
             'texto' => $falta[1],
             'acao' => $this->element('botao', [
                 'texto' => $falta[2],
-                'icone' => null,
                 'url' => $falta[3],
-                'variacao' => 'principal',
-                'imagem' => null,
-                'tipo' => 'button',
-                'desativado' => false,
-                'carregando' => false,
-                'atributos' => [],
             ]),
         ]) ?>
     <?php else : ?>
@@ -108,29 +98,13 @@ $falta = match (true) {
             <?= $escolha('conta_id', 'O dinheiro sai de', $opcoesDeConta, 'Escolha a conta') ?>
             <?= $escolha('investimento_id', 'Aplicar em', $opcoesDeAplicacao, 'Escolha a aplicação') ?>
         <?php endif; ?>
-        <?= $this->Form->control('data', [
-            'type' => 'date',
-            'label' => 'Data',
-            'max' => $hoje->format('Y-m-d'),
-            'min' => (new Date(GravarLancamento::INICIO))->format('Y-m-d'),
-            'required' => false,
-        ]) ?>
-        <?= $this->Form->control('descricao', [
-            'label' => 'Descrição (opcional)',
-            'placeholder' => 'Algo para lembrar depois',
-            'maxlength' => 160,
-            'autocomplete' => 'off',
-            'required' => false,
-        ]) ?>
+        <?= $this->element('Financeiro.campos/campo_data', ['hoje' => $hoje]) ?>
+        <?= $this->element('Financeiro.campos/campo_descricao', ['exemplo' => 'Algo para lembrar depois']) ?>
 
-        <div class="como-fica" data-como-fica hidden>
-            <p class="como-fica__titulo" data-titulo></p>
-            <ul class="como-fica__linhas" data-linhas></ul>
-            <p class="como-fica__nota" data-nota></p>
-        </div>
+        <?= $this->element('Financeiro.formularios/como_fica') ?>
 
         <div class="lancar__acoes">
-            <a class="botao botao--secundario" href="<?= h($this->Url->build($escolhida === null ? $lista : "$lista/$escolhida")) ?>">Cancelar</a>
+            <a class="botao botao--secundario" href="<?= $this->Url->build($escolhida === null ? $lista : "$lista/$escolhida") ?>">Cancelar</a>
             <button type="submit" class="botao botao--principal"><?= $resgatar ? 'Salvar resgate' : 'Salvar aplicação' ?></button>
         </div>
     <?php endif; ?>

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\View\Helper;
 
+use Cake\Form\Form;
 use Cake\View\Helper\FormHelper as FormHelperDoCake;
 
 /**
@@ -18,5 +19,15 @@ class FormHelper extends FormHelperDoCake
     public function create(mixed $context = null, array $options = []): string
     {
         return parent::create($context, $options + ['type' => 'post']);
+    }
+
+    /**
+     * A primeira mensagem de erro do campo, para os campos que a tela desenha sem o control().
+     */
+    public function primeiroErro(Form $form, string $campo): ?string
+    {
+        $erros = $form->getErrors()[$campo] ?? [];
+
+        return $erros === [] ? null : (string)current($erros);
     }
 }

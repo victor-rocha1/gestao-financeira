@@ -14,11 +14,8 @@
  * @var array<string, array<int, string>> $categorias As de gasto, pela principal.
  */
 use App\Apoio\Formatador;
-use Cake\I18n\Date;
-use Financeiro\Action\GravarLancamento;
 use Financeiro\Service\FaturasDoCartao;
 
-$erro = fn(string $campo): ?string => ($form->getErrors()[$campo] ?? []) === [] ? null : (string)current($form->getErrors()[$campo]);
 // Juros só fazem sentido no parcial de uma fatura que já fechou.
 $fechada = !$fatura['fecha_em']->greaterThan($hoje);
 ?>
@@ -36,7 +33,7 @@ $fechada = !$fatura['fecha_em']->greaterThan($hoje);
         'nome' => 'valor',
         'rotulo' => 'Valor pago',
         'valor' => (string)$form->getData('valor'),
-        'erro' => $erro('valor'),
+        'erro' => $this->Form->primeiroErro($form, 'valor'),
         'autofocus' => true,
     ]) ?>
     <?= $this->Form->control('conta_id', [
@@ -46,13 +43,7 @@ $fechada = !$fatura['fecha_em']->greaterThan($hoje);
         'empty' => 'Escolha a conta',
         'required' => false,
     ]) ?>
-    <?= $this->Form->control('data', [
-        'type' => 'date',
-        'label' => 'Data do pagamento',
-        'max' => $hoje->format('Y-m-d'),
-        'min' => (new Date(GravarLancamento::INICIO))->format('Y-m-d'),
-        'required' => false,
-    ]) ?>
+    <?= $this->element('Financeiro.campos/campo_data', ['hoje' => $hoje, 'rotulo' => 'Data do pagamento']) ?>
 
     <?php if ($fechada) : ?>
         <fieldset class="pagar__parcial">
@@ -78,7 +69,7 @@ $fechada = !$fatura['fecha_em']->greaterThan($hoje);
     <?php endif; ?>
 
     <div class="lancar__acoes">
-        <a class="botao botao--secundario" href="<?= h($this->Url->build($endereco)) ?>">Cancelar</a>
+        <a class="botao botao--secundario" href="<?= $this->Url->build($endereco) ?>">Cancelar</a>
         <button type="submit" class="botao botao--principal">Pagar fatura</button>
     </div>
 <?= $this->Form->end() ?>

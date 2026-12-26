@@ -37,4 +37,18 @@ class TelasEmCtpTest extends TestCase
         $this->assertNotEmpty($extensoes);
         $this->assertSame([], array_keys(array_filter($extensoes, fn(string $extensao): bool => $extensao !== 'ctp')));
     }
+
+    /**
+     * O Url->build() já devolve o endereço escapado. Com h() por cima, `&periodo=` vira
+     * `&amp;periodo=` no link e a tela seguinte perde o filtro.
+     */
+    public function testEnderecoNaoEhEscapadoDuasVezes(): void
+    {
+        $dobrados = array_filter(
+            array_keys($this->extensoes()),
+            fn(string $tela): bool => str_contains((string)file_get_contents($tela), 'h($this->Url->build('),
+        );
+
+        $this->assertSame([], array_values($dobrados));
+    }
 }

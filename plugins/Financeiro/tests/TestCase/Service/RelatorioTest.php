@@ -293,15 +293,74 @@ class RelatorioTest extends TestCase
         $this->assertSame(['faturas' => 0, 'investido' => 0], $this->mes('2027-03-01')['fora']);
     }
 
+    public function testInvestidoSaiDaSobraENaoViraDespesa(): void
+    {
+        $this->tresMeses();
+        $investimento = $this->investimento();
+        $this->aporte($investimento, 35000, '2027-02-11');
+        $this->resgate($investimento, 5000, '2027-03-11');
+
+        $marco = $this->mes('2027-03-01');
+        $this->assertSame([0, 35000, -5000], array_column($marco['meses'], 'investido'));
+        $this->assertSame([40000, -5000, 15000], array_column($marco['meses'], 'sobra'));
+        $this->assertSame([60000, 70000, 90000], array_column($marco['meses'], 'despesas'));
+        $this->assertSame('Não em fevereiro.', $marco['frase']);
+
+        $ano = $this->ano();
+        $this->assertSame([300000, 220000, 30000, 50000], [$ano['receitas'], $ano['despesas'], $ano['fora']['investido'], $ano['sobra']]);
+        $this->assertSame($ano['sobra'], array_sum(array_column($ano['meses'], 'sobra')));
+    }
+
+    /**
+     * Pela categoria do investimento, somando as aplicações dela; sem categoria, o nome da aplicação.
+     */
+    public function testInvestimentosPorCategoriaSeparadosDosGastos(): void
+    {
+        $this->gasto($this->mercado, 60000, '2027-05-03');
+        $viagens = $this->inserir('categorias', ['perfil_id' => $this->ids['perfil_pessoal'], 'grupo' => 'objetivo', 'nome' => 'Viagens de teste']);
+        foreach (['Um' => 10000, 'Dois' => 5000] as $nome => $valor) {
+            $id = $this->investimento($nome);
+            $this->conexao->update('investimentos', ['objetivo_id' => $viagens], ['id' => $id]);
+            $this->aporte($id, $valor, '2027-05-04');
+        }
+        $solta = $this->investimento('Sem categoria');
+        $this->aporte($solta, 25000, '2027-04-04');
+        $this->aporte($solta, 25000, '2027-05-04');
+        $this->excluir($this->aporte($solta, 7700, '2027-05-05'));
+
+        $maio = $this->mes();
+        $this->assertSame([
+            ['nome' => 'Sem categoria', 'valor' => 25000, 'anterior' => 25000],
+            ['nome' => 'Viagens de teste', 'valor' => 15000, 'anterior' => 0],
+        ], $maio['investimentos']);
+        $this->assertSame(['Mercado'], array_map(fn(array $item): string => $item['categoria']->nome, $maio['categorias']));
+
+        $ano = $this->ano();
+        // A porcentagem é sobre tudo o que teve destino: 600 gastos e 650 investidos.
+        $this->assertSame([
+            ['nome' => 'Sem categoria', 'valor' => 50000, 'porcentagem' => 40],
+            ['nome' => 'Viagens de teste', 'valor' => 15000, 'porcentagem' => 12],
+        ], $ano['investimentos']);
+        $this->assertSame([48], array_column($ano['categorias'], 'porcentagem'));
+    }
+
+    public function testMesSoComInvestimentoNaoEVazio(): void
+    {
+        $this->aporte($this->investimento(), 20000, '2027-05-11');
+
+        $this->assertFalse($this->mes()['vazio']);
+        $this->assertFalse($this->ano()['vazio']);
+        $this->assertSame('Não, faltaram ' . self::reais(20000) . '.', $this->mes()['frase']);
+    }
+
     public function testExplicacaoSoCitaOQueHouveNoPeriodo(): void
     {
-        $inicio = 'É o que recebeu menos o que gastou, não o saldo da conta.';
+        $cartao = ' Compra no cartão conta no mês em que foi feita, e a parcela no mês dela';
         $texto = fn(int $faturas, int $investido): string => str_replace("\u{a0}", ' ', Relatorio::explicacao(['faturas' => $faturas, 'investido' => $investido]));
 
-        $this->assertSame($inicio, $texto(0, 0));
-        $this->assertSame("$inicio Também saíram da conta R$ 300,00 de fatura, que já contaram no mês da compra, e R$ 200,00 investidos, que continuam seus.", $texto(30000, 20000));
-        $this->assertSame("$inicio Também saíram da conta R$ 200,00 investidos, que continuam seus.", $texto(0, 20000));
-        $this->assertSame("$inicio Também saíram da conta R$ 300,00 de fatura, que já contaram no mês da compra.", $texto(30000, -5000));
+        $this->assertSame("A sobra é receitas menos despesas. Não é o saldo da conta.$cartao.", $texto(0, 0));
+        $this->assertSame("A sobra é receitas menos despesas e menos o que você investiu. Não é o saldo da conta.$cartao: por isso a fatura paga (R$ 300,00) não desconta de novo.", $texto(30000, 20000));
+        $this->assertSame("A sobra é receitas menos despesas, mais o que você resgatou dos investimentos. Não é o saldo da conta.$cartao.", $texto(0, -5000));
     }
 
     public function testGastosDaContaPorCategoriaSemOCartao(): void

@@ -13,7 +13,7 @@
  */
 $ativo = !empty($ativo);
 ?>
-<a class="menu-item<?= $ativo ? ' menu-item--ativo' : '' ?>" href="<?= h($this->Url->build($url)) ?>" data-texto="<?= h($texto) ?>"<?= $ativo ? ' aria-current="page"' : '' ?>>
+<a class="menu-item<?= $ativo ? ' menu-item--ativo' : '' ?>" href="<?= $this->Url->build($url) ?>" data-texto="<?= h($texto) ?>"<?= $ativo ? ' aria-current="page"' : '' ?>>
     <?= $this->element('icone', ['nome' => $icone, 'preenchido' => $ativo]) ?>
     <span class="menu-item__texto"><?= h($texto) ?></span>
 </a>

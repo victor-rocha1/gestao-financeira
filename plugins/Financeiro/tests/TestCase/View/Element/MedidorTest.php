@@ -17,7 +17,7 @@ class MedidorTest extends TestCase
 
     private function medidor(int $valor, int $total, string $cor = 'tranquilo', string $tamanho = 'normal'): string
     {
-        return (new AppView())->element('Financeiro.medidor', ['valor' => $valor, 'total' => $total, 'cor' => $cor, 'tamanho' => $tamanho]);
+        return (new AppView())->element('Financeiro.graficos/medidor', ['valor' => $valor, 'total' => $total, 'cor' => $cor, 'tamanho' => $tamanho]);
     }
 
     public function testValorProporcionalAoTotal(): void
@@ -54,7 +54,7 @@ class MedidorTest extends TestCase
 
     public function testOQueAindaVaiCairApareceMaisClaro(): void
     {
-        $html = (new AppView())->element('Financeiro.medidor', ['valor' => 5000, 'previsto' => 2500, 'total' => 10000, 'cor' => 'tranquilo', 'tamanho' => 'normal']);
+        $html = (new AppView())->element('Financeiro.graficos/medidor', ['valor' => 5000, 'previsto' => 2500, 'total' => 10000, 'cor' => 'tranquilo', 'tamanho' => 'normal']);
 
         $this->assertSame('75%', $this->nos($html, "//*[contains(@class,'medidor__previsto')]")[0]->getAttribute('width'));
         $this->assertCount(0, $this->nos($this->medidor(5000, 10000), "//*[contains(@class,'medidor__previsto')]"));

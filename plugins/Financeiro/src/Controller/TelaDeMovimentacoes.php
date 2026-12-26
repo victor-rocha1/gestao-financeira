@@ -141,7 +141,7 @@ trait TelaDeMovimentacoes
             $valor = Dinheiro::deTexto($texto);
             if ($valor === null || $valor <= 0) {
                 $erro = 'Informe um valor como 1.234,56.';
-                $this->Flash->erro('Não foi salvo. Confira 1 campo.');
+                $this->avisarErros(1);
             } else {
                 $gravar = new GravarLancamento($hoje, $this->usuarioId());
                 $socio = MovimentarSocio::doSocio($lancamento->tipo);
@@ -204,8 +204,7 @@ trait TelaDeMovimentacoes
                     $this->Flash->erro($recusado->getMessage());
                 }
             } else {
-                $erros = count($form->getErrors());
-                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+                $this->avisarErros(count($form->getErrors()));
             }
         } else {
             $form->setData($this->dadosDoGasto($lancamento));
@@ -274,8 +273,7 @@ trait TelaDeMovimentacoes
                     $this->Flash->erro($recusado->getMessage());
                 }
             } else {
-                $erros = count($form->getErrors());
-                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+                $this->avisarErros(count($form->getErrors()));
             }
         } else {
             $form->setData($atuais);
@@ -339,8 +337,7 @@ trait TelaDeMovimentacoes
                     $this->Flash->erro($recusado->getMessage());
                 }
             } else {
-                $erros = count($form->getErrors());
-                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+                $this->avisarErros(count($form->getErrors()));
             }
         } else {
             $daConta = null;

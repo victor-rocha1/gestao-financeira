@@ -43,6 +43,14 @@ final class Formatador
     }
 
     /**
+     * O valor com o sinal separado, como nas telas: "− R$ 1,00" e, com `$mais`, "+ R$ 1,00".
+     */
+    public static function formatarComSinal(int $centavos, bool $mais = false): string
+    {
+        return ($centavos < 0 ? '− ' : ($mais ? '+ ' : '')) . self::formatarMoeda(abs($centavos));
+    }
+
+    /**
      * Centavos no formato de um campo de valor, sem o "R$": 150000 vira "1.500,00".
      */
     public static function formatarCampo(int $centavos): string

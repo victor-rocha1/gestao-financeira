@@ -106,8 +106,11 @@ class MovimentacoesControllerTest extends TestCase
             $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__valor ') or @class='movimentacao__valor']"),
         );
         // O que entra em verde e o que sai em vermelho.
-        $this->assertSame(['+ R$ 300,00', '+ R$ 5.000,00'], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__valor--entrada')]"));
-        $this->assertSame(['− R$ 100,00', '− R$ 82,00'], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__valor--saida')]"));
+        $this->assertSame(['+ R$ 300,00', '+ R$ 5.000,00'], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__valor valor--entrada')]"));
+        $this->assertSame(['− R$ 100,00', '− R$ 82,00'], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__valor valor--saida')]"));
+        // O resumo usa as mesmas cores da lista.
+        $this->assertCount(1, $this->nos($this->pagina(), "//dl[@class='resumo']/div[dt='Receitas']/dd[contains(@class,'valor--entrada')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//dl[@class='resumo']/div[dt='Suas despesas']/dd[contains(@class,'valor--saida')]"));
         $this->assertSame(['Gasto. Jantar'], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__detalhe')][contains(.,'Jantar')]"));
     }
 
@@ -126,15 +129,19 @@ class MovimentacoesControllerTest extends TestCase
         $acao->aplicar(['valor_centavos' => 20000, 'data' => new Date('2027-05-10'), 'chave_envio' => self::chave($this->envio++)] + $dados);
         $acao->resgatar(['valor_centavos' => 5000, 'data' => new Date('2027-05-12'), 'chave_envio' => self::chave($this->envio++)] + $dados);
         PerfilAberto::limpar();
-        $amarelo = "//*[contains(@class,'movimentacao__valor--aplicacao')]";
+        $amarelo = "//*[contains(@class,'movimentacao__valor valor--aplicacao')]";
 
         $this->get(self::ENDERECO);
         $this->assertSame(['R$ 50,00', 'R$ 200,00'], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__valor')]"));
         $this->assertSame(['R$ 200,00'], $this->textos($this->pagina(), $amarelo));
+        // Sem receita, investir 150 deixa faltando 150, à vista no resumo.
+        $this->assertSame(['Receitas', 'Suas despesas', 'Investido', 'Faltou'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__rotulo')]"));
+        $this->assertSame(['R$ 0,00', 'R$ 0,00', 'R$ 150,00', 'R$ 150,00'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__valor')]"));
+        $this->assertStringContainsString('menos o que você investiu', $this->pagina());
 
         $this->get('/pessoal/contas-bancarias/' . $this->ids['conta_inter'] . '/extrato');
         $this->assertSame(['− R$ 200,00'], $this->textos($this->pagina(), $amarelo));
-        $this->assertSame([], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__valor--saida')]"));
+        $this->assertSame([], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__valor valor--saida')]"));
     }
 
     public function testResumoSeparaRetiradaDeGasto(): void
@@ -188,7 +195,7 @@ class MovimentacoesControllerTest extends TestCase
         $this->get(self::ENDERECO . '?busca=lanche');
         $this->assertSame(['Suas despesas'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__rotulo')]"));
         $this->assertSame(['R$ 15,00'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__valor')]"));
-        $this->assertStringNotContainsString('Sobra é', $this->pagina());
+        $this->assertStringNotContainsString('A sobra é', $this->pagina());
 
         $this->get(self::ENDERECO . '?busca=xyz');
         $this->assertCount(0, $this->nos($this->pagina(), "//*[@aria-label='Resumo do período']"));
@@ -204,7 +211,7 @@ class MovimentacoesControllerTest extends TestCase
         $this->get(self::ENDERECO);
 
         $this->assertStringNotContainsString('Jantar', $this->pagina());
-        $this->assertSame(['R$ 0,00', 'R$ 10,00', '-R$ 10,00'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__valor')]"));
+        $this->assertSame(['R$ 0,00', 'R$ 10,00', 'R$ 10,00'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__valor')]"));
     }
 
     public function testSemNenhumaConvidaParaLancar(): void

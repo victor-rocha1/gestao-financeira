@@ -2,7 +2,8 @@
  * Navegação (HU-04, Figma: Co-dashboard, Ce-dashboard e Ce-menu). Só variáveis --cor-*.
  * - computador (1024 px ou mais): menu lateral de 236 px, a 14 px das bordas;
  * - tablet (768 a 1023 px): o mesmo menu vira a faixa de ícones de 76 px;
- * - celular (menos de 768 px): barra de baixo de 64 px, que encolhe para 50 px ao rolar.
+ * - celular (menos de 768 px): barra de baixo de 64 px, que encolhe para 50 px ao rolar,
+ *   some ao descer e volta ao subir.
  * O vidro de cada peça está em vidro.css.
  */
 
@@ -307,6 +308,12 @@
         display: flex;
         align-items: center;
         gap: 8px;
+        transition: transform var(--movimento-medio) var(--movimento-padrao);
+    }
+
+    /* Some ao descer a página e volta ao subir. Com o foco do teclado nela, fica. */
+    .barra-inferior--escondida:not(:focus-within) {
+        transform: translateY(calc(100% + 40px + env(safe-area-inset-bottom)));
     }
 
     .barra {

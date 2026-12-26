@@ -53,10 +53,6 @@
     --color-cartao-inter: var(--cor-cartao-inter);
     --color-cartao-bradesco: var(--cor-cartao-bradesco);
     --color-cartao-bradesco-suave: var(--cor-cartao-bradesco-suave);
-    --color-cartao-arte-inter: var(--cor-cartao-arte-inter);
-    --color-cartao-arte-inter-2: var(--cor-cartao-arte-inter-2);
-    --color-cartao-arte-bradesco: var(--cor-cartao-arte-bradesco);
-    --color-cartao-arte-bradesco-2: var(--cor-cartao-arte-bradesco-2);
     --color-cartao-neutro: var(--cor-cartao-neutro);
     --color-cartao-arte-neutro: var(--cor-cartao-arte-neutro);
     --color-cartao-arte-neutro-2: var(--cor-cartao-arte-neutro-2);
@@ -79,11 +75,6 @@
     --color-categoria-petroleo-suave: var(--cor-categoria-petroleo-suave);
     --color-categoria-cinza-suave: var(--cor-categoria-cinza-suave);
     --color-serie-amarelo: var(--cor-serie-amarelo);
-    --color-serie-marrom: var(--cor-serie-marrom);
-    --color-serie-ceu: var(--cor-serie-ceu);
-    --color-serie-lima: var(--cor-serie-lima);
-    --color-serie-lilas: var(--cor-serie-lilas);
-    --color-serie-vinho: var(--cor-serie-vinho);
 }
 
 /* Números com largura fixa, para alinhar em colunas (Design, Tipografia). */

@@ -28,7 +28,7 @@ class BarraDivididaTest extends TestCase
      */
     private function barra(array $partes): string
     {
-        return (new AppView())->element('Financeiro.barra_dividida', ['partes' => $partes]);
+        return (new AppView())->element('Financeiro.graficos/barra_dividida', ['partes' => $partes]);
     }
 
     /**
@@ -117,6 +117,32 @@ class BarraDivididaTest extends TestCase
         $this->assertSame(['barra-dividida__parte barra-dividida__parte--vazia'], array_map(fn($no) => $no->getAttribute('class'), $this->nos($html, '//polygon')));
     }
 
+    public function testPartePrevistaFicaMaisClara(): void
+    {
+        $html = $this->barra([['valor' => 100, 'cor' => 'inter'], ['valor' => 50, 'cor' => 'inter', 'previsto' => true]]);
+
+        $this->assertSame(
+            ['barra-dividida__parte barra-dividida__parte--inter', 'barra-dividida__parte barra-dividida__parte--inter barra-dividida__parte--previsto'],
+            array_map(fn($no) => $no->getAttribute('class'), $this->nos($html, '//polygon')),
+        );
+    }
+
+    /**
+     * A legenda tem que ter toda cor que a barra aceita, com a mesma variável.
+     */
+    public function testAChaveTemAMesmaCorDaParte(): void
+    {
+        $css = (string)file_get_contents(ROOT . DS . 'resources' . DS . 'css' . DS . 'componentes.css');
+
+        preg_match_all('/\.barra-dividida__parte--([a-z]+),\s*\.chave--([a-z]+)\s*\{\s*fill: (var\([a-z-]+\));\s*background: (var\([a-z-]+\));/', $css, $regras, PREG_SET_ORDER);
+
+        $this->assertCount(16, $regras);
+        foreach ($regras as [, $parte, $chave, $fill, $fundo]) {
+            $this->assertSame([$parte, $fill], [$chave, $fundo]);
+            $this->assertStringContainsString("barra-dividida__parte--$parte", $this->barra([['valor' => 1, 'cor' => $parte]]));
+        }
+    }
+
     public function testCorDesconhecidaERecusada(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -131,12 +157,13 @@ class BarraDivididaTest extends TestCase
             'inter' => '--cor-cartao-inter',
             'bradesco' => '--cor-cartao-bradesco',
             'principal' => '--cor-principal',
+            'investimento' => '--cor-serie-amarelo',
             'reservas' => '--cor-corte-reservas',
             'mae' => '--cor-corte-mae',
             'vazia' => '--cor-borda',
         ] as $cor => $variavel) {
             $this->assertMatchesRegularExpression(
-                '/\.barra-dividida__parte--' . $cor . '\s*\{\s*fill:\s*var\(' . $variavel . '\);/',
+                '/\.barra-dividida__parte--' . $cor . ',[^{]*\{\s*fill:\s*var\(' . $variavel . '\);/',
                 $css,
                 $cor,
             );

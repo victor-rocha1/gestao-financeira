@@ -275,6 +275,22 @@ class PainelDoMesTest extends TestCase
         $this->assertSame([5000, 15000], [$bradesco['saldo'], $bradesco['investido']]);
     }
 
+    public function testGastosTrazemOInvestidoSeparado(): void
+    {
+        $this->gasto(5000, '2027-05-03');
+        $conta = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Aplicação de teste']);
+        $this->lancar('aporte', '2027-05-02', 80000, [
+            ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => -80000],
+            ['conta_id' => $conta, 'valor_centavos' => 80000],
+        ]);
+
+        $gastos = $this->painel()->gastos();
+
+        $this->assertSame([5000, 80000], [$gastos['total'], $gastos['investido']]);
+        $this->assertSame([['nome' => 'Aplicação de teste', 'valor' => 80000]], $gastos['investimentos']);
+        $this->assertSame([5000], array_column($this->painel()->ondeMaisGastei(), 'gasto'));
+    }
+
     public function testOndeMaisGasteiNaoRepeteASubcategoria(): void
     {
         $refeicao = $this->ids['categoria_refeicao'];
@@ -288,7 +304,7 @@ class PainelDoMesTest extends TestCase
         $lista = fn(): array => array_map(fn(array $item): array => [$item['nome'], $item['gasto']], $this->painel()->ondeMaisGastei());
 
         $limite($lanches);
-        $this->assertSame([['Categoria refeicao, sem Lanches', 5000], ['Lanches', 2000]], $lista());
+        $this->assertSame([['Categoria refeicao', 7000]], $lista());
 
         $limite($refeicao);
         $this->assertSame([['Categoria refeicao', 7000]], $lista());

@@ -16,7 +16,8 @@ use Financeiro\Model\Entity\Lancamento;
 /**
  * Relatórios do perfil aberto: o mês (HU-29) e o ano (HU-30). Receitas: os lançamentos do tipo receita, pela data.
  * Despesas: as do GastosPorCategoria, pela competência. Os totais são os de Movimentações. O
- * ajuste de saldo fica à parte: não conta como receita nem despesa.
+ * ajuste de saldo fica à parte: não conta como receita nem despesa. O investido (InvestidoNoPeriodo)
+ * também não é despesa, mas sai da sobra: receitas − despesas − investido.
  */
 final class Relatorio
 {
@@ -35,17 +36,18 @@ final class Relatorio
      *     vazio: bool,
      *     receitas: int,
      *     despesas: int,
-     *     meses: list<array{mes: \Cake\I18n\Date, receitas: int, despesas: int}>,
+     *     meses: list<array{mes: \Cake\I18n\Date, receitas: int, despesas: int, investido: int, sobra: int}>,
      *     frase: string,
      *     pagamento: array{conta: int, cartoes: list<array{nome: string, cor: string, valor: int}>},
      *     categorias: list<array{categoria: \Financeiro\Model\Entity\Categoria, valor: int, anterior: int}>,
+     *     investimentos: list<array{nome: string, valor: int, anterior: int}>,
      *     maior: int,
      *     ajuste: int,
      *     fora: array{faturas: int, investido: int}
      * }
      *
      * `meses` vai de janeiro até o mês. `categorias`: as que gastaram no mês ou no anterior, da
-     * maior para a menor; `maior` é a escala dos medidores. `anterior` é nulo no primeiro mês do
+     * maior para a menor; `investimentos`, igual, pela categoria do investimento; `maior` é a escala dos medidores. `anterior` é nulo no primeiro mês do
      * sistema, que não tem com o que comparar. `ajuste`: o quanto os ajustes de
      * saldo mudaram as contas no mês. `fora`: o que mexeu no saldo sem ser receita nem despesa.
      */
@@ -66,27 +68,33 @@ final class Relatorio
             }
         }
         usort($itens, fn(array $a, array $b): int => [$b['valor'], $b['anterior']] <=> [$a['valor'], $a['anterior']]);
+        $investimentos = [];
+        foreach ((new InvestidoNoPeriodo())->porMes($anterior, $mes->lastOfMonth()) as $nome => $porMes) {
+            $investimentos[] = ['nome' => (string)$nome, 'valor' => $porMes[$chave] ?? 0, 'anterior' => $porMes[$anterior->format('Y-m')] ?? 0];
+        }
+        usort($investimentos, fn(array $a, array $b): int => [$b['valor'], $b['anterior']] <=> [$a['valor'], $a['anterior']]);
         $ajuste = $this->ajuste($mes);
 
         return [
             'mes' => $mes,
             'anterior' => $anterior->lessThan(new Date(GravarLancamento::INICIO)) ? null : $anterior,
-            'vazio' => $doMes['receitas'] === 0 && $doMes['despesas'] === 0 && $ajuste === 0 && array_filter(array_column($itens, 'valor')) === [],
+            'vazio' => $doMes['receitas'] === 0 && $doMes['despesas'] === 0 && $ajuste === 0 && array_filter([...array_column($itens, 'valor'), ...array_column($investimentos, 'valor')]) === [],
             'receitas' => $doMes['receitas'],
             'despesas' => $doMes['despesas'],
             'meses' => $meses,
             'frase' => self::frase($meses),
             'pagamento' => $this->pagamento($mes),
             'categorias' => $itens,
-            'maior' => max([0, ...array_column($itens, 'valor'), ...array_column($itens, 'anterior')]),
+            'investimentos' => $investimentos,
+            'maior' => max([0, ...array_column($itens, 'valor'), ...array_column($itens, 'anterior'), ...array_column($investimentos, 'valor'), ...array_column($investimentos, 'anterior')]),
             'ajuste' => $ajuste,
-            'fora' => $this->fora($mes, $mes->lastOfMonth()),
+            'fora' => ['faturas' => $this->faturasPagas($mes, $mes->lastOfMonth()), 'investido' => $doMes['investido']],
         ];
     }
 
     /**
      * O ano (HU-30): os totais (a soma dos meses), os meses até hoje e as categorias com a
-     * porcentagem das despesas, arredondada em cada uma.
+     * porcentagem do que foi gasto e investido, arredondada em cada uma.
      *
      * @return array{
      *     ano: int,
@@ -94,9 +102,10 @@ final class Relatorio
      *     receitas: int,
      *     despesas: int,
      *     sobra: int,
-     *     meses: list<array{mes: \Cake\I18n\Date, receitas: int, despesas: int}>,
+     *     meses: list<array{mes: \Cake\I18n\Date, receitas: int, despesas: int, investido: int, sobra: int}>,
      *     emAndamento: \Cake\I18n\Date|null,
      *     categorias: list<array{categoria: \Financeiro\Model\Entity\Categoria, valor: int, porcentagem: int}>,
+     *     investimentos: list<array{nome: string, valor: int, porcentagem: int}>,
      *     maior: int,
      *     fora: array{faturas: int, investido: int}
      * }
@@ -123,30 +132,44 @@ final class Relatorio
                 $itens[] = ['categoria' => $categorias[$id], 'valor' => $valor];
             }
         }
-        // Sobre o que as categorias da lista somam: a que ficou negativa por um estorno (HU-36)
-        // não entra. Arredonda meio para cima, sem float.
-        $soma = array_sum(array_column($itens, 'valor'));
-        $itens = array_map(fn(array $item): array => $item + ['porcentagem' => intdiv(200 * $item['valor'] + $soma, 2 * $soma)], $itens);
+        $fim = $ultimo === 0 ? null : end($meses)['mes']->lastOfMonth();
+        $investimentos = [];
+        foreach ($fim === null ? [] : (new InvestidoNoPeriodo())->porMes(new Date("$ano-01-01"), $fim) as $nome => $porMes) {
+            if (array_sum($porMes) !== 0) {
+                $investimentos[] = ['nome' => (string)$nome, 'valor' => array_sum($porMes)];
+            }
+        }
+        // Sobre o que as duas listas somam: a categoria que ficou negativa por um estorno (HU-36) e
+        // o investimento que mais devolveu do que recebeu não entram. Arredonda meio para cima, sem float.
+        $soma = array_sum(array_filter([...array_column($itens, 'valor'), ...array_column($investimentos, 'valor')], fn(int $valor): bool => $valor > 0));
+        $comPorcentagem = fn(array $item): array => $item + ['porcentagem' => $item['valor'] <= 0 ? 0 : intdiv(200 * $item['valor'] + $soma, 2 * $soma)];
+        $itens = array_map($comPorcentagem, $itens);
+        $investimentos = array_map($comPorcentagem, $investimentos);
         usort($itens, fn(array $a, array $b): int => $b['valor'] <=> $a['valor']);
+        usort($investimentos, fn(array $a, array $b): int => $b['valor'] <=> $a['valor']);
 
         return [
             'ano' => $ano,
-            'vazio' => $receitas === 0 && $despesas === 0 && $gastos === [],
+            'vazio' => $receitas === 0 && $despesas === 0 && $gastos === [] && $investimentos === [],
             'receitas' => $receitas,
             'despesas' => $despesas,
-            'sobra' => $receitas - $despesas,
+            'sobra' => array_sum(array_column($meses, 'sobra')),
             'meses' => $meses,
             'emAndamento' => $ano === $this->hoje->year ? $this->hoje->firstOfMonth() : null,
             'categorias' => $itens,
-            'maior' => max([0, ...array_column($itens, 'valor')]),
-            'fora' => $this->fora(new Date("$ano-01-01"), new Date("$ano-12-31")),
+            'investimentos' => $investimentos,
+            'maior' => max([0, ...array_column($itens, 'valor'), ...array_column($investimentos, 'valor')]),
+            'fora' => [
+                'faturas' => $fim === null ? 0 : $this->faturasPagas(new Date("$ano-01-01"), $fim),
+                'investido' => array_sum(array_column($meses, 'investido')),
+            ],
         ];
     }
 
     /**
-     * Receitas e despesas de janeiro até o mês do ano.
+     * Receitas, despesas, investido e o que sobrou, de janeiro até o mês do ano.
      *
-     * @return list<array{mes: \Cake\I18n\Date, receitas: int, despesas: int}>
+     * @return list<array{mes: \Cake\I18n\Date, receitas: int, despesas: int, investido: int, sobra: int}>
      */
     private function meses(int $ano, int $ate): array
     {
@@ -156,6 +179,12 @@ final class Relatorio
         foreach ((new GastosPorCategoria($this->hoje))->porMes($inicio, $fim) as $porMes) {
             foreach ($porMes as $mes => $valor) {
                 $despesas[$mes] = ($despesas[$mes] ?? 0) + $valor;
+            }
+        }
+        $investido = [];
+        foreach ((new InvestidoNoPeriodo())->porMes($inicio, $fim) as $porMes) {
+            foreach ($porMes as $mes => $valor) {
+                $investido[$mes] = ($investido[$mes] ?? 0) + $valor;
             }
         }
         $receitas = [];
@@ -177,7 +206,8 @@ final class Relatorio
         for ($numero = 1; $numero <= $ate; $numero++) {
             $data = new Date(sprintf('%d-%02d-01', $ano, $numero));
             $chave = $data->format('Y-m');
-            $meses[] = ['mes' => $data, 'receitas' => $receitas[$chave] ?? 0, 'despesas' => $despesas[$chave] ?? 0];
+            $doMes = ['receitas' => $receitas[$chave] ?? 0, 'despesas' => $despesas[$chave] ?? 0, 'investido' => $investido[$chave] ?? 0];
+            $meses[] = ['mes' => $data] + $doMes + ['sobra' => $doMes['receitas'] - $doMes['despesas'] - $doMes['investido']];
         }
 
         return $meses;
@@ -245,36 +275,35 @@ final class Relatorio
     }
 
     /**
-     * O que o "sobrou" é, e o que saiu da conta sem entrar nele, para não parecer o saldo.
+     * De onde vem a sobra, para não parecer o saldo da conta nem a fatura contada duas vezes.
      *
-     * @param array{faturas: int, investido: int} $fora De doMes() ou doAno().
+     * @param array{faturas: int, investido: int, ...} $fora De doMes(), doAno() ou do resumo de Movimentações.
      */
     public static function explicacao(array $fora): string
     {
-        $partes = [];
-        if ($fora['faturas'] > 0) {
-            $partes[] = Formatador::formatarMoeda($fora['faturas']) . ' de fatura, que já contaram no mês da compra';
-        }
-        if ($fora['investido'] > 0) {
-            $partes[] = Formatador::formatarMoeda($fora['investido']) . ' investidos, que continuam seus';
-        }
+        $investido = match ($fora['investido'] <=> 0) {
+            1 => ' e menos o que você investiu',
+            -1 => ', mais o que você resgatou dos investimentos',
+            default => '',
+        };
 
-        return 'É o que recebeu menos o que gastou, não o saldo da conta.'
-            . ($partes === [] ? '' : ' Também saíram da conta ' . implode(', e ', $partes) . '.');
+        return "A sobra é receitas menos despesas$investido. Não é o saldo da conta."
+            . ' Compra no cartão conta no mês em que foi feita, e a parcela no mês dela'
+            . ($fora['faturas'] > 0 ? ': por isso a fatura paga (' . Formatador::formatarMoeda($fora['faturas']) . ') não desconta de novo.' : '.');
     }
 
     /**
-     * "Sobrou dinheiro no fim do mês?". Mês sem receita nem despesa não conta.
+     * "Sobrou dinheiro no fim do mês?". Mês sem receita, despesa nem investimento não conta.
      *
-     * @param list<array{mes: \Cake\I18n\Date, receitas: int, despesas: int}> $meses
+     * @param list<array{mes: \Cake\I18n\Date, receitas: int, despesas: int, investido: int, sobra: int}> $meses
      */
     private static function frase(array $meses): string
     {
-        $contam = array_values(array_filter($meses, fn(array $mes): bool => $mes['receitas'] !== 0 || $mes['despesas'] !== 0));
+        $contam = array_values(array_filter($meses, fn(array $mes): bool => $mes['receitas'] !== 0 || $mes['despesas'] !== 0 || $mes['investido'] !== 0));
         if ($contam === []) {
             return '';
         }
-        $resultado = fn(array $mes): int => $mes['receitas'] - $mes['despesas'];
+        $resultado = fn(array $mes): int => $mes['sobra'];
         if (count($contam) === 1) {
             $sobra = $resultado($contam[0]);
 
@@ -404,12 +433,9 @@ final class Relatorio
     }
 
     /**
-     * O dinheiro seu que saiu das contas no período sem ser despesa: as faturas pagas (as compras
-     * delas já contaram no mês de cada uma) e o que foi aplicado, menos o resgatado.
-     *
-     * @return array{faturas: int, investido: int}
+     * O dinheiro seu que pagou faturas no período. Não é despesa: cada compra conta no mês dela.
      */
-    private function fora(Date $inicio, Date $fim): array
+    private function faturasPagas(Date $inicio, Date $fim): int
     {
         $contas = $this->fetchTable('Financeiro.Contas')->find()
             ->select(['Contas.id'])
@@ -418,25 +444,21 @@ final class Relatorio
             ->extract('id')
             ->toList();
         if ($contas === []) {
-            return ['faturas' => 0, 'investido' => 0];
+            return 0;
         }
-        $soma = function (TipoLancamento ...$tipos) use ($inicio, $fim, $contas): int {
-            $query = $this->fetchTable('Financeiro.LinhasLancamento')->find()
-                ->innerJoinWith('Lancamentos', fn(SelectQuery $lancamentos) => $lancamentos->where([
-                    'Lancamentos.deleted_at IS' => null,
-                    'Lancamentos.tipo IN' => array_column($tipos, 'value'),
-                    'Lancamentos.data >=' => $inicio,
-                    'Lancamentos.data <=' => $fim,
-                ]))
-                // A linha da pessoa guardada na conta tem o sinal trocado: tira a parte dela.
-                ->where(['OR' => ['LinhasLancamento.conta_id IN' => $contas, 'LinhasLancamento.guardado_em_conta_id IN' => $contas]]);
+        $query = $this->fetchTable('Financeiro.LinhasLancamento')->find()
+            ->innerJoinWith('Lancamentos', fn(SelectQuery $lancamentos) => $lancamentos->where([
+                'Lancamentos.deleted_at IS' => null,
+                'Lancamentos.tipo' => TipoLancamento::PagamentoFatura->value,
+                'Lancamentos.data >=' => $inicio,
+                'Lancamentos.data <=' => $fim,
+            ]))
+            // A linha da pessoa guardada na conta tem o sinal trocado: tira a parte dela.
+            ->where(['OR' => ['LinhasLancamento.conta_id IN' => $contas, 'LinhasLancamento.guardado_em_conta_id IN' => $contas]]);
 
-            return -(int)$query->select(['soma' => $query->func()->sum('LinhasLancamento.valor_centavos')])
-                ->disableHydration()
-                ->first()['soma'];
-        };
-
-        return ['faturas' => $soma(TipoLancamento::PagamentoFatura), 'investido' => $soma(TipoLancamento::Aporte, TipoLancamento::Resgate)];
+        return -(int)$query->select(['soma' => $query->func()->sum('LinhasLancamento.valor_centavos')])
+            ->disableHydration()
+            ->first()['soma'];
     }
 
     /**

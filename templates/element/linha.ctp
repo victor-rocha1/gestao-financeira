@@ -12,7 +12,7 @@
  * @var string|null $descricao
  * @var string|null $icone Nome do ícone Phosphor. Vazio: só o texto (Figma: Entradas em Categorias)
  * @var string $cor principal (padrão), sucesso, uma das 7 cores de categoria (azul, verde, roxo,
- *   rosa, laranja, petroleo, cinza) ou a de um banco (inter, bradesco)
+ *   rosa, laranja, petroleo, cinza), investimento ou a de um banco (inter, bradesco)
  * @var string|null $valor Texto à direita (já formatado, como "R$ 900,00")
  * @var string|null $complemento Linha menor embaixo do valor (Figma: "+ R$ 694,00" em Investimentos).
  *   Sem valor, fica sozinha à direita (Figma: "Sem limite" em Categorias)
@@ -21,7 +21,7 @@
  * @var array<string, string> $atributos Extras, como os do Alpine. Não trocam classe, tipo nem endereço.
  */
 $cor ??= 'principal';
-$cores = ['principal', 'sucesso', 'erro', 'azul', 'verde', 'roxo', 'rosa', 'laranja', 'petroleo', 'cinza', 'inter', 'bradesco'];
+$cores = ['principal', 'sucesso', 'erro', 'azul', 'verde', 'roxo', 'rosa', 'laranja', 'petroleo', 'cinza', 'investimento', 'inter', 'bradesco'];
 if (!in_array($cor, $cores, true)) {
     throw new InvalidArgumentException("Cor de linha desconhecida: $cor");
 }
@@ -57,7 +57,7 @@ if ($temValor) {
 }
 ?>
 <?php if (!empty($url)) : ?>
-<a class="linha" href="<?= h($this->Url->build($url)) ?>"<?= $extras ?>><?= $conteudo ?><?= $seta ?></a>
+<a class="linha" href="<?= $this->Url->build($url) ?>"<?= $extras ?>><?= $conteudo ?><?= $seta ?></a>
 <?php elseif ($tipo !== null) : ?>
 <button type="<?= $tipo ?>" class="linha"<?= $extras ?>><?= $conteudo ?><?= $seta ?></button>
 <?php else : ?>

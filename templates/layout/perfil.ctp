@@ -35,16 +35,16 @@ foreach ((array)Configure::read('identidade.perfis') as $codigo => $perfil) {
     }
 }
 ?>
-<?= $this->element($this->getPlugin() . '.menu', [
+<?= $this->element($this->getPlugin() . '.navegacao/menu', [
     'secao' => (string)$this->get('secao'),
     'trocarPerfil' => $trocarPerfil,
     'escolherPerfil' => 'escolher-perfil',
 ]) ?>
-<?= $this->element('Financeiro.escolher_perfil', ['id' => 'escolher-perfil', 'perfis' => $perfis]) ?>
+<?= $this->element('Financeiro.navegacao/escolher_perfil', ['id' => 'escolher-perfil', 'perfis' => $perfis]) ?>
 <main class="pagina">
     <header class="topo">
         <?php if ($this->get('voltar')) : ?>
-        <a class="topo__voltar" href="<?= h($this->Url->build($this->get('voltar'))) ?>" aria-label="Voltar"><?= $this->element('icone', ['nome' => 'caret-left']) ?></a>
+        <a class="topo__voltar" href="<?= $this->Url->build($this->get('voltar')) ?>" aria-label="Voltar"><?= $this->element('icone', ['nome' => 'caret-left']) ?></a>
         <?php endif; ?>
         <div class="topo__nome">
             <h1 class="topo__titulo"><?= h($this->get('titulo')) ?></h1>

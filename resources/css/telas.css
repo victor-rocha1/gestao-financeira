@@ -473,7 +473,8 @@
     outline-offset: 2px;
 }
 
-.movimentar__escolha {
+.movimentar__escolha,
+.atualizar-saldo__pergunta {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -483,7 +484,8 @@
     border: 0;
 }
 
-.movimentar__escolha > legend {
+.movimentar__escolha > legend,
+.atualizar-saldo__pergunta > legend {
     float: left;
     width: 100%;
     margin-bottom: 6px;
@@ -675,18 +677,6 @@
 .movimentacao__valor {
     font: 600 16px/24px var(--font-sans);
     white-space: nowrap;
-}
-
-.movimentacao__valor--entrada {
-    color: var(--cor-sucesso);
-}
-
-.movimentacao__valor--saida {
-    color: var(--cor-erro);
-}
-
-.movimentacao__valor--aplicacao {
-    color: var(--cor-aplicacao);
 }
 
 .movimentacoes__mais {
@@ -1301,6 +1291,7 @@ a.passos__titulo:hover {
 .cartao-painel__icone--laranja { color: var(--cor-categoria-laranja); }
 .cartao-painel__icone--petroleo { color: var(--cor-categoria-petroleo); }
 .cartao-painel__icone--cinza { color: var(--cor-categoria-cinza); }
+.cartao-painel__icone--investimento { color: var(--cor-aplicacao); }
 
 .cartao-painel__categoria-nome {
     flex: 1 1 0;
@@ -1457,15 +1448,6 @@ a.passos__titulo:hover {
     gap: 18px;
 }
 
-.investimentos__painel {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 22px;
-    border-radius: 16px;
-    background: var(--cor-painel);
-}
-
 .investimentos__nota,
 .investimentos__nada {
     margin: 0;
@@ -1505,22 +1487,6 @@ a.passos__titulo:hover {
     display: flex;
     flex-direction: column;
     gap: 16px;
-}
-
-.atualizar-saldo__pergunta {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-}
-
-.atualizar-saldo__pergunta > legend {
-    float: left;
-    width: 100%;
-    margin-bottom: 6px;
 }
 
 .atualizar-saldo .modal__acoes {
@@ -1888,15 +1854,6 @@ a.passos__titulo:hover {
     gap: 18px;
 }
 
-.orcamento__painel {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 22px;
-    border-radius: 16px;
-    background: var(--cor-painel);
-}
-
 .orcamento__cabeca {
     display: flex;
     align-items: flex-start;
@@ -2103,6 +2060,11 @@ a.passos__titulo:hover {
     gap: 18px;
 }
 
+/* Receitas, despesas, investido e sobrou na mesma linha. */
+.relatorio__corpo .resumo {
+    column-gap: 18px;
+}
+
 .abas--relatorios {
     align-self: flex-start;
 }
@@ -2161,6 +2123,15 @@ a.passos__titulo:hover {
     white-space: nowrap;
 }
 
+.relatorio__grupo {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    font: 600 14px/20px var(--font-sans);
+    color: var(--cor-texto);
+}
+
 .relatorio__anterior {
     font: 400 14px/20px var(--font-sans);
     color: var(--cor-texto-secundario);
@@ -2207,15 +2178,6 @@ a.passos__titulo:hover {
     .checklist {
         grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     }
-}
-
-.checklist__painel {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 22px;
-    border-radius: 16px;
-    background: var(--cor-painel);
 }
 
 @media (max-width: 767.98px) {
@@ -2646,10 +2608,6 @@ a.contas-fixas__tipo:focus-visible {
     color: var(--cor-texto);
 }
 
-.inicio-vr__valor--entrou {
-    color: var(--cor-sucesso);
-}
-
 .inicio-vr__valor--ficou {
     color: var(--cor-principal);
 }
@@ -2785,57 +2743,10 @@ a.contas-fixas__tipo:focus-visible {
     color: var(--cor-texto);
 }
 
-/* A chave da legenda tem o corte inclinado da barra. */
-.inicio__chave {
-    flex: 0 0 auto;
-    width: 16px;
-    height: 12px;
+.inicio__parte .chave,
+.inicio__parte .cartao-painel__icone {
     margin-top: 4px;
-    clip-path: polygon(25% 0, 100% 0, 75% 100%, 0 100%);
-    background: var(--cor-principal);
 }
-
-.inicio__chave--inter {
-    background: var(--cor-cartao-inter);
-}
-
-.inicio__chave--bradesco {
-    background: var(--cor-cartao-bradesco);
-}
-
-.inicio__chave--neutro {
-    background: var(--cor-cartao-neutro);
-}
-
-.inicio__chave--pendentes {
-    background: var(--cor-corte-pendentes);
-}
-
-.inicio__chave--guardar {
-    background: var(--cor-categoria-petroleo);
-}
-
-.inicio__chave--reservas {
-    background: var(--cor-corte-reservas);
-}
-
-.inicio__chave--mae {
-    background: var(--cor-corte-mae);
-}
-
-.inicio__chave--azul { background: var(--cor-categoria-azul); }
-.inicio__chave--verde { background: var(--cor-categoria-verde); }
-.inicio__chave--roxo { background: var(--cor-categoria-roxo); }
-.inicio__chave--rosa { background: var(--cor-categoria-rosa); }
-.inicio__chave--laranja { background: var(--cor-categoria-laranja); }
-.inicio__chave--petroleo { background: var(--cor-categoria-petroleo); }
-.inicio__chave--cinza { background: var(--cor-categoria-cinza); }
-.inicio__chave--amarelo { background: var(--cor-serie-amarelo); }
-.inicio__chave--marrom { background: var(--cor-serie-marrom); }
-.inicio__chave--ceu { background: var(--cor-serie-ceu); }
-.inicio__chave--lima { background: var(--cor-serie-lima); }
-.inicio__chave--lilas { background: var(--cor-serie-lilas); }
-.inicio__chave--vinho { background: var(--cor-serie-vinho); }
 
 .inicio__detalhe[open] .inicio__faturas {
     margin-top: 8px;
@@ -2893,6 +2804,16 @@ a.contas-fixas__tipo:focus-visible {
 .inicio__icone--cartao {
     background: var(--cor-categoria-laranja-suave);
     color: var(--cor-categoria-laranja);
+}
+
+.inicio__icone--saida {
+    background: var(--cor-erro-suave);
+    color: var(--cor-erro);
+}
+
+.inicio__icone--investido {
+    background: color-mix(in srgb, var(--cor-serie-amarelo) 22%, var(--cor-painel));
+    color: var(--cor-aplicacao);
 }
 
 .inicio__icone--pendente {
@@ -3021,10 +2942,6 @@ a.contas-fixas__tipo:focus-visible {
     background: none;
 }
 
-.inicio__entrou {
-    color: var(--cor-sucesso);
-}
-
 .inicio__vencimentos {
     display: grid;
 }
@@ -3110,9 +3027,8 @@ a.contas-fixas__tipo:focus-visible {
     gap: 8px;
 }
 
-.inicio__chaves .inicio__chave {
+.inicio__chaves .chave {
     width: 12px;
-    margin-top: 0;
     border-radius: 3px;
     clip-path: none;
 }
@@ -3150,7 +3066,8 @@ a.contas-fixas__tipo:focus-visible {
 }
 
 .inicio__coluna-parcelas {
-    fill: var(--cor-principal);
+    fill: var(--cor-corte-pendentes);
+    opacity: 0.45;
 }
 
 @media (min-width: 768px) {
@@ -3160,8 +3077,19 @@ a.contas-fixas__tipo:focus-visible {
 }
 
 @media (min-width: 1024px) {
+    /* Três lado a lado quando cabem; o valor desce para baixo do nome. */
     .inicio__paineis {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    }
+
+    .inicio__paineis .inicio__cabeca {
+        flex-wrap: wrap;
+        row-gap: 12px;
+    }
+
+    .inicio__paineis .inicio__direita {
+        flex: 1 0 100%;
+        text-align: left;
     }
 
     .inicio__duas {
@@ -3235,4 +3163,20 @@ a.contas-fixas__tipo:focus-visible {
         line-height: 24px;
         font-weight: 600;
     }
+}
+
+/*
+ * A cor do dinheiro, a mesma em toda tela: o que entra em verde, o que sai em vermelho e o que foi
+ * para investimento em amarelo. No fim, para valer sobre a cor do próprio valor.
+ */
+.valor--entrada {
+    color: var(--cor-sucesso);
+}
+
+.valor--saida {
+    color: var(--cor-erro);
+}
+
+.valor--aplicacao {
+    color: var(--cor-aplicacao);
 }

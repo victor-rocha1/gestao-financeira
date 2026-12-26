@@ -456,16 +456,17 @@ return [
      */
     'Session' => [
         // Sessões em tmp/sessions, limpas pelo próprio PHP: a pasta padrão do servidor pode ser
-        // limpa por uma rotina da hospedagem a cada ~24 min e cortaria as 24 horas.
+        // limpa por uma rotina da hospedagem a cada ~24 min e cortaria os 7 dias.
         'defaults' => 'cake',
         'ini' => [
             'session.gc_probability' => 1,
             'session.gc_divisor' => 100,
             // Fechar o navegador não encerra a sessão (o ManterSessaoMiddleware renova o cookie).
-            'session.cookie_lifetime' => 86400,
+            'session.cookie_lifetime' => 7 * 86400,
         ],
-        // Termina depois de 24 horas sem uso (HU-02). Em minutos.
-        'timeout' => 1440,
+        // Termina depois de 7 dias sem uso (HU-02). Em minutos. O cookie (ManterSessaoMiddleware)
+        // segue este prazo; o cookie_lifetime acima muda junto.
+        'timeout' => 7 * 24 * 60,
     ],
 
     /**

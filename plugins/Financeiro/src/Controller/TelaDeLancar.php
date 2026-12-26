@@ -191,11 +191,6 @@ trait TelaDeLancar
         );
     }
 
-    protected function avisarErros(int $erros): void
-    {
-        $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
-    }
-
     /**
      * O aviso de salvo: "Lanches, R$ 32,50, salvo"; no cartão parcelado, com as parcelas.
      *

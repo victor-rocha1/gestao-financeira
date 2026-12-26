@@ -5,4 +5,4 @@
  * @var \App\View\AppView $this
  */
 ?>
-<?= $this->element('Financeiro.categorias') ?>
+<?= $this->element('Financeiro.categorias/categorias') ?>

@@ -4,4 +4,4 @@
  *
  * @var \App\View\AppView $this
  */
-echo $this->element('Financeiro.contas_fixas');
+echo $this->element('Financeiro.contas_fixas/contas_fixas');

@@ -5,12 +5,13 @@ namespace App\Test\TestCase\Middleware;
 
 use Cake\Database\Connection;
 use Cake\Datasource\ConnectionManager;
+use Cake\I18n\DateTime;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 
 /**
  * Fechar o navegador não encerra a sessão (decisão do Victor na HU-02): o cookie da sessão
- * vale 24 horas e é renovado a cada pedido. Dados fictícios.
+ * vale 7 dias e é renovado a cada pedido. Dados fictícios.
  */
 class ManterSessaoMiddlewareTest extends TestCase
 {
@@ -49,12 +50,12 @@ class ManterSessaoMiddlewareTest extends TestCase
         return $cookie;
     }
 
-    public function testCookieDaSessaoValeUmDia(): void
+    public function testCookieDaSessaoValeSeteDias(): void
     {
         $this->get('/pessoal');
 
         $cookie = $this->cookieDaSessao();
-        $this->assertEqualsWithDelta(time() + 86400, $cookie['expires'], 60);
+        $this->assertEqualsWithDelta(DateTime::now()->getTimestamp() + 7 * 86400, $cookie['expires'], 60);
         $this->assertNotSame('', $cookie['value']);
     }
 

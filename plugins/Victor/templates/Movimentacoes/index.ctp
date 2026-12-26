@@ -4,4 +4,4 @@
  *
  * @var \App\View\AppView $this
  */
-echo $this->element('Financeiro.movimentacoes');
+echo $this->element('Financeiro.movimentacoes/movimentacoes');

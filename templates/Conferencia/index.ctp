@@ -16,8 +16,7 @@ $cores = [
         'corte-pendentes', 'corte-reservas', 'corte-mae', 'faixa-verde', 'faixa-amarela', 'faixa-vermelha',
     ],
     'Cartão' => [
-        'cartao-inter', 'cartao-bradesco', 'cartao-bradesco-suave', 'cartao-arte-inter', 'cartao-arte-inter-2',
-        'cartao-arte-bradesco', 'cartao-arte-bradesco-2', 'cartao-chip',
+        'cartao-inter', 'cartao-bradesco', 'cartao-bradesco-suave', 'cartao-chip',
     ],
     'Categoria' => [
         'categoria-azul', 'categoria-verde', 'categoria-roxo', 'categoria-rosa', 'categoria-laranja',
@@ -115,11 +114,11 @@ $painel = 'rounded-[16px] bg-painel p-6';
             </nav>
             <div class="<?= $painel ?> flex items-center gap-6">
                 <span class="flex items-center gap-3">
-                    <?= $this->element('Financeiro.bolinha_perfil', ['nome' => $pessoal['nome']]) ?>
+                    <?= $this->element('Financeiro.navegacao/bolinha_perfil', ['nome' => $pessoal['nome']]) ?>
                     <?= h($pessoal['nome']) ?>
                 </span>
                 <span class="flex items-center gap-3">
-                    <?= $this->element('Financeiro.bolinha_perfil', ['nome' => $empresa['nome'], 'imagem' => $empresa['logo']]) ?>
+                    <?= $this->element('Financeiro.navegacao/bolinha_perfil', ['nome' => $empresa['nome'], 'imagem' => $empresa['logo']]) ?>
                     <?= h($empresa['nome']) ?>
                 </span>
             </div>

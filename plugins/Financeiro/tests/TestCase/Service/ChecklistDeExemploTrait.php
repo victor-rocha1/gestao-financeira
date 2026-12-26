@@ -46,6 +46,18 @@ trait ChecklistDeExemploTrait
         ])->id;
     }
 
+    protected function resgate(int $investimento, int $centavos, string $data): int
+    {
+        return (new AplicarOuResgatar($this->gravar(), new Date('2027-05-14')))->resgatar([
+            'valor_centavos' => $centavos,
+            'data' => new Date($data),
+            'descricao' => null,
+            'conta_id' => $this->ids['conta_inter'],
+            'investimento_id' => $investimento,
+            'chave_envio' => self::chave($this->envio++),
+        ])->id;
+    }
+
     /**
      * @param array<string, mixed> $campos
      */

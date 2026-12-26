@@ -181,6 +181,63 @@ final class ListaDeInvestimentos
     }
 
     /**
+     * O que rendeu, foi aplicado e foi resgatado no período, só a sua parte: no total, em cada
+     * aplicação e em cada mês. As arquivadas só entram se tiveram algo no período. O rendimento é
+     * o do dia em que o saldo foi informado (com os ajustes); resgatar não diminui o que rendeu.
+     *
+     * @return array{
+     *     total: array{rendeu: int, aplicado: int, resgatado: int},
+     *     itens: list<array{investimento: \Financeiro\Model\Entity\Investimento, rendeu: int, aplicado: int, resgatado: int}>,
+     *     meses: list<array{mes: \Cake\I18n\Date, rendeu: int, aplicado: int, resgatado: int}>
+     * }
+     */
+    public function noPeriodo(Date $inicio, Date $fim): array
+    {
+        $itens = [];
+        $todas = [];
+        foreach ([false, true] as $arquivados) {
+            foreach ($this->carregar($arquivados) as $item) {
+                $linhas = array_values(array_filter(
+                    [...$item['linhas'], ...array_map(fn(array $linha): array => ['valor' => -$linha['valor']] + $linha, $item['delas'])],
+                    fn(array $linha): bool => !$linha['data']->lessThan($inicio) && !$linha['data']->greaterThan($fim),
+                ));
+                $numeros = $this->movimento($linhas);
+                if (!$arquivados || array_filter($numeros) !== []) {
+                    $itens[] = ['investimento' => $item['investimento']] + $numeros;
+                    $todas = [...$todas, ...$linhas];
+                }
+            }
+        }
+        $meses = [];
+        for ($mes = $inicio->firstOfMonth(); !$mes->greaterThan($fim); $mes = $mes->addMonths(1)) {
+            $meses[] = ['mes' => $mes] + $this->movimento(array_filter($todas, fn(array $linha): bool => $linha['data']->firstOfMonth()->equals($mes)));
+        }
+
+        return ['total' => $this->movimento($todas), 'itens' => $itens, 'meses' => $meses];
+    }
+
+    /**
+     * @param array<array<string, mixed>> $linhas
+     * @return array{rendeu: int, aplicado: int, resgatado: int}
+     */
+    private function movimento(array $linhas): array
+    {
+        $numeros = ['rendeu' => 0, 'aplicado' => 0, 'resgatado' => 0];
+        foreach ($linhas as $linha) {
+            $tipo = TipoLancamento::from($linha['tipo']);
+            if ($tipo === TipoLancamento::Resgate) {
+                $numeros['resgatado'] -= $linha['valor'];
+            } elseif (in_array($tipo, self::CAPITAL, true)) {
+                $numeros['aplicado'] += $linha['valor'];
+            } elseif ($tipo !== TipoLancamento::Abertura) {
+                $numeros['rendeu'] += $linha['valor'];
+            }
+        }
+
+        return $numeros;
+    }
+
+    /**
      * Uma aplicação (HU-22): os números, a evolução do ano, os registros do mais novo para o
      * mais antigo e o saldo depois de cada um.
      *

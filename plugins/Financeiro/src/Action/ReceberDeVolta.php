@@ -109,7 +109,7 @@ final class ReceberDeVolta
                 throw new LancamentoRecusadoException('Escolha em qual conta o dinheiro entrou.');
             }
 
-            return $this->criar(TipoLancamento::Reembolso, $dados, [
+            return $this->gravar->criarCom(TipoLancamento::Reembolso, $dados, [
                 ['conta_id' => $dados['conta_id'], 'valor_centavos' => $valor],
                 ['conta_id' => $pessoa, 'valor_centavos' => -$valor],
             ]);
@@ -133,14 +133,14 @@ final class ReceberDeVolta
             // O estorno no cartão abate a fatura aberta na data; ela nasce na mesma transação.
             /** @var \Financeiro\Model\Entity\Lancamento */
             return $this->fetchTable('Financeiro.Faturas')->getConnection()->transactional(
-                fn(): Lancamento => $this->criar(TipoLancamento::Estorno, $dados, [$this->noCartao($original, $dados, $valor), $abate]),
+                fn(): Lancamento => $this->gravar->criarCom(TipoLancamento::Estorno, $dados, [$this->noCartao($original, $dados, $valor), $abate]),
             );
         }
         if (!$contas->guardaDinheiro($dados['conta_id'])) {
             throw new LancamentoRecusadoException('Escolha em qual conta o dinheiro entrou.');
         }
 
-        return $this->criar(TipoLancamento::Estorno, $dados, [
+        return $this->gravar->criarCom(TipoLancamento::Estorno, $dados, [
             ['conta_id' => $dados['conta_id'], 'valor_centavos' => $valor],
             $abate,
         ]);
@@ -177,7 +177,7 @@ final class ReceberDeVolta
                 ], fn(mixed $campo): bool => $campo !== null);
             }
 
-            return $this->criar(TipoLancamento::from($atual->tipo), [
+            return $this->gravar->criarCom(TipoLancamento::from($atual->tipo), [
                 'valor_centavos' => $valor,
                 'data' => $atual->data,
                 'descricao' => $atual->descricao,
@@ -226,21 +226,5 @@ final class ReceberDeVolta
         $faturas = $this->fetchTable('Financeiro.Faturas');
 
         return ['conta_id' => $cartao->conta_id, 'valor_centavos' => $valor, 'fatura_id' => $faturas->garantir($cartao, $mes)->id];
-    }
-
-    /**
-     * @param array<string, mixed> $dados
-     * @param list<array<string, mixed>> $linhas
-     */
-    private function criar(TipoLancamento $tipo, array $dados, array $linhas): Lancamento
-    {
-        return $this->gravar->criar([
-            'chave_envio' => $dados['chave_envio'],
-            'tipo' => $tipo->value,
-            'data' => $dados['data'],
-            'descricao' => $dados['descricao'],
-            'valor_total_centavos' => $dados['valor_centavos'],
-            'linhas' => $linhas,
-        ]);
     }
 }

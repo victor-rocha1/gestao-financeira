@@ -19,7 +19,7 @@ class BolinhaPerfilTest extends TestCase
 
     public function testComImagem(): void
     {
-        $html = (new AppView())->element('Financeiro.bolinha_perfil', ['nome' => 'Empresa de teste', 'imagem' => 'img/logo-vr.svg']);
+        $html = (new AppView())->element('Financeiro.navegacao/bolinha_perfil', ['nome' => 'Empresa de teste', 'imagem' => 'img/logo-vr.svg']);
 
         $this->assertStringContainsString('class="bolinha-perfil"', $html);
         $this->assertStringContainsString('role="img"', $html);
@@ -29,7 +29,7 @@ class BolinhaPerfilTest extends TestCase
 
     public function testSemImagemUsaIcone(): void
     {
-        $html = (new AppView())->element('Financeiro.bolinha_perfil', ['nome' => 'Pessoal']);
+        $html = (new AppView())->element('Financeiro.navegacao/bolinha_perfil', ['nome' => 'Pessoal']);
 
         $this->assertStringContainsString('ph-user', $html);
         $this->assertStringNotContainsString('<img', $html);
@@ -37,14 +37,14 @@ class BolinhaPerfilTest extends TestCase
 
     public function testEscapaONome(): void
     {
-        $html = (new AppView())->element('Financeiro.bolinha_perfil', ['nome' => '<x>']);
+        $html = (new AppView())->element('Financeiro.navegacao/bolinha_perfil', ['nome' => '<x>']);
 
         $this->assertStringContainsString('&lt;x&gt;', $html);
     }
 
     public function testDecorativaNaoTemNome(): void
     {
-        $html = (new AppView())->element('Financeiro.bolinha_perfil', ['nome' => 'Pessoal', 'decorativa' => true]);
+        $html = (new AppView())->element('Financeiro.navegacao/bolinha_perfil', ['nome' => 'Pessoal', 'decorativa' => true]);
 
         $this->assertStringContainsString('aria-hidden="true"', $html);
         $this->assertStringNotContainsString('role="img"', $html);

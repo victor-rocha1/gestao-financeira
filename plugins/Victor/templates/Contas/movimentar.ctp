@@ -9,14 +9,13 @@
  * @var \App\View\AppView $this
  * @var \Financeiro\Form\MovimentoForm $form
  * @var string $aba
+ * @var int|null $escolhida A conta que veio do extrato.
  * @var \Cake\I18n\Date $hoje
  * @var string $chave
  * @var array<string, mixed> $resumo SaldosDasContas::resumo()
  * @var list<\Financeiro\Model\Entity\Categoria> $entradas
  */
 use App\Apoio\Formatador;
-use Cake\I18n\Date;
-use Financeiro\Action\GravarLancamento;
 use Financeiro\Enum\TipoConta;
 use Financeiro\Form\MovimentoForm;
 
@@ -29,23 +28,21 @@ if ($resumo['contas'] === []) {
             'texto' => 'Cadastrar conta',
             'icone' => 'plus',
             'url' => "$lista/nova",
-            'variacao' => 'principal',
-            'imagem' => null,
-            'tipo' => 'button',
-            'desativado' => false,
-            'carregando' => false,
-            'atributos' => [],
         ]),
     ]);
 
     return;
 }
 
-$abas = ['transferir' => 'Transferir', 'entrada' => 'Entrada', 'retirada' => 'Retirada', 'ajustar' => 'Ajustar saldo'];
-// No celular, o nome que cabe (Figma: Ce-conta-transfere-ncia).
-$curtos = ['ajustar' => 'Ajuste'];
+$consulta = $escolhida === null ? '' : "?conta=$escolhida";
+$abas = [
+    'transferir' => ['Transferir', "$lista/movimentar/transferir$consulta"],
+    'entrada' => ['Entrada', "$lista/movimentar/entrada$consulta"],
+    'retirada' => ['Retirada', "$lista/movimentar/retirada$consulta"],
+    // No celular, o nome que cabe (Figma: Ce-conta-transfere-ncia).
+    'ajustar' => ['Ajustar saldo', "$lista/movimentar/ajustar$consulta", 'Ajuste'],
+];
 $botoes = ['transferir' => 'Salvar transferência', 'entrada' => 'Salvar entrada', 'retirada' => 'Salvar retirada', 'ajustar' => 'Ajustar saldo'];
-$erro = fn(string $campo): ?string => ($form->getErrors()[$campo] ?? []) === [] ? null : (string)current($form->getErrors()[$campo]);
 
 // Saldos para o "Como fica": por conta, o saldo e o que cada pessoa tem guardado nela.
 $contas = [];
@@ -69,20 +66,6 @@ foreach ($resumo['pessoas'] as $pessoa) {
     }
 }
 $deQuem = [MovimentoForm::MEU => 'Meu'] + $pessoas;
-$campoData = fn(): string => $this->Form->control('data', [
-    'type' => 'date',
-    'label' => 'Data',
-    'max' => $hoje->format('Y-m-d'),
-    'min' => (new Date(GravarLancamento::INICIO))->format('Y-m-d'),
-    'required' => false,
-]);
-$campoDescricao = fn(): string => $this->Form->control('descricao', [
-    'label' => 'Descrição (opcional)',
-    'placeholder' => 'Algo para lembrar depois',
-    'maxlength' => 160,
-    'autocomplete' => 'off',
-    'required' => false,
-]);
 $conta = fn(string $campo, string $rotulo): string => $this->Form->control($campo, [
     'type' => 'select',
     'label' => $rotulo,
@@ -101,11 +84,11 @@ $chips = function (string $campo, array $opcoes) use ($form): string {
 
     return $html . '</div>';
 };
-$erroDosChips = fn(string $campo): string => $erro($campo) ? '<p class="campo__erro">' . h($erro($campo)) . '</p>' : '';
+$erroDosChips = fn(string $campo): string => $this->Form->primeiroErro($form, $campo) ? '<p class="campo__erro">' . h($this->Form->primeiroErro($form, $campo)) . '</p>' : '';
 ?>
 <div class="lancar-pagina">
 <?= $this->Form->create($form, [
-    'url' => "$lista/movimentar/$aba",
+    'url' => "$lista/movimentar/$aba$consulta",
     'class' => 'lancar movimentar',
     'novalidate' => true,
     'x-data' => 'movimentarConta',
@@ -117,16 +100,7 @@ $erroDosChips = fn(string $campo): string => $erro($campo) ? '<p class="campo__e
 ]) ?>
     <?= $this->Form->hidden('chave_envio', ['value' => $chave]) ?>
 
-    <nav class="abas" aria-label="Tipo de movimentação">
-        <?php foreach ($abas as $chaveDaAba => $rotulo) : ?>
-            <a class="abas__aba" href="<?= h($this->Url->build("$lista/movimentar/$chaveDaAba")) ?>" aria-label="<?= h($rotulo) ?>"<?= $chaveDaAba === $aba ? ' aria-current="page"' : '' ?>>
-                <span class="abas__rotulo"><?= h($rotulo) ?></span>
-                <?php if (isset($curtos[$chaveDaAba])) : ?>
-                    <span class="abas__curto" aria-hidden="true"><?= h($curtos[$chaveDaAba]) ?></span>
-                <?php endif; ?>
-            </a>
-        <?php endforeach; ?>
-    </nav>
+    <?= $this->element('Financeiro.navegacao/abas', ['nome' => 'Tipo de movimentação', 'aba' => $aba, 'abas' => $abas]) ?>
 
     <?php if ($aba === 'ajustar') : ?>
         <?= $conta('conta_id', 'Conta') ?>
@@ -134,7 +108,7 @@ $erroDosChips = fn(string $campo): string => $erro($campo) ? '<p class="campo__e
             'nome' => 'saldo',
             'rotulo' => 'Saldo no aplicativo do banco',
             'valor' => (string)$form->getData('saldo'),
-            'erro' => $erro('saldo'),
+            'erro' => $this->Form->primeiroErro($form, 'saldo'),
             'autofocus' => true,
         ]) ?>
         <?= $this->Form->control('motivo', [
@@ -144,13 +118,13 @@ $erroDosChips = fn(string $campo): string => $erro($campo) ? '<p class="campo__e
             'empty' => 'Escolha o motivo',
             'required' => false,
         ]) ?>
-        <?= $campoDescricao() ?>
+        <?= $this->element('Financeiro.campos/campo_descricao', ['exemplo' => 'Algo para lembrar depois']) ?>
     <?php else : ?>
         <?= $this->element('valor_grande', [
             'nome' => 'valor',
             'rotulo' => 'Valor',
             'valor' => (string)$form->getData('valor'),
-            'erro' => $erro('valor'),
+            'erro' => $this->Form->primeiroErro($form, 'valor'),
             'autofocus' => true,
         ]) ?>
 
@@ -181,23 +155,22 @@ $erroDosChips = fn(string $campo): string => $erro($campo) ? '<p class="campo__e
             <fieldset class="movimentar__escolha">
                 <legend class="campo__rotulo">Para onde foi?</legend>
                 <?= $chips('destino_id', $destinos) ?>
+                <?php if ($carteiras === []) : ?>
+                    <p class="formulario__ajuda">Ficou com o dinheiro na mão? <a href="<?= $this->Url->build("$lista/nova") ?>">Cadastre uma carteira</a> para ele aparecer aqui.</p>
+                <?php endif; ?>
                 <?= $erroDosChips('destino_id') ?>
             </fieldset>
             <?= $this->Form->control('de_quem', ['type' => 'select', 'label' => 'De quem é', 'options' => $deQuem, 'required' => false]) ?>
         <?php endif; ?>
 
-        <?= $campoData() ?>
-        <?= $campoDescricao() ?>
+        <?= $this->element('Financeiro.campos/campo_data', ['hoje' => $hoje]) ?>
+        <?= $this->element('Financeiro.campos/campo_descricao', ['exemplo' => 'Algo para lembrar depois']) ?>
     <?php endif; ?>
 
-    <div class="como-fica" data-como-fica hidden>
-        <p class="como-fica__titulo" data-titulo></p>
-        <ul class="como-fica__linhas" data-linhas></ul>
-        <p class="como-fica__nota" data-nota></p>
-    </div>
+    <?= $this->element('Financeiro.formularios/como_fica') ?>
 
     <div class="lancar__acoes">
-        <a class="botao botao--secundario" href="<?= h($this->Url->build($lista)) ?>">Cancelar</a>
+        <a class="botao botao--secundario" href="<?= $this->Url->build($lista) ?>">Cancelar</a>
         <button type="submit" class="botao botao--principal"><?= h($botoes[$aba]) ?></button>
     </div>
 <?= $this->Form->end() ?>

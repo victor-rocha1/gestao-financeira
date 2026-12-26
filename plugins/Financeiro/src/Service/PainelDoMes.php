@@ -48,9 +48,9 @@ final class PainelDoMes
 
     /**
      * Os gastos do mês (Figma: "Seus gastos em maio"): o total, o orçamento, o que saiu da conta e
-     * o que foi no crédito de cada cartão; e as receitas do mês.
+     * o que foi no crédito de cada cartão; as receitas do mês; e o investido, à parte dos gastos.
      *
-     * @return array{receitas: int, total: int, orcamento: array{gasto: int, limite: int, porcentagem: int, faixa: \Financeiro\Enum\FaixaDoOrcamento}|null, conta: int, categoriasDaConta: list<array{nome: string, icone: string|null, cor: string, valor: int}>, cartoes: list<array{nome: string, cor: string, valor: int}>, vazio: bool}
+     * @return array{receitas: int, total: int, orcamento: array{gasto: int, limite: int, porcentagem: int, faixa: \Financeiro\Enum\FaixaDoOrcamento}|null, conta: int, categoriasDaConta: list<array{nome: string, icone: string|null, cor: string, valor: int}>, cartoes: list<array{nome: string, cor: string, valor: int}>, investido: int, investimentos: list<array{nome: string, valor: int}>, vazio: bool}
      */
     public function gastos(): array
     {
@@ -71,6 +71,11 @@ final class PainelDoMes
             'conta' => $relatorio['pagamento']['conta'],
             'categoriasDaConta' => $relatorio['pagamento']['categorias'],
             'cartoes' => $relatorio['pagamento']['cartoes'],
+            'investido' => $relatorio['fora']['investido'],
+            'investimentos' => array_values(array_map(
+                fn(array $item): array => ['nome' => $item['nome'], 'valor' => $item['valor']],
+                array_filter($relatorio['investimentos'], fn(array $item): bool => $item['valor'] !== 0),
+            )),
             'vazio' => $relatorio['vazio'],
         ];
     }
@@ -243,7 +248,8 @@ final class PainelDoMes
     }
 
     /**
-     * "Onde mais gastei": as categorias que mais gastaram no mês, com o limite quando houver.
+     * "Onde mais gastei": as principais que mais gastaram no mês, com o limite quando houver. A
+     * subcategoria com teto próprio conta na principal dela, que aparece uma vez, com tudo.
      *
      * @return list<array{categoria: \Financeiro\Model\Entity\Categoria, gasto: int, limite: int|null, porcentagem: int|null, faixa: \Financeiro\Enum\FaixaDoOrcamento|null, icone: string|null, cor: string}>
      */
@@ -252,15 +258,13 @@ final class PainelDoMes
         $orcamento = $this->orcamento();
         $lista = [];
         foreach ($orcamento['itens'] as $item) {
-            // A subcategoria de uma principal com limite já está no gasto da principal.
-            if ($item['gasto'] > 0 && !$item['jaContada']) {
-                $lista[] = ['categoria' => $item['categoria'], 'nome' => $item['categoria']->nome, 'gasto' => $item['gasto'], 'limite' => $item['limite'], 'porcentagem' => $item['porcentagem'], 'faixa' => $item['faixa']];
+            if ($item['gasto'] > 0 && $item['pai'] === null) {
+                $lista[$item['categoria']->id] = ['categoria' => $item['categoria'], 'nome' => $item['categoria']->nome, 'gasto' => $item['gasto'], 'limite' => $item['limite'], 'porcentagem' => $item['porcentagem'], 'faixa' => $item['faixa']];
             }
         }
-        foreach ($orcamento['semLimite'] as $item) {
+        foreach ([...$orcamento['semLimite'], ...array_filter(array_column($orcamento['itens'], 'pai'))] as $item) {
             if ($item['gasto'] > 0) {
-                $nome = OrcamentoDoMes::nomeSemLimite($item);
-                $lista[] = ['categoria' => $item['categoria'], 'nome' => $nome, 'gasto' => $item['gasto'], 'limite' => null, 'porcentagem' => null, 'faixa' => null];
+                $lista[$item['categoria']->id] ??= ['categoria' => $item['categoria'], 'nome' => $item['categoria']->nome, 'gasto' => $item['gasto'], 'limite' => null, 'porcentagem' => null, 'faixa' => null];
             }
         }
         usort($lista, fn(array $a, array $b): int => [$b['gasto'], $a['categoria']->nome] <=> [$a['gasto'], $b['categoria']->nome]);

@@ -5,7 +5,7 @@
  * @var \App\View\AppView $this
  */
 ?>
-<?= $this->element('Financeiro.lista_menu', ['itens' => [
+<?= $this->element('Financeiro.navegacao/lista_menu', ['itens' => [
     ['texto' => 'Contas a pagar', 'icone' => 'receipt', 'url' => '/pessoal/contas-a-pagar'],
     ['texto' => 'Contas bancárias', 'icone' => 'bank', 'url' => '/pessoal/contas-bancarias', 'cor' => 'petroleo'],
     ['texto' => 'Investimentos', 'icone' => 'trend-up', 'url' => '/pessoal/investimentos', 'cor' => 'sucesso'],

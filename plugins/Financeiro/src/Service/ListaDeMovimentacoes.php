@@ -67,11 +67,15 @@ final class ListaDeMovimentacoes
      * @return array{
      *     periodo: array{valor: string, rotulo: string, ano: int, mes: int|null},
      *     itens: list<array<string, mixed>>,
-     *     resumo: array{receitas: int, despesas: int, retiradas: int, sobra: int},
+     *     resumo: array{receitas: int, despesas: int, retiradas: int, investido: int, faturas: int, sobra: int},
+     *     temSobra: bool,
      *     retiradasDe: list<string>,
      *     categoria: array{nome: string, total: int, media: int, meses: array<int, int>}|null,
      *     temAlguma: bool
      * }
+     *
+     * `sobra`: receitas − despesas − investido (InvestidoNoPeriodo). `faturas`: as pagas, que não são
+     * despesa de novo. `temSobra`: falso na conta de cartão ou de investimento, em que ela não diz nada.
      *
      * `retiradasDe`: as pessoas cujo dinheiro fica guardado na conta filtrada (HU-26). As
      * retiradas delas só aparecem no resumo dessa conta; sem conta escolhida, a lista é vazia.
@@ -87,7 +91,7 @@ final class ListaDeMovimentacoes
         $busca = mb_strtolower(trim((string)($filtros['busca'] ?? '')));
 
         $itens = [];
-        $resumo = ['receitas' => 0, 'despesas' => 0, 'retiradas' => 0, 'sobra' => 0];
+        $resumo = ['receitas' => 0, 'despesas' => 0, 'retiradas' => 0, 'investido' => 0, 'faturas' => 0, 'sobra' => 0];
         $porMes = [];
         foreach ($this->lancamentos($periodo['inicio'], $periodo['fim']) as $lancamento) {
             $linhas = $lancamento->linhas;
@@ -107,6 +111,8 @@ final class ListaDeMovimentacoes
                 'receita' => $resumo['receitas'] += $total,
                 'gasto' => $resumo['despesas'] += $this->gastoNoPeriodo($lancamento, $periodo),
                 'retirada' => $resumo['retiradas'] += $total,
+                'investimento' => $resumo['investido'] += InvestidoNoPeriodo::parteSua($linhas, $this->contas, [TipoConta::Investimento]),
+                'fatura' => $resumo['faturas'] -= InvestidoNoPeriodo::parteSua($linhas, $this->contas, TipoConta::comSaldo()),
                 default => null,
             };
             $this->somarPorMes($porMes, $lancamento, $daCategoria, $periodo);
@@ -129,12 +135,13 @@ final class ListaDeMovimentacoes
             $resumo['despesas'] += $this->gastoNoPeriodo($lancamento, $periodo);
             $this->somarPorMes($porMes, $lancamento, $daCategoria, $periodo);
         }
-        $resumo['sobra'] = $resumo['receitas'] - $resumo['despesas'];
+        $resumo['sobra'] = $resumo['receitas'] - $resumo['despesas'] - $resumo['investido'];
 
         return [
             'periodo' => ['valor' => $periodo['valor'], 'rotulo' => $periodo['rotulo'], 'ano' => $periodo['ano'], 'mes' => $periodo['mes']],
             'itens' => $itens,
             'resumo' => $resumo,
+            'temSobra' => $conta === null || in_array($this->contas[$conta]->tipo ?? null, array_column(TipoConta::comSaldo(), 'value'), true),
             'retiradasDe' => $conta === null ? [] : array_values(array_map(
                 fn($pessoa): string => (string)$pessoa->nome,
                 array_filter($this->contas, fn($outra): bool => $outra->tipo === TipoConta::Pessoa->value && $outra->guardado_em_conta_id === $conta),
@@ -802,7 +809,7 @@ final class ListaDeMovimentacoes
                 ] + $item;
             case TipoLancamento::Aporte->value:
             case TipoLancamento::Resgate->value:
-                // Aplicar e resgatar (HU-24) não são gasto nem receita.
+                // Aplicar e resgatar (HU-24) não são gasto nem receita: contam à parte, como investido.
                 return [
                     'titulo' => $lancamento->tipo === TipoLancamento::Resgate->value ? 'Resgate' : 'Aplicação',
                     'detalhe' => $comParte('Investimento'),
@@ -810,6 +817,7 @@ final class ListaDeMovimentacoes
                     'neutro' => true,
                     'aplicacao' => $lancamento->tipo === TipoLancamento::Aporte->value,
                     'icone' => 'piggy-bank',
+                    'grupo' => 'investimento',
                 ] + $item;
             case TipoLancamento::PagamentoFatura->value:
                 // Pagamento (HU-18): da conta para o cartão, não é gasto. O valor é o que saiu
@@ -826,6 +834,7 @@ final class ListaDeMovimentacoes
                     'valor' => $pago,
                     'neutro' => true,
                     'icone' => 'credit-card',
+                    'grupo' => 'fatura',
                 ] + $item;
             case TipoLancamento::Ajuste->value:
                 return [

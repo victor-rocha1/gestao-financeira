@@ -6,6 +6,7 @@ namespace Financeiro\Action;
 use App\Apoio\Dinheiro;
 use Cake\I18n\Date;
 use Cake\ORM\Locator\LocatorAwareTrait;
+use Cake\ORM\TableRegistry;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Enum\TipoLancamento;
 use Financeiro\Model\Entity\Cartao;
@@ -101,12 +102,33 @@ final class LancarCompraNoCartao
         $ciclo = new CicloDoCartao($cartao->dia_fechamento, $cartao->dia_vencimento);
         $parcelado = $compra['parcelas'] > 1;
         $meses = $ciclo->faturasDasParcelas($data, $compra['parcelas']);
-        /** @var \Financeiro\Model\Table\FaturasTable $faturas */
-        $faturas = $this->fetchTable('Financeiro.Faturas');
         $valores = Dinheiro::dividir($compra['valor_centavos'], $compra['parcelas']);
         $pessoa = $compra['pessoa_id'] ?? null;
         $parte = $pessoa === null ? 0 : (int)$compra['parte_centavos'];
-        $linhas = self::linhasDaCategoria($compra['categoria_id'], $data, $valores, $parte, $parcelado);
+        $linhas = [
+            ...self::linhasDaCategoria($compra['categoria_id'], $data, $valores, $parte, $parcelado),
+            ...self::linhasDasFaturas($cartao, $valores, $meses, $parcelado),
+        ];
+        // A parte da pessoa (HU-36) é o que ela deve, de uma vez, fora das parcelas.
+        if ($pessoa !== null) {
+            $linhas[] = ['conta_id' => $pessoa, 'valor_centavos' => $parte];
+        }
+
+        return $linhas;
+    }
+
+    /**
+     * As linhas do cartão, uma por parcela na fatura dela.
+     *
+     * @param list<int> $valores O valor de cada parcela no cartão.
+     * @param list<\Cake\I18n\Date> $meses O mês da fatura de cada parcela.
+     * @return list<array<string, mixed>>
+     */
+    public static function linhasDasFaturas(Cartao $cartao, array $valores, array $meses, bool $parcelado): array
+    {
+        /** @var \Financeiro\Model\Table\FaturasTable $faturas */
+        $faturas = TableRegistry::getTableLocator()->get('Financeiro.Faturas');
+        $linhas = [];
         foreach ($valores as $indice => $valor) {
             $linhas[] = [
                 'conta_id' => $cartao->conta_id,
@@ -114,10 +136,6 @@ final class LancarCompraNoCartao
                 'fatura_id' => $faturas->garantir($cartao, $meses[$indice])->id,
                 'parcela' => $parcelado ? $indice + 1 : null,
             ];
-        }
-        // A parte da pessoa (HU-36) é o que ela deve, de uma vez, fora das parcelas.
-        if ($pessoa !== null) {
-            $linhas[] = ['conta_id' => $pessoa, 'valor_centavos' => $parte];
         }
 
         return $linhas;

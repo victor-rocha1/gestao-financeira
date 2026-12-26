@@ -43,19 +43,16 @@
     --cor-info: #2167C8;
     --cor-info-suave: #E3EDFB;
 
-    /* Cortes da barra do livre */
-    --cor-corte-pendentes: #2F9E62;
-    --cor-corte-reservas: #8657CC;
-    --cor-corte-mae: #1B7FA8;
+    /* Cortes das barras: marinho no que já não é seu (a pagar, da sua mãe) e azul-claro no seu
+       que está reservado. O seu é o principal, e o investido, o serie-amarelo. */
+    --cor-corte-pendentes: #2B3B5C;
+    --cor-corte-reservas: #8DB6F0;
+    --cor-corte-mae: #2B3B5C;
 
-    /* Cartões (arte desenhada, decisão de 15/12/2026) */
+    /* Cartões */
     --cor-cartao-inter: #E8700A;
     --cor-cartao-bradesco: #C8102E;
     --cor-cartao-bradesco-suave: #FBE4E7;
-    --cor-cartao-arte-inter: #FF7A00;
-    --cor-cartao-arte-inter-2: #EB6A00;
-    --cor-cartao-arte-bradesco: #CC092F;
-    --cor-cartao-arte-bradesco-2: #A8072A;
     /* Banco sem cor própria: cinza, que não lembra nenhum. */
     --cor-cartao-neutro: #5F6B80;
     --cor-cartao-arte-neutro: #4A5568;
@@ -83,13 +80,8 @@
     --cor-categoria-petroleo-suave: #DFF0F7;
     --cor-categoria-cinza-suave: #EDF1F7;
 
-    /* Só da barra do Início, quando as das categorias acabam (CoresDaBarra) */
+    /* O investido, em toda barra e gráfico */
     --cor-serie-amarelo: #F2C200;
-    --cor-serie-marrom: #7B4A1E;
-    --cor-serie-ceu: #74CDEB;
-    --cor-serie-lima: #8FAE1B;
-    --cor-serie-lilas: #E3A5E0;
-    --cor-serie-vinho: #5E1036;
 }
 
 /*
@@ -116,14 +108,15 @@
     --cor-aplicacao: #F9DC5C;
     --cor-info: #4C8DEB;
     --cor-info-suave: #1C3157;
-    --cor-corte-reservas: #9A70DC;
+    --cor-corte-pendentes: #D5DCE9;
+    --cor-corte-reservas: #2F5FA8;
     /* O que o Design não definiu (HU-37): as cores de categoria clareadas, e o fundo suave de
        cada uma com 18% dela sobre o painel. */
     --cor-rebaixada: #1A2740;
     --cor-borda: #2A3A58;
     --cor-borda-controle: #7486A6;
     --cor-sobre-botao: #0B1424;
-    --cor-corte-mae: #3A9CC6;
+    --cor-corte-mae: #D5DCE9;
     --cor-cartao-bradesco: #E5485D;
     --cor-cartao-bradesco-suave: #39263B;
     --cor-cartao-neutro: #8E9BB2;
@@ -142,9 +135,4 @@
     --cor-categoria-petroleo-suave: #1D3850;
     --cor-categoria-cinza-suave: #2D394F;
     --cor-serie-amarelo: #F9DC5C;
-    --cor-serie-marrom: #99673C;
-    --cor-serie-ceu: #B5F0F5;
-    --cor-serie-lima: #9DBF2E;
-    --cor-serie-lilas: #F3C4F2;
-    --cor-serie-vinho: #96305E;
 }

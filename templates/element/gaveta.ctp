@@ -10,13 +10,14 @@
  * @var string $conteudo HTML já montado por quem chama (que é responsável pelo h()).
  * @var string $fechar Endereço do Fechar (a tela de baixo).
  */
+// Já sai escapado do build().
 $fechar = $this->Url->build($fechar);
 ?>
-<dialog id="<?= h($id) ?>" class="gaveta" open aria-labelledby="<?= h($id) ?>-titulo" x-data="gaveta" data-fechar="<?= h($fechar) ?>" x-on:cancel="fechar" x-on:click="fecharFora">
+<dialog id="<?= h($id) ?>" class="gaveta" open aria-labelledby="<?= h($id) ?>-titulo" x-data="gaveta" data-fechar="<?= $fechar ?>" x-on:cancel="fechar" x-on:click="fecharFora">
     <div class="gaveta__caixa">
         <div class="gaveta__topo">
             <h2 class="gaveta__titulo" id="<?= h($id) ?>-titulo"><?= h($titulo) ?></h2>
-            <a class="modal__fechar" href="<?= h($fechar) ?>" aria-label="Fechar"><?= $this->element('icone', ['nome' => 'x']) ?></a>
+            <a class="modal__fechar" href="<?= $fechar ?>" aria-label="Fechar"><?= $this->element('icone', ['nome' => 'x']) ?></a>
         </div>
         <?= $conteudo ?>
     </div>

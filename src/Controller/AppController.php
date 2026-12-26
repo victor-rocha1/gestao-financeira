@@ -78,6 +78,14 @@ class AppController extends Controller
     }
 
     /**
+     * O aviso de que o formulário não foi salvo, com a quantidade de campos a conferir.
+     */
+    protected function avisarErros(int $quantos): void
+    {
+        $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $quantos, $quantos === 1 ? 'campo' : 'campos'));
+    }
+
+    /**
      * Por quanto tempo vale a escolha do olho do Início; depois, volta a preferência.
      */
     private const VALIDADE_DO_OLHO = 1800;

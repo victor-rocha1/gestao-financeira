@@ -21,40 +21,14 @@ use Financeiro\Enum\TipoConta;
 $lista = '/pessoal/contas-bancarias';
 $editar = fn(int $id): string => "$lista/$id/editar";
 $moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
-// O element() junta as variáveis da tela com as passadas: cada chamada leva todas as chaves.
-$botao = fn(array $dados): string => $this->element('botao', $dados + [
-    'variacao' => 'principal',
-    'icone' => null,
-    'imagem' => null,
-    'tipo' => 'button',
-    'url' => null,
-    'desativado' => false,
-    'carregando' => false,
-    'atributos' => [],
-]);
-$linha = fn(array $dados): string => $this->element('linha', $dados + [
-    'descricao' => null,
-    'cor' => 'principal',
-    'url' => null,
-    'tipo' => null,
-    'valor' => null,
-    'atributos' => [],
-]);
-$bloco = fn(string $id, string $titulo, string $conteudo, ?string $complemento = null): string => $this->element('secao', [
-    'id' => $id,
-    'titulo' => $titulo,
-    'conteudo' => $conteudo,
-    'complemento' => $complemento,
-    'descricao' => null,
-]);
-$editarBotao = fn(int $id, string $nome): string => $botao([
+$editarBotao = fn(int $id, string $nome): string => $this->element('botao', [
     'texto' => 'Editar',
     'variacao' => 'discreto',
     'url' => $editar($id),
     'atributos' => ['aria-label' => "Editar $nome"],
 ]);
 // Extrato da conta (HU-13): no cabeçalho do bloco, como no Figma, ao lado do Editar.
-$acoesDaConta = fn(int $id, string $nome): string => '<div class="secao__acoes">' . $botao([
+$acoesDaConta = fn(int $id, string $nome): string => '<div class="secao__acoes">' . $this->element('botao', [
     'texto' => 'Ver entradas e retiradas',
     'variacao' => 'discreto',
     'url' => "$lista/$id/extrato",
@@ -74,20 +48,20 @@ $arquivadas = '';
 if ($resumo['arquivadas'] !== []) {
     $linhas = '';
     foreach ($resumo['arquivadas'] as $conta) {
-        $linhas .= $linha([
+        $linhas .= $this->element('linha', [
             'titulo' => $conta->nome,
             'descricao' => TipoConta::from($conta->tipo)->rotulo() . ', arquivada',
             'icone' => 'archive',
             'url' => $editar($conta->id),
         ]);
     }
-    $arquivadas = $bloco('arquivadas', 'Arquivadas', $linhas);
+    $arquivadas = $this->element('secao', ['id' => 'arquivadas', 'titulo' => 'Arquivadas', 'conteudo' => $linhas]);
 }
 
 $this->start('acoes');
-echo $botao(['texto' => 'Nova conta', 'variacao' => 'secundario', 'icone' => 'plus', 'url' => "$lista/nova"]);
+echo $this->element('botao', ['texto' => 'Nova conta', 'variacao' => 'secundario', 'icone' => 'plus', 'url' => "$lista/nova"]);
 if ($resumo['contas'] !== []) {
-    echo $botao(['texto' => 'Movimentar conta', 'icone' => 'arrows-left-right', 'url' => "$lista/movimentar"]);
+    echo $this->element('botao', ['texto' => 'Movimentar conta', 'icone' => 'arrows-left-right', 'url' => "$lista/movimentar"]);
 }
 $this->end();
 ?>
@@ -95,7 +69,7 @@ $this->end();
     <?= $this->element('estado_vazio', [
         'titulo' => 'Nenhuma conta ainda',
         'texto' => 'Cadastre seus bancos e a carteira para ver aqui quanto tem em cada lugar.',
-        'acao' => $botao(['texto' => 'Cadastrar a primeira conta', 'icone' => 'plus', 'url' => "$lista/nova"]),
+        'acao' => $this->element('botao', ['texto' => 'Cadastrar a primeira conta', 'icone' => 'plus', 'url' => "$lista/nova"]),
     ]) ?>
     <?= $arquivadas ?>
 <?php else : ?>
@@ -125,28 +99,28 @@ $this->end();
 
                 $corpo = '<div class="conta"><div class="conta__cabeca">'
                     . ($ehBanco
-                        ? $this->element('Financeiro.arte_cartao', ['banco' => $conta->banco, 'marca' => $conta->banco ?? $conta->nome, 'tamanho' => 'pequena'])
+                        ? $this->element('Financeiro.cartoes/arte_cartao', ['banco' => $conta->banco, 'marca' => $conta->banco ?? $conta->nome, 'tamanho' => 'pequena'])
                         : '<span class="linha__icone linha__icone--cinza">' . $this->element('icone', ['nome' => 'wallet', 'preenchido' => true]) . '</span>')
                     . '<div><p class="conta__descricao">' . h($descricao) . '</p>'
                     . '<p class="conta__saldo">' . h($moeda($item['noBanco'])) . '</p></div></div>';
                 if ($ehBanco) {
-                    $corpo .= $this->element('Financeiro.barra_dividida', ['partes' => [
-                        ['valor' => $item['seu'], 'cor' => Banco::cor($conta->banco)],
+                    $corpo .= $this->element('Financeiro.graficos/barra_dividida', ['partes' => [
+                        ['valor' => $item['seu'], 'cor' => 'principal'],
                         ['valor' => $item['reservado'], 'cor' => 'reservas'],
-                        ['valor' => $item['investido'], 'cor' => 'principal'],
+                        ['valor' => $item['investido'], 'cor' => 'investimento'],
                         ['valor' => $daPessoa, 'cor' => 'mae'],
                     ]]);
                 }
                 if ($dividida) {
-                    $partes = [['rotulo' => $item['reservado'] !== 0 ? 'Seu, sem destino' : 'Seu, na conta', 'valor' => $moeda($item['seu'])]];
+                    $partes = [['rotulo' => $item['reservado'] !== 0 ? 'Seu, sem destino' : 'Seu, na conta', 'valor' => $moeda($item['seu']), 'chave' => 'principal']];
                     if ($item['reservado'] !== 0) {
-                        $partes[] = ['rotulo' => 'Seu, reservado', 'valor' => $moeda($item['reservado'])];
+                        $partes[] = ['rotulo' => 'Seu, reservado', 'valor' => $moeda($item['reservado']), 'chave' => 'reservas'];
                     }
                     if ($item['investido'] !== 0) {
-                        $partes[] = ['rotulo' => 'Seu, investido', 'valor' => $moeda($item['investido'])];
+                        $partes[] = ['rotulo' => 'Seu, investido', 'valor' => $moeda($item['investido']), 'cor' => 'aplicacao', 'chave' => 'investimento'];
                     }
                     if ($daPessoa !== 0) {
-                        $partes[] = ['rotulo' => 'Da sua mãe', 'valor' => $moeda($daPessoa), 'cor' => 'mae'];
+                        $partes[] = ['rotulo' => 'Da sua mãe', 'valor' => $moeda($daPessoa), 'cor' => 'mae', 'chave' => 'mae'];
                     }
                     $corpo .= $this->element('resumo', ['itens' => $partes]);
                 } elseif ($ehBanco) {
@@ -168,7 +142,7 @@ $this->end();
                         }
                     }
                     $corDaLinha = Banco::cor($divida['cartao']->conta?->banco);
-                    $corpo .= $linha([
+                    $corpo .= $this->element('linha', [
                         'titulo' => 'Crédito a pagar' . (count($credito[$conta->id]) > 1 ? ', ' . $divida['cartao']->conta?->nome : ''),
                         'descricao' => $partes === [] ? 'Nada a pagar no cartão' : Text::toList($partes, 'e'),
                         'icone' => 'credit-card',
@@ -179,23 +153,28 @@ $this->end();
                 }
                 $corpo .= '</div>';
                 ?>
-                <?= $bloco('conta-' . $conta->id, $conta->nome, $corpo, $acoesDaConta($conta->id, $conta->nome)) ?>
+                <?= $this->element('secao', [
+                    'id' => 'conta-' . $conta->id,
+                    'titulo' => $conta->nome,
+                    'conteudo' => $corpo,
+                    'complemento' => $acoesDaConta($conta->id, $conta->nome),
+                ]) ?>
             <?php endforeach; ?>
         </div>
         <div class="contas__coluna">
             <?php
             $reservas = '';
             foreach ($resumo['reservas'] as $item) {
-                $reservas .= $linha([
+                $reservas .= $this->element('linha', [
                     'titulo' => $item['reserva']->nome,
                     'descricao' => 'Guardado na ' . $item['conta']->nome,
                     'icone' => 'piggy-bank',
-                    'cor' => 'roxo',
+                    'cor' => 'azul',
                     'valor' => $moeda($item['reserva']->valor_centavos),
                 ]);
             }
             ?>
-            <?= $reservas === '' ? '' : $bloco('reservas', 'Reservas', $reservas) ?>
+            <?= $reservas === '' ? '' : $this->element('secao', ['id' => 'reservas', 'titulo' => 'Reservas', 'conteudo' => $reservas]) ?>
 
             <?php foreach ($resumo['pessoas'] as $item) : ?>
                 <?php
@@ -203,11 +182,11 @@ $this->end();
                 $pessoa = $item['conta'];
                 $guardado = '';
                 foreach ($item['guardado'] as $onde) {
-                    $guardado .= $linha([
+                    $guardado .= $this->element('linha', [
                         'titulo' => 'Dela, guardado com você',
                         'descricao' => ($onde['conta']->tipo === TipoConta::Investimento->value ? 'Na aplicação ' : 'Na ') . $onde['conta']->nome,
                         'icone' => 'user',
-                        'cor' => 'petroleo',
+                        'cor' => 'cinza',
                         'valor' => $moeda($onde['valor']),
                     ]);
                 }
@@ -216,18 +195,23 @@ $this->end();
                 }
                 // A parte dela nos gastos divididos que ainda não voltou (HU-36).
                 if ($item['deve'] > 0) {
-                    $guardado .= $linha([
+                    $guardado .= $this->element('linha', [
                         'titulo' => 'Ela te deve',
                         'descricao' => 'Dos gastos divididos',
                         'icone' => 'arrow-u-up-left',
-                        'cor' => 'petroleo',
+                        'cor' => 'cinza',
                         'valor' => $moeda($item['deve']),
                     ]);
                 }
                 // No Pessoal, a pessoa é a mãe (Figma). Com mais de uma, cada bloco leva o nome.
                 $titulo = count($resumo['pessoas']) === 1 ? 'Com a sua mãe' : 'Com ' . $pessoa->nome;
                 ?>
-                <?= $bloco('pessoa-' . $pessoa->id, $titulo, $guardado, $editarBotao($pessoa->id, $pessoa->nome)) ?>
+                <?= $this->element('secao', [
+                    'id' => 'pessoa-' . $pessoa->id,
+                    'titulo' => $titulo,
+                    'conteudo' => $guardado,
+                    'complemento' => $editarBotao($pessoa->id, $pessoa->nome),
+                ]) ?>
             <?php endforeach; ?>
 
             <?= $arquivadas ?>

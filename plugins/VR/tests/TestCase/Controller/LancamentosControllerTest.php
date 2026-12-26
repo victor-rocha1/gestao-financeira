@@ -103,6 +103,7 @@ class LancamentosControllerTest extends TestCase
         $this->assertResponseOk();
         $html = $this->pagina();
         $this->assertSame(['Gasto', 'Entrada', 'Retirada'], $this->textos($html, "//nav[contains(@class,'abas')]//a"));
+        $this->assertCount(3, $this->nos($html, "//nav[contains(@class,'abas')]//a[contains(@href,'?voltar=%2Fvr')]"), 'Trocar de aba não perde a volta.');
         $this->assertStringContainsString('Ferramentas e assinaturas', $html);
         $this->assertStringNotContainsString('Categoria refeicao', $html);
         $this->assertStringNotContainsString('Em breve', $html);

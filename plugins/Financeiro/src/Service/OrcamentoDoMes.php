@@ -5,7 +5,6 @@ namespace Financeiro\Service;
 
 use Cake\I18n\Date;
 use Cake\ORM\Locator\LocatorAwareTrait;
-use Cake\Utility\Text;
 use Financeiro\Action\DefinirLimite;
 use Financeiro\Action\GravarLancamento;
 use Financeiro\Enum\FaixaDoOrcamento;
@@ -29,15 +28,15 @@ final class OrcamentoDoMes
      * @return array{
      *     mes: \Cake\I18n\Date,
      *     total: array{gasto: int, limite: int, resta: int, porcentagem: int, faixa: \Financeiro\Enum\FaixaDoOrcamento}|null,
-     *     itens: list<array{categoria: \Financeiro\Model\Entity\Categoria, principal: string|null, jaContada: bool, gasto: int, limite: int, resta: int, porcentagem: int, faixa: \Financeiro\Enum\FaixaDoOrcamento}>,
-     *     semLimite: list<array{categoria: \Financeiro\Model\Entity\Categoria, gasto: int, menos: list<string>}>
+     *     itens: list<array{categoria: \Financeiro\Model\Entity\Categoria, principal: string|null, pai: array{categoria: \Financeiro\Model\Entity\Categoria, gasto: int}|null, jaContada: bool, gasto: int, limite: int, resta: int, porcentagem: int, faixa: \Financeiro\Enum\FaixaDoOrcamento}>,
+     *     semLimite: list<array{categoria: \Financeiro\Model\Entity\Categoria, gasto: int}>
      * }
      *
      * `total` é nulo quando nenhuma categoria tem limite no mês. `resta` negativo: passou.
-     * `principal`: o nome da principal, na subcategoria. `jaContada`: a subcategoria de uma
-     * principal que também tem limite; o total já a conta na principal. `menos`: as
-     * subcategorias que saíram do gasto da principal sem limite: as que têm limite próprio e as
-     * das contas fixas e assinaturas, que não têm limite.
+     * `principal`: o nome da principal, na subcategoria; `pai`: ela, com o gasto inteiro.
+     * `jaContada`: a subcategoria de uma principal que também tem limite; o total já a conta na
+     * principal. `semLimite`: as principais com algum gasto fora dos tetos e das contas fixas,
+     * cada uma com o gasto inteiro, o mesmo do Relatório.
      */
     public function ler(Date $mes): array
     {
@@ -62,23 +61,24 @@ final class OrcamentoDoMes
             $pai = $categoria->categoria_pai_id === null ? null : ($todas[$categoria->categoria_pai_id] ?? null);
             $gasto = ($pai === null ? $gastos : $dasSubcategorias)[$id] ?? 0;
             if ($pai !== null) {
-                $menos[$pai->id][$categoria->nome] = $gasto;
+                $menos[$pai->id] = ($menos[$pai->id] ?? 0) + $gasto;
             }
             if ($gasto > 0 || $categoria->arquivada_em === null) {
-                $itens[] = ['categoria' => $categoria, 'principal' => $pai?->nome, 'jaContada' => $pai !== null && isset($limites[$pai->id])]
+                $itens[] = ['categoria' => $categoria, 'principal' => $pai?->nome, 'pai' => $pai === null ? null : ['categoria' => $pai, 'gasto' => $gastos[$pai->id] ?? 0], 'jaContada' => $pai !== null && isset($limites[$pai->id])]
                     + self::uso($gasto, $limites[$id]);
             }
         }
         foreach (array_intersect_key($todas, $fixas) as $id => $categoria) {
-            if ($categoria->categoria_pai_id !== null && ($dasSubcategorias[$id] ?? 0) > 0) {
-                $menos[$categoria->categoria_pai_id][$categoria->nome] = $dasSubcategorias[$id];
+            $pai = $categoria->categoria_pai_id;
+            if ($pai !== null && ($dasSubcategorias[$id] ?? 0) > 0) {
+                $menos[$pai] = ($menos[$pai] ?? 0) + $dasSubcategorias[$id];
             }
         }
         $semLimite = [];
         foreach ($todas as $id => $categoria) {
-            $gasto = ($gastos[$id] ?? 0) - array_sum($menos[$id] ?? []);
-            if ($categoria->categoria_pai_id === null && !isset($limites[$id]) && $gasto > 0) {
-                $semLimite[] = ['categoria' => $categoria, 'gasto' => $gasto, 'menos' => array_keys($menos[$id] ?? [])];
+            $gasto = $gastos[$id] ?? 0;
+            if ($categoria->categoria_pai_id === null && !isset($limites[$id]) && $gasto > ($menos[$id] ?? 0)) {
+                $semLimite[] = ['categoria' => $categoria, 'gasto' => $gasto];
             }
         }
         // Da mais usada para a menos, pela fração exata (a porcentagem arredondada empata).
@@ -196,16 +196,6 @@ final class OrcamentoDoMes
             fn(array $meses): int => $meses[$mes->format('Y-m')] ?? 0,
             (new GastosPorCategoria($this->hoje))->porMes($mes->firstOfMonth(), $mes->lastOfMonth(), $cadaUma),
         );
-    }
-
-    /**
-     * "Transporte, sem Gasolina": o que ficou no gasto de uma principal sem limite.
-     *
-     * @param array{categoria: \Financeiro\Model\Entity\Categoria, menos: list<string>, ...} $item De `semLimite`.
-     */
-    public static function nomeSemLimite(array $item): string
-    {
-        return $item['categoria']->nome . ($item['menos'] === [] ? '' : ', sem ' . Text::toList($item['menos'], 'e'));
     }
 
     /**

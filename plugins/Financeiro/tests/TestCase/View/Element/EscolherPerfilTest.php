@@ -28,7 +28,7 @@ class EscolherPerfilTest extends TestCase
      */
     private function popup(?array $perfis = null): string
     {
-        return (new AppView())->element('Financeiro.escolher_perfil', [
+        return (new AppView())->element('Financeiro.navegacao/escolher_perfil', [
             'id' => 'escolher-perfil',
             'perfis' => $perfis ?? [
                 ['nome' => 'Alfa', 'imagem' => null, 'descricao' => 'Do alfa', 'url' => '/alfa/x', 'aberto' => true],

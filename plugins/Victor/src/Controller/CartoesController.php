@@ -230,8 +230,7 @@ class CartoesController extends AppController
                     $this->Flash->erro($recusado->getMessage());
                 }
             } else {
-                $erros = count($form->getErrors());
-                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+                $this->avisarErros(count($form->getErrors()));
             }
         } else {
             $form->setData($fixos + [
@@ -476,8 +475,7 @@ class CartoesController extends AppController
                     $this->Flash->erro($recusado->getMessage());
                 }
             } else {
-                $erros = count($form->getErrors());
-                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+                $this->avisarErros(count($form->getErrors()));
             }
         } else {
             $juros = $this->fetchTable('Financeiro.Categorias')->find()
@@ -505,7 +503,7 @@ class CartoesController extends AppController
                 ->find('list', valueField: 'nome')
                 ->orderBy(['Contas.id' => 'ASC'])
                 ->toArray(),
-            'categorias' => $this->categoriasDeGasto(),
+            'categorias' => (new ListaDeCategorias())->opcoesDeGasto(),
         ]);
 
         return null;
@@ -607,31 +605,6 @@ class CartoesController extends AppController
             'titulo' => $travadas === 1 ? '1 parcela está em fatura fechada e não muda' : "$travadas parcelas estão em faturas fechadas e não mudam",
             'texto' => 'Valor e parcelas novos valem só ' . ($faltam === 1 ? 'para a que falta' : "para as $faltam que faltam") . '. Categoria e descrição mudam em todas.',
         ];
-    }
-
-    /**
-     * As categorias de gasto ativas para o select, agrupadas pela principal.
-     *
-     * @return array<string, array<int, string>>
-     */
-    private function categoriasDeGasto(): array
-    {
-        $todas = $this->fetchTable('Financeiro.Categorias')->find()
-            ->where(['Categorias.grupo' => 'gasto', 'Categorias.arquivada_em IS' => null])
-            ->orderBy(['Categorias.ordem' => 'ASC', 'Categorias.id' => 'ASC'])
-            ->all()
-            ->toList();
-        $principais = array_filter($todas, fn($categoria): bool => $categoria->categoria_pai_id === null);
-        $grupos = [];
-        foreach ($principais as $principal) {
-            $filhas = array_filter($todas, fn($categoria): bool => $categoria->categoria_pai_id === $principal->id);
-            $grupos[$principal->nome] = [$principal->id => $principal->nome];
-            foreach ($filhas as $filha) {
-                $grupos[$principal->nome][$filha->id] = $filha->nome;
-            }
-        }
-
-        return $grupos;
     }
 
     /**

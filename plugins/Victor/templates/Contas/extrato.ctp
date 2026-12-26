@@ -15,7 +15,6 @@
  */
 use App\Apoio\Formatador;
 use Cake\I18n\Date;
-use Financeiro\Enum\Banco;
 
 /** @var \Financeiro\Model\Entity\Conta $conta */
 $conta = $extrato['conta'];
@@ -28,28 +27,21 @@ $nomeDoMes = explode(' de ', $noMes)[0];
 $this->start('acoes');
 echo $this->element('botao', [
     'texto' => 'Registrar movimento',
-    'variacao' => 'principal',
-    'icone' => null,
-    'imagem' => null,
-    'tipo' => 'button',
-    'url' => '/pessoal/contas-bancarias/movimentar',
-    'desativado' => false,
-    'carregando' => false,
-    'atributos' => [],
+    'url' => '/pessoal/contas-bancarias/movimentar?conta=' . $conta->id,
 ]);
 $this->end();
 
 // Um bloco por sentido: o título leva o total; cada linha é o elemento da lista de Movimentações.
-$bloco = function (string $id, string $nome, array $itens, int $total, string $nada) use ($moeda): string {
+$bloco = function (string $id, string $nome, array $itens, int $total, string $cor, string $nada) use ($moeda): string {
     $html = '<section class="secao extrato__bloco" aria-labelledby="' . $id . '-titulo">'
-        . '<h2 class="secao__titulo" id="' . $id . '-titulo">' . h($nome . ', ' . $moeda($total)) . '</h2>'
+        . '<h2 class="secao__titulo" id="' . $id . '-titulo">' . '<span>' . h($nome . ', ') . '<span class="valor--' . $cor . '">' . h($moeda($total)) . '</span></span></h2>'
         . '<div class="secao__corpo">';
     if ($itens === []) {
         $html .= '<p class="extrato__nada">' . h($nada) . '</p>';
     } else {
         $html .= '<ul class="movimentacoes__itens">';
         foreach ($itens as $item) {
-            $html .= $this->element('Financeiro.movimentacao', ['item' => ['conta' => '', 'marca' => null] + $item, 'url' => '/pessoal/movimentacoes/' . $item['id']]);
+            $html .= $this->element('Financeiro.movimentacoes/movimentacao', ['item' => ['conta' => '', 'marca' => null] + $item, 'url' => '/pessoal/movimentacoes/' . $item['id']]);
         }
         $html .= '</ul>';
     }
@@ -65,16 +57,13 @@ $partes = [];
 $linhas = '';
 foreach ($extrato['donos'] as $dono) {
     $ehSeu = $dono['nome'] === null;
-    $partes[] = ['valor' => $dono['saldo'], 'cor' => $ehSeu ? Banco::cor($conta->banco) : 'mae'];
+    $partes[] = ['valor' => $dono['saldo'], 'cor' => $ehSeu ? 'principal' : 'mae'];
     $linhas .= $this->element('linha', [
         'titulo' => $ehSeu ? 'Seu' : ($pessoas === 1 ? 'Da sua mãe' : 'De ' . $dono['nome']),
         'descricao' => 'Entrou ' . $moeda($dono['entrou']) . ', saiu ' . $moeda($dono['saiu']),
-        'icone' => null,
-        'cor' => 'principal',
-        'url' => null,
-        'tipo' => null,
+        'icone' => 'user',
+        'cor' => $ehSeu ? 'principal' : 'cinza',
         'valor' => $moeda($dono['saldo']),
-        'atributos' => [],
     ]);
 }
 ?>
@@ -97,16 +86,12 @@ foreach ($extrato['donos'] as $dono) {
                 'titulo' => 'Saldo',
                 'conteudo' => '<p class="extrato__saldo">' . h($moeda($extrato['saldoFim'])) . '</p>'
                     . '<p class="extrato__nota">' . h($nota) . '</p>',
-                'complemento' => null,
-                'descricao' => null,
             ]) ?>
             <?= $this->element('secao', [
                 'id' => 'donos',
                 'titulo' => 'De quem é o saldo',
-                'conteudo' => $this->element('Financeiro.barra_dividida', ['partes' => $partes])
+                'conteudo' => $this->element('Financeiro.graficos/barra_dividida', ['partes' => $partes])
                     . '<div class="extrato__donos">' . $linhas . '</div>',
-                'complemento' => null,
-                'descricao' => null,
             ]) ?>
             <?php if ($noBanco !== null) : ?>
                 <?php
@@ -114,22 +99,16 @@ foreach ($extrato['donos'] as $dono) {
                 foreach (['Nesta conta' => $noBanco['saldo'], 'Investido' => $noBanco['noBanco'] - $noBanco['saldo'], 'Total no banco' => $noBanco['noBanco']] as $rotulo => $valor) {
                     $soma .= $this->element('linha', [
                         'titulo' => $rotulo,
-                        'descricao' => null,
-                        'icone' => null,
-                        'cor' => 'principal',
-                        'url' => null,
-                        'tipo' => null,
                         'valor' => $moeda($valor),
-                        'atributos' => [],
                     ]);
                 }
                 ?>
-                <?= $this->element('secao', ['id' => 'no-banco', 'titulo' => 'Tudo neste banco', 'conteudo' => $soma, 'complemento' => null, 'descricao' => null]) ?>
+                <?= $this->element('secao', ['id' => 'no-banco', 'titulo' => 'Tudo neste banco', 'conteudo' => $soma]) ?>
             <?php endif; ?>
         </div>
         <div class="extrato__coluna extrato__coluna--principal">
-            <?= $bloco('entradas', 'Entradas', $extrato['entradas'], $extrato['totalEntradas'], "Nenhuma entrada em $noMes.") ?>
-            <?= $bloco('retiradas', 'Retiradas', $extrato['retiradas'], $extrato['totalRetiradas'], "Nenhuma retirada em $noMes.") ?>
+            <?= $bloco('entradas', 'Entradas', $extrato['entradas'], $extrato['totalEntradas'], 'entrada', "Nenhuma entrada em $noMes.") ?>
+            <?= $bloco('retiradas', 'Retiradas', $extrato['retiradas'], $extrato['totalRetiradas'], 'saida', "Nenhuma retirada em $noMes.") ?>
         </div>
     </div>
 </div>

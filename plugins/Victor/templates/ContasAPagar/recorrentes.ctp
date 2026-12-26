@@ -27,12 +27,8 @@ $grupo = function (string $id, string $titulo, string $chave) use ($recorrentes,
             'titulo' => (string)$recorrencia->nome,
             'descricao' => $quando($recorrencia),
             'icone' => $chave === 'assinaturas' ? 'repeat' : 'calendar-blank',
-            'cor' => 'principal',
             'valor' => $moeda((int)$recorrencia->valor_centavos),
-            'complemento' => null,
             'url' => '/pessoal/contas-fixas/' . $recorrencia->id . '/editar',
-            'tipo' => null,
-            'atributos' => [],
         ]);
     }
 
@@ -40,13 +36,11 @@ $grupo = function (string $id, string $titulo, string $chave) use ($recorrentes,
         'id' => $id,
         'titulo' => $titulo . ', ' . $moeda($recorrentes['totais'][$chave]),
         'conteudo' => $itens,
-        'complemento' => null,
-        'descricao' => null,
     ]);
 };
 ?>
 <div class="pagamentos">
-    <?= $this->element('abas_contas_a_pagar', ['nasRecorrentes' => true]) ?>
+    <?= $this->element('navegacao/abas_contas_a_pagar', ['nasRecorrentes' => true]) ?>
 
     <?php if ($recorrentes['contas_fixas'] === [] && $recorrentes['assinaturas'] === []) : ?>
         <?= $this->element('estado_vazio', [
@@ -56,12 +50,6 @@ $grupo = function (string $id, string $titulo, string $chave) use ($recorrentes,
                 'texto' => 'Cadastrar conta fixa',
                 'icone' => 'plus',
                 'url' => '/pessoal/contas-fixas/nova',
-                'variacao' => 'principal',
-                'imagem' => null,
-                'tipo' => 'button',
-                'desativado' => false,
-                'carregando' => false,
-                'atributos' => [],
             ]),
         ]) ?>
     <?php else : ?>
@@ -76,7 +64,6 @@ $grupo = function (string $id, string $titulo, string $chave) use ($recorrentes,
                 . '<p class="pagamentos__ajuda">' . h(sprintf('São %s em um ano, se nada mudar.', $moeda($recorrentes['por_ano']))) . '</p>'
                 . '<p class="pagamentos__ajuda">' . h(sprintf('%d %s neste mês.', $recorrentes['cobrancas'], $recorrentes['cobrancas'] === 1 ? 'cobrança' : 'cobranças')) . '</p>',
             'complemento' => '<a class="botao botao--discreto" href="/pessoal/contas-fixas">Contas fixas</a>',
-            'descricao' => null,
         ]) ?>
     <?php endif; ?>
 </div>

@@ -30,20 +30,10 @@ $quando = function (array $item) use ($hoje): string {
 
     return $dias === 0 ? "$dia, hoje" : sprintf('%s, em %d %s', $dia, $dias, $dias === 1 ? 'dia' : 'dias');
 };
-$linha = fn(array $dados): string => $this->element('linha', $dados + [
-    'descricao' => null,
-    'icone' => null,
-    'cor' => 'principal',
-    'valor' => null,
-    'complemento' => null,
-    'url' => null,
-    'tipo' => null,
-    'atributos' => [],
-]);
 
 $aPagar = '';
 foreach ($pagamentos['pendentes'] as $item) {
-    $aPagar .= $linha([
+    $aPagar .= $this->element('linha', [
         'titulo' => $item['nome'],
         'descricao' => $quando($item),
         'icone' => $item['no_cartao'] !== null ? 'credit-card' : 'calendar-blank',
@@ -59,18 +49,12 @@ if ($aPagar === '') {
             'texto' => 'Cadastrar conta fixa',
             'icone' => 'plus',
             'url' => '/vr/contas-fixas/nova',
-            'variacao' => 'principal',
-            'imagem' => null,
-            'tipo' => 'button',
-            'desativado' => false,
-            'carregando' => false,
-            'atributos' => [],
         ]),
     ]);
 }
 $pagos = '';
 foreach ($pagamentos['pagas'] as $item) {
-    $pagos .= $linha([
+    $pagos .= $this->element('linha', [
         'titulo' => $item['nome'],
         'descricao' => 'Pago em ' . $item['pago_em']->day . ' de ' . Formatador::nomeDoMes($item['pago_em']),
         'icone' => 'check-circle',
@@ -86,7 +70,6 @@ foreach ($pagamentos['pagas'] as $item) {
         'titulo' => 'A pagar, ' . $moeda($pagamentos['total_pendente']),
         'conteudo' => $aPagar,
         'complemento' => '<a class="botao botao--discreto" href="/vr/contas-fixas">Contas fixas</a>',
-        'descricao' => null,
     ]) ?>
 
     <?php if ($pagos !== '') : ?>
@@ -94,8 +77,6 @@ foreach ($pagamentos['pagas'] as $item) {
             'id' => 'pagos',
             'titulo' => 'Pagos, ' . $moeda($pagamentos['total_pago']),
             'conteudo' => $pagos,
-            'complemento' => null,
-            'descricao' => null,
         ]) ?>
     <?php endif; ?>
 
@@ -111,23 +92,20 @@ foreach ($pagamentos['pagas'] as $item) {
         'id' => 'impostos',
         'titulo' => 'Separado para impostos',
         'conteudo' => $separar,
-        'complemento' => null,
-        'descricao' => null,
     ]);
     ?>
 
     <?php
     $cartao = $cartoes === []
         ? '<p class="pagamentos__ajuda">Ainda não definido. Quando houver um, a fatura aparece aqui para pagar.</p>'
-        : implode('', array_map(fn($item): string => $linha(['titulo' => (string)$item->conta?->nome, 'icone' => 'credit-card', 'url' => '/vr/faturas']), $cartoes));
+        : implode('', array_map(fn($item): string => $this->element('linha', ['titulo' => (string)$item->conta?->nome, 'icone' => 'credit-card', 'url' => '/vr/faturas']), $cartoes));
     echo $this->element('secao', [
         'id' => 'cartao',
         'titulo' => 'Cartão da ' . $empresa,
         'conteudo' => $cartao,
         'complemento' => '<a class="botao botao--discreto" href="/vr/faturas">Ver faturas</a>',
-        'descricao' => null,
     ]);
     ?>
 </div>
 
-<?= $pagando === null ? '' : $this->element('Financeiro.confirmar_pagamento', ['lista' => '/vr/pagamentos', 'livre' => 'O livre da ' . $empresa . ' não muda.']) ?>
+<?= $pagando === null ? '' : $this->element('Financeiro.formularios/confirmar_pagamento', ['lista' => '/vr/pagamentos', 'livre' => 'O livre da ' . $empresa . ' não muda.']) ?>

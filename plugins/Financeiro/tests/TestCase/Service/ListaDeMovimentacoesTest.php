@@ -168,7 +168,7 @@ class ListaDeMovimentacoesTest extends TestCase
         $this->assertSame($antes, $resultado['resumo']);
     }
 
-    public function testAplicacaoEResgateSaoNeutrosENaoContamNoResumo(): void
+    public function testAplicacaoEResgateSaoNeutrosESaemDaSobra(): void
     {
         $antes = $this->listar()['resumo'];
         $aplicacao = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Aplicação de exemplo']);
@@ -199,13 +199,49 @@ class ListaDeMovimentacoesTest extends TestCase
             ['Resgate', 'Investimento', "Aplicação de exemplo para $conta", 30000, true],
             [$itens[$resgate]['titulo'], $itens[$resgate]['detalhe'], $itens[$resgate]['conta'], $itens[$resgate]['valor'], $itens[$resgate]['neutro']],
         );
-        $this->assertSame($antes, $resultado['resumo']);
+        // O investido (aplicou menos resgatou) sai da sobra, mas não é despesa.
+        $this->assertSame(['investido' => 20000, 'sobra' => $antes['sobra'] - 20000] + $antes, array_replace(['investido' => 0, 'sobra' => 0], $resultado['resumo']));
+        $this->assertTrue($resultado['temSobra']);
+        // Numa conta de investimento a sobra não diz nada.
+        $this->assertFalse($this->listar(['conta' => $aplicacao])['temSobra']);
+        $this->assertSame(20000, $this->listar(['conta' => $aplicacao])['resumo']['investido']);
+    }
+
+    /**
+     * A aplicação dividida com a Mãe: só a sua parte é investimento seu. E a fatura paga não é
+     * despesa de novo.
+     */
+    public function testInvestidoSoComASuaParteEFaturaNaoContaDuasVezes(): void
+    {
+        $antes = $this->listar()['resumo'];
+        $perfil = $this->ids['perfil_pessoal'];
+        $aplicacao = $this->inserir('contas', ['perfil_id' => $perfil, 'tipo' => 'investimento', 'nome' => 'Aplicação de exemplo']);
+        $cartao = $this->inserir('contas', ['perfil_id' => $perfil, 'tipo' => 'cartao', 'nome' => 'Cartão de exemplo']);
+        $criar = fn(string $tipo, int $total, array $linhas) => $this->gravar->criar([
+            'chave_envio' => self::chave($this->envio++), 'tipo' => $tipo, 'data' => '2027-05-13', 'valor_total_centavos' => $total, 'linhas' => $linhas,
+        ]);
+        $criar('aporte', 50000, [
+            ['conta_id' => $this->ids['conta_bradesco'], 'valor_centavos' => -50000],
+            ['conta_id' => $aplicacao, 'valor_centavos' => 50000],
+            ['conta_id' => $this->ids['conta_mae'], 'guardado_em_conta_id' => $this->ids['conta_bradesco'], 'valor_centavos' => 20000],
+            ['conta_id' => $this->ids['conta_mae'], 'guardado_em_conta_id' => $aplicacao, 'valor_centavos' => -20000],
+        ]);
+        $criar('pagamento_fatura', 40000, [
+            ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => -40000],
+            ['conta_id' => $cartao, 'valor_centavos' => 40000],
+        ]);
+
+        $resumo = $this->listar()['resumo'];
+
+        $this->assertSame([30000, 40000], [$resumo['investido'], $resumo['faturas']]);
+        $this->assertSame($antes['despesas'], $resumo['despesas']);
+        $this->assertSame($antes['sobra'] - 30000, $resumo['sobra']);
     }
 
     public function testResumoSeparaRetiradaDeGasto(): void
     {
         $this->assertSame(
-            ['receitas' => 500000, 'despesas' => 17840, 'retiradas' => 28735, 'sobra' => 482160],
+            ['receitas' => 500000, 'despesas' => 17840, 'retiradas' => 28735, 'investido' => 0, 'faturas' => 0, 'sobra' => 482160],
             $this->listar()['resumo'],
         );
     }
@@ -326,7 +362,7 @@ class ListaDeMovimentacoesTest extends TestCase
 
         $this->assertSame([], $resultado['itens']);
         $this->assertTrue($resultado['temAlguma']);
-        $this->assertSame(['receitas' => 0, 'despesas' => 0, 'retiradas' => 0, 'sobra' => 0], $resultado['resumo']);
+        $this->assertSame(['receitas' => 0, 'despesas' => 0, 'retiradas' => 0, 'investido' => 0, 'faturas' => 0, 'sobra' => 0], $resultado['resumo']);
     }
 
     /**

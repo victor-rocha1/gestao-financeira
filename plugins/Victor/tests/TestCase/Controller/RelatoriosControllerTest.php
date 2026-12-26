@@ -10,6 +10,7 @@ use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 use Financeiro\Action\MovimentarConta;
 use Financeiro\Test\TestCase\Action\DadosDoPerfilTrait;
+use Financeiro\Test\TestCase\Service\ChecklistDeExemploTrait;
 use Financeiro\Test\TestCase\Service\LancamentosDeExemploTrait;
 use Financeiro\Test\TestCase\View\Element\MenuTest;
 use Financeiro\Test\TestCase\View\LerHtmlTrait;
@@ -22,6 +23,7 @@ class RelatoriosControllerTest extends TestCase
 {
     use DadosDoPerfilTrait;
     use IntegrationTestTrait;
+    use ChecklistDeExemploTrait;
     use LancamentosDeExemploTrait;
     use LerHtmlTrait;
 
@@ -177,10 +179,32 @@ class RelatoriosControllerTest extends TestCase
         $this->assertSame(['Receitas', 'Despesas', 'Sobrou'], $this->lista("$bloco//dt"));
         $this->assertSame([self::reais(900000), self::reais(113600), self::reais(786400)], $this->lista("$bloco//dd"));
         $this->assertSame(['jan', 'fev', 'mar', 'abr', 'mai'], $this->lista("$bloco//*[contains(@class,'colunas__nome')]"));
-        $this->assertSame(['É o que recebeu menos o que gastou, não o saldo da conta.', 'Maio ainda não terminou.'], $this->lista("$bloco//p[contains(@class,'relatorio__ajuste')]"));
+        $this->assertSame(['A sobra é receitas menos despesas. Não é o saldo da conta. Compra no cartão conta no mês em que foi feita, e a parcela no mês dela.', 'Maio ainda não terminou.'], $this->lista("$bloco//p[contains(@class,'relatorio__ajuste')]"));
         $categorias = $this->bloco('Para onde foi o dinheiro no ano?');
         $this->assertSame(['Mercado 84% ' . self::reais(95600), 'Lazer 16% ' . self::reais(18000)], $this->lista("$categorias//*[contains(@class,'relatorio__cabeca')]"));
         $this->assertSame('/pessoal/movimentacoes?categoria=' . $cat['Mercado'] . '&periodo=2027', $this->nos($this->pagina(), "$categorias//a")[0]->getAttribute('href'));
+    }
+
+    public function testInvestimentosAparecemSeparadosNoMesENoAno(): void
+    {
+        $this->comMovimento();
+        $this->aporte($this->investimento(), 20000, '2027-05-04');
+        $investido = "//*[contains(@class,'relatorio__investimento')]//*[contains(@class,'relatorio__cabeca')]";
+
+        $this->get(self::ENDERECO);
+        $bloco = $this->bloco('Para onde foi o dinheiro?');
+        $this->assertSame(['Reserva de exemplo ' . self::reais(20000)], $this->lista($bloco . $investido));
+        $this->assertSame(['Despesas ' . self::reais(33000), 'Investimentos ' . self::reais(20000)], $this->lista("$bloco//*[contains(@class,'relatorio__grupo')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), "$bloco//*[contains(@class,'medidor__valor--investimento')]"));
+
+        $this->get(self::ENDERECO . '/ano?ano=2027');
+        $bloco = $this->bloco('Entrou e saiu em 2027');
+        $this->assertSame(['Receitas', 'Despesas', 'Investido', 'Sobrou'], $this->lista("$bloco//dt"));
+        foreach (['Receitas' => 'entrada', 'Despesas' => 'saida', 'Investido' => 'aplicacao'] as $rotulo => $cor) {
+            $this->assertCount(1, $this->lista("$bloco//div[dt='$rotulo']/dd[contains(@class,'valor--$cor')]"), $rotulo);
+        }
+        $this->assertSame(self::reais(766400), $this->lista("$bloco//dd")[3]);
+        $this->assertSame(['Reserva de exemplo 15% ' . self::reais(20000)], $this->lista($this->bloco('Para onde foi o dinheiro no ano?') . $investido));
     }
 
     public function testAnoSemMovimentacaoEAnoInvalido(): void
@@ -253,6 +277,6 @@ class RelatoriosControllerTest extends TestCase
 
         $this->get('/pessoal/relatorios');
 
-        $this->assertStringContainsString('É o que recebeu menos o que gastou, não o saldo da conta.', $this->pagina());
+        $this->assertStringContainsString('A sobra é receitas menos despesas. Não é o saldo da conta.', $this->pagina());
     }
 }

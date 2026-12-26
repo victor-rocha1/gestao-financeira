@@ -121,6 +121,7 @@ return function (RouteBuilder $routes): void {
         // Investimentos (HU-21): a lista, o cadastro e a edição. As ações, só por POST.
         $investimentos = ['controller' => 'Investimentos', 'perfil' => 'pessoal'];
         $rotas->get('/investimentos', $investimentos + ['action' => 'index']);
+        $rotas->get('/investimentos/ano', $investimentos + ['action' => 'ano']);
         $rotas->connect('/investimentos/novo', $investimentos + ['action' => 'novo'], ['_method' => ['GET', 'POST']]);
         // Os detalhes de uma aplicação (HU-22).
         $rotas->get('/investimentos/{id}', $investimentos + ['action' => 'ver'])

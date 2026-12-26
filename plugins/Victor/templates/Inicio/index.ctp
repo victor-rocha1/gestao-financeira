@@ -6,4 +6,4 @@
  * @var \App\View\AppView $this
  * @var array<string, mixed> $inicio DadosDoInicio::dadosDoInicio()
  */
-echo $this->element('inicio', ['inicio' => $inicio]);
+echo $this->element('inicio/inicio', ['inicio' => $inicio]);

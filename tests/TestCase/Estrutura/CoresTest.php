@@ -48,16 +48,13 @@ class CoresTest extends TestCase
         'aplicacao' => '#8F6A00',
         'info' => '#2167C8',
         'info-suave' => '#E3EDFB',
-        'corte-pendentes' => '#2F9E62',
-        'corte-reservas' => '#8657CC',
-        'corte-mae' => '#1B7FA8',
+        // Fora do Figma desde 26/12/2026: verde é receita, e o petróleo se confundia com o azul do "seu".
+        'corte-pendentes' => '#2B3B5C',
+        'corte-reservas' => '#8DB6F0',
+        'corte-mae' => '#2B3B5C',
         'cartao-inter' => '#E8700A',
         'cartao-bradesco' => '#C8102E',
         'cartao-bradesco-suave' => '#FBE4E7',
-        'cartao-arte-inter' => '#FF7A00',
-        'cartao-arte-inter-2' => '#EB6A00',
-        'cartao-arte-bradesco' => '#CC092F',
-        'cartao-arte-bradesco-2' => '#A8072A',
         'cartao-neutro' => '#5F6B80',
         'cartao-arte-neutro' => '#4A5568',
         'cartao-arte-neutro-2' => '#606B7E',
@@ -81,11 +78,6 @@ class CoresTest extends TestCase
         'categoria-cinza-suave' => '#EDF1F7',
         // Só da barra do Início, quando as das categorias acabam (24/12/2026).
         'serie-amarelo' => '#F2C200',
-        'serie-marrom' => '#7B4A1E',
-        'serie-ceu' => '#74CDEB',
-        'serie-lima' => '#8FAE1B',
-        'serie-lilas' => '#E3A5E0',
-        'serie-vinho' => '#5E1036',
     ];
 
     /**
@@ -113,12 +105,13 @@ class CoresTest extends TestCase
         'aplicacao' => '#F9DC5C',
         'info' => '#4C8DEB',
         'info-suave' => '#1C3157',
-        'corte-reservas' => '#9A70DC',
+        'corte-pendentes' => '#D5DCE9',
+        'corte-reservas' => '#2F5FA8',
         'rebaixada' => '#1A2740',
         'borda' => '#2A3A58',
         'borda-controle' => '#7486A6',
         'sobre-botao' => '#0B1424',
-        'corte-mae' => '#3A9CC6',
+        'corte-mae' => '#D5DCE9',
         'cartao-bradesco' => '#E5485D',
         'cartao-bradesco-suave' => '#39263B',
         'cartao-neutro' => '#8E9BB2',
@@ -137,11 +130,6 @@ class CoresTest extends TestCase
         'categoria-petroleo-suave' => '#1D3850',
         'categoria-cinza-suave' => '#2D394F',
         'serie-amarelo' => '#F9DC5C',
-        'serie-marrom' => '#99673C',
-        'serie-ceu' => '#B5F0F5',
-        'serie-lima' => '#9DBF2E',
-        'serie-lilas' => '#F3C4F2',
-        'serie-vinho' => '#96305E',
     ];
 
     private static function cores(): string

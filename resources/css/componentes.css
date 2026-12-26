@@ -755,7 +755,10 @@ body {
 }
 
 /* Cartão de seção (Figma: blocos de Configurações). No celular, de ponta a ponta. */
-.secao {
+.secao,
+.investimentos__painel,
+.orcamento__painel,
+.checklist__painel {
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -897,6 +900,11 @@ button.linha {
 .linha__icone--roxo {
     background: var(--cor-categoria-roxo-suave);
     color: var(--cor-categoria-roxo);
+}
+
+.linha__icone--investimento {
+    background: color-mix(in srgb, var(--cor-serie-amarelo) 22%, var(--cor-painel));
+    color: var(--cor-aplicacao);
 }
 
 /* A cor do banco (Figma: Investimentos). */
@@ -1041,56 +1049,121 @@ button.linha {
     height: 100%;
 }
 
-.barra-dividida__parte--inter {
+/* Cada parte da barra e a chave dela na legenda, sempre com a mesma cor. */
+.barra-dividida__parte--inter,
+.chave--inter {
     fill: var(--cor-cartao-inter);
+    background: var(--cor-cartao-inter);
 }
 
-.barra-dividida__parte--bradesco {
+.barra-dividida__parte--bradesco,
+.chave--bradesco {
     fill: var(--cor-cartao-bradesco);
+    background: var(--cor-cartao-bradesco);
 }
 
-.barra-dividida__parte--neutro {
+.barra-dividida__parte--neutro,
+.chave--neutro {
     fill: var(--cor-cartao-neutro);
+    background: var(--cor-cartao-neutro);
 }
 
-.barra-dividida__parte--principal {
+.barra-dividida__parte--principal,
+.chave--principal {
     fill: var(--cor-principal);
+    background: var(--cor-principal);
 }
 
-.barra-dividida__parte--pendentes {
+.barra-dividida__parte--pendentes,
+.chave--pendentes {
     fill: var(--cor-corte-pendentes);
+    background: var(--cor-corte-pendentes);
 }
 
-.barra-dividida__parte--guardar {
-    fill: var(--cor-categoria-petroleo);
+.barra-dividida__parte--investimento,
+.chave--investimento {
+    fill: var(--cor-serie-amarelo);
+    background: var(--cor-serie-amarelo);
 }
 
-.barra-dividida__parte--reservas {
+.barra-dividida__parte--reservas,
+.chave--reservas {
     fill: var(--cor-corte-reservas);
+    background: var(--cor-corte-reservas);
 }
 
-.barra-dividida__parte--mae {
+.barra-dividida__parte--mae,
+.chave--mae {
     fill: var(--cor-corte-mae);
+    background: var(--cor-corte-mae);
 }
 
-.barra-dividida__parte--vazia {
+.barra-dividida__parte--vazia,
+.chave--vazia {
     fill: var(--cor-borda);
+    background: var(--cor-borda);
 }
 
-/* As categorias (Início: o que já saiu da conta). */
-.barra-dividida__parte--azul { fill: var(--cor-categoria-azul); }
-.barra-dividida__parte--verde { fill: var(--cor-categoria-verde); }
-.barra-dividida__parte--roxo { fill: var(--cor-categoria-roxo); }
-.barra-dividida__parte--rosa { fill: var(--cor-categoria-rosa); }
-.barra-dividida__parte--laranja { fill: var(--cor-categoria-laranja); }
-.barra-dividida__parte--petroleo { fill: var(--cor-categoria-petroleo); }
-.barra-dividida__parte--cinza { fill: var(--cor-categoria-cinza); }
-.barra-dividida__parte--amarelo { fill: var(--cor-serie-amarelo); }
-.barra-dividida__parte--marrom { fill: var(--cor-serie-marrom); }
-.barra-dividida__parte--ceu { fill: var(--cor-serie-ceu); }
-.barra-dividida__parte--lima { fill: var(--cor-serie-lima); }
-.barra-dividida__parte--lilas { fill: var(--cor-serie-lilas); }
-.barra-dividida__parte--vinho { fill: var(--cor-serie-vinho); }
+.barra-dividida__parte--azul,
+.chave--azul {
+    fill: var(--cor-categoria-azul);
+    background: var(--cor-categoria-azul);
+}
+
+.barra-dividida__parte--verde,
+.chave--verde {
+    fill: var(--cor-categoria-verde);
+    background: var(--cor-categoria-verde);
+}
+
+.barra-dividida__parte--roxo,
+.chave--roxo {
+    fill: var(--cor-categoria-roxo);
+    background: var(--cor-categoria-roxo);
+}
+
+.barra-dividida__parte--rosa,
+.chave--rosa {
+    fill: var(--cor-categoria-rosa);
+    background: var(--cor-categoria-rosa);
+}
+
+.barra-dividida__parte--laranja,
+.chave--laranja {
+    fill: var(--cor-categoria-laranja);
+    background: var(--cor-categoria-laranja);
+}
+
+.barra-dividida__parte--petroleo,
+.chave--petroleo {
+    fill: var(--cor-categoria-petroleo);
+    background: var(--cor-categoria-petroleo);
+}
+
+.barra-dividida__parte--cinza,
+.chave--cinza {
+    fill: var(--cor-categoria-cinza);
+    background: var(--cor-categoria-cinza);
+}
+
+/* O que ainda vai entrar: a mesma cor, mais clara. */
+.barra-dividida__parte--previsto,
+.chave--previsto {
+    opacity: 0.45;
+}
+
+/* A chave da legenda tem o corte inclinado da barra. */
+.chave {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 16px;
+    height: 12px;
+    clip-path: polygon(25% 0, 100% 0, 75% 100%, 0 100%);
+}
+
+.resumo__rotulo .chave {
+    margin-right: 6px;
+}
 
 /* Resumo de valores (Figma: "Resumo" em Contas bancárias). No celular, duas colunas de 176. */
 .resumo {
@@ -1264,9 +1337,9 @@ button.linha {
 }
 
 /*
- * Arte do cartão (HU-17; Figma: Co-carto-es e Co-carta-o-inter): as duas cores do banco com o
- * corte inclinado, o nome do banco, o chip, a aproximação e a bandeira. Pequena: 132 por 83.
- * Grande: de ponta a ponta do bloco, na proporção de um cartão.
+ * Arte do cartão (HU-17): a imagem do cartão do banco ou, sem ela, a arte neutra desenhada.
+ * Pequena: 132 por 83. Grande: de ponta a ponta do bloco, na proporção de um cartão. O canto
+ * arredondado, em porcentagem, acompanha o da foto nos dois tamanhos.
  */
 .arte-cartao {
     position: relative;
@@ -1275,21 +1348,16 @@ button.linha {
     width: 132px;
     aspect-ratio: 132 / 83;
     overflow: hidden;
-    border-radius: 6px;
-    background: linear-gradient(105deg, var(--arte-1) 0 52%, var(--arte-2) 52% 100%);
+    border-radius: 5% / 8%;
+    background: linear-gradient(105deg, var(--cor-cartao-arte-neutro) 0 52%, var(--cor-cartao-arte-neutro-2) 52% 100%);
     color: var(--cor-sobre-principal);
-    --arte-1: var(--cor-cartao-arte-neutro);
-    --arte-2: var(--cor-cartao-arte-neutro-2);
 }
 
-.arte-cartao--inter {
-    --arte-1: var(--cor-cartao-arte-inter);
-    --arte-2: var(--cor-cartao-arte-inter-2);
-}
-
-.arte-cartao--bradesco {
-    --arte-1: var(--cor-cartao-arte-bradesco);
-    --arte-2: var(--cor-cartao-arte-bradesco-2);
+.arte-cartao__imagem {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 .arte-cartao__marca {
@@ -1318,28 +1386,8 @@ button.linha {
     line-height: 1;
 }
 
-.arte-cartao__bandeira {
-    position: absolute;
-    right: 6%;
-    bottom: 12%;
-    display: flex;
-}
-
-.arte-cartao__bandeira span {
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    background: var(--cor-sobre-principal);
-}
-
-.arte-cartao__bandeira span + span {
-    margin-left: -4px;
-    opacity: 0.85;
-}
-
 .arte-cartao--grande {
     width: 100%;
-    border-radius: 16px;
 }
 
 .arte-cartao--grande .arte-cartao__marca {
@@ -1355,15 +1403,6 @@ button.linha {
 
 .arte-cartao--grande .arte-cartao__aproximacao {
     font-size: 26px;
-}
-
-.arte-cartao--grande .arte-cartao__bandeira span {
-    width: 34px;
-    height: 34px;
-}
-
-.arte-cartao--grande .arte-cartao__bandeira span + span {
-    margin-left: -12px;
 }
 
 /* Situação da fatura (Figma: Paga, Fechada, Aberta, Futura): selo colorido. */
@@ -1475,6 +1514,10 @@ button.linha {
     fill: var(--cor-categoria-cinza);
 }
 
+.medidor__valor--investimento {
+    fill: var(--cor-serie-amarelo);
+}
+
 /* Etiqueta da faixa do orçamento (Figma: "Tranquilo", "95%, crítico"). */
 .faixa {
     display: inline-flex;
@@ -1534,21 +1577,33 @@ button.linha {
     background: var(--cor-faixa-amarela);
 }
 
-.legenda__cor--critico {
+.legenda__cor--critico,
+.legenda__cor--despesa {
     background: var(--cor-faixa-vermelha);
 }
 
-.legenda__cor--despesa {
-    background: var(--cor-texto);
+.legenda__cor--investido {
+    background: var(--cor-serie-amarelo);
 }
 
-/* Gráfico de colunas (HU-29; Figma: Relatórios): receitas e despesas de cada mês, 240 de altura. */
+/* Gráfico de colunas (HU-29; Figma: Relatórios): receitas, despesas e investido de cada mês, com o
+   valor em cima, e a tabela embaixo. Com muitos meses, rola para o lado. */
 .colunas {
     margin: 0;
 }
 
+.colunas__rolagem {
+    overflow-x: auto;
+}
+
+.colunas__rolagem:focus-visible {
+    outline: 2px solid var(--cor-principal);
+    outline-offset: 2px;
+}
+
 .colunas__meses {
     display: flex;
+    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -1560,23 +1615,72 @@ button.linha {
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    min-width: 0;
+    min-width: max-content;
 }
 
+/* 20 em cima para o número da coluna mais alta. */
 .colunas__par {
     display: flex;
-    align-items: flex-end;
     justify-content: center;
-    gap: 4px;
     width: 100%;
-    height: 200px;
+    height: 220px;
+    padding-top: 20px;
     box-shadow: inset 0 -1px var(--cor-borda-controle);
 }
 
 .colunas__coluna {
     display: block;
-    width: 18px;
+    flex: none;
+    width: 38px;
     height: 100%;
+    overflow: visible;
+}
+
+.colunas__numero {
+    font: 600 12px/16px var(--font-sans);
+    fill: var(--cor-texto);
+}
+
+.colunas__valor--investido {
+    fill: var(--cor-serie-amarelo);
+}
+
+.colunas__tabela {
+    width: 100%;
+    border-collapse: collapse;
+    font: 400 14px/20px var(--font-sans);
+    color: var(--cor-texto);
+    white-space: nowrap;
+}
+
+.colunas__tabela th,
+.colunas__tabela td {
+    padding: 8px 0 8px 8px;
+    text-align: right;
+}
+
+.colunas__tabela th {
+    font-weight: 400;
+    color: var(--cor-texto-secundario);
+}
+
+.colunas__tabela th:first-child {
+    padding-left: 0;
+    text-align: left;
+}
+
+.colunas__tabela tbody tr {
+    box-shadow: inset 0 1px var(--cor-borda);
+}
+
+.colunas__tabela .colunas__sobra {
+    font-weight: 600;
+}
+
+@media (max-width: 767.98px) {
+    .colunas__tabela {
+        font-size: 12px;
+    }
 }
 
 .colunas__valor--receita {
@@ -1584,7 +1688,7 @@ button.linha {
 }
 
 .colunas__valor--despesa {
-    fill: var(--cor-texto);
+    fill: var(--cor-faixa-vermelha);
 }
 
 .colunas__nome {

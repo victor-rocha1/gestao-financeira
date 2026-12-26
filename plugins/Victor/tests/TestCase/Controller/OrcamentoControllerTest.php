@@ -183,7 +183,7 @@ class OrcamentoControllerTest extends TestCase
 
         $this->assertSame(['Gasolina, em Transporte'], $this->lista("//*[contains(@class,'orcamento__nome')]"));
         $this->assertSame(['25% usado'], $this->lista("//*[contains(@class,'orcamento__porcentagem')]"));
-        $this->assertSame(['Transporte, sem Gasolina ' . self::reais(1200)], $this->lista("//section[.//h2[.='Gastos sem teto']]//*[contains(@class,'linha')][not(contains(@class,'linha__'))]"));
+        $this->assertSame(['Transporte ' . self::reais(6200)], $this->lista("//section[.//h2[.='Gastos sem teto']]//*[contains(@class,'linha')][not(contains(@class,'linha__'))]"));
     }
 
     public function testMetasDoCartaoEDosInvestimentosMesmoSemLimiteNasCategorias(): void
@@ -204,6 +204,9 @@ class OrcamentoControllerTest extends TestCase
             ['Fatura de maio, Cartão de exemplo', 'Fatura de junho, Cartão de exemplo', 'Guardar em Casa'],
             $this->lista("$metas//*[contains(@class,'orcamento__nome')]"),
         );
+        // Guardar é investimento: amarelo, como em todo o sistema. Verde, amarelo-escuro e vermelho são do teto.
+        $this->assertCount(1, $this->nos($this->pagina(), "$metas//*[contains(@class,'medidor__valor--investimento')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), "$metas//*[contains(@class,'linha__icone--investimento')]"));
         $this->assertSame(
             [self::reais(20000) . ' restam', self::reais(50000) . ' restam', self::reais(15000) . ' faltam'],
             $this->lista("$metas//*[contains(@class,'orcamento__resta')]"),

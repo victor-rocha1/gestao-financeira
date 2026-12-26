@@ -16,6 +16,7 @@ use Financeiro\Action\Exception\InvestimentoRecusadoException;
 use Financeiro\Action\Exception\LancamentoDesatualizadoException;
 use Financeiro\Action\Exception\LancamentoRecusadoException;
 use Financeiro\Action\GravarLancamento;
+use Financeiro\Controller\EscolhaDePeriodo;
 use Financeiro\Enum\Banco;
 use Financeiro\Enum\ResgateInvestimento;
 use Financeiro\Enum\TipoConta;
@@ -37,6 +38,8 @@ use Financeiro\Service\SaldosDasContas;
  */
 class InvestimentosController extends AppController
 {
+    use EscolhaDePeriodo;
+
     private const LISTA = '/pessoal/investimentos';
 
     /**
@@ -45,6 +48,25 @@ class InvestimentosController extends AppController
     public function index(): void
     {
         $this->lista(null, Text::uuid());
+    }
+
+    /**
+     * A mesma tela, com o rendimento do ano todo (?ano=AAAA) no lugar do mês (?mes=AAAA-MM).
+     *
+     * @return void
+     */
+    public function ano(): void
+    {
+        $hoje = Date::today();
+        ['ano' => $ano, 'anos' => $anos, 'mes' => $mes] = $this->anoEscolhido($hoje);
+        $fim = new Date("$ano-12-31");
+        $this->lista(null, Text::uuid());
+        $this->set('periodo', [
+            'noAno' => true,
+            'mes' => $mes,
+            'opcoes' => $anos,
+        ] + (new ListaDeInvestimentos())->noPeriodo(new Date("$ano-01-01"), $hoje->year === $ano && $hoje->lessThan($fim) ? $hoje : $fim));
+        $this->render('index');
     }
 
     /**
@@ -93,8 +115,7 @@ class InvestimentosController extends AppController
         }
         $form = $this->formDoSaldo($categorias);
         if (!$form->validate($dados)) {
-            $erros = count($form->getErrors());
-            $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+            $this->avisarErros(count($form->getErrors()));
             $form->setData($dados);
             if ($id === null) {
                 $this->lista($form, $chave);
@@ -192,8 +213,7 @@ class InvestimentosController extends AppController
                     $this->Flash->erro($recusado->getMessage());
                 }
             } else {
-                $erros = count($form->getErrors());
-                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+                $this->avisarErros(count($form->getErrors()));
             }
         } else {
             $form->setData(['data' => $hoje->format('Y-m-d'), 'investimento_id' => $escolhida]);
@@ -235,7 +255,7 @@ class InvestimentosController extends AppController
 
                     return $this->redirect(self::LISTA);
                 }
-                $this->avisarErros($investimento);
+                $this->avisarErrosDoInvestimento($investimento);
             } catch (EnvioRepetidoException $repetido) {
                 $this->Flash->info('Este investimento já foi cadastrado.');
 
@@ -263,7 +283,7 @@ class InvestimentosController extends AppController
 
                 return $this->redirect(self::LISTA);
             }
-            $this->avisarErros($investimento);
+            $this->avisarErrosDoInvestimento($investimento);
         }
         $this->formulario($investimento, 'Editar investimento', null);
 
@@ -346,11 +366,13 @@ class InvestimentosController extends AppController
     {
         $lista = new ListaDeInvestimentos();
         $categorias = $this->categorias();
+        ['mes' => $mes, 'meses' => $meses] = $this->mesEscolhido(Date::today());
         $this->set([
             'titulo' => 'Investimentos',
             'secao' => 'investimentos',
             'resumo' => $lista->resumo(Date::today()),
             'arquivados' => $lista->arquivados(),
+            'periodo' => ['noAno' => false, 'mes' => $mes, 'opcoes' => $meses] + $lista->noPeriodo($mes, $mes->lastOfMonth()),
             'umaPessoa' => $this->umaPessoa(),
             'hoje' => Date::today(),
             'categorias' => $categorias,
@@ -440,12 +462,12 @@ class InvestimentosController extends AppController
         return new CadastrarInvestimento(new GravarLancamento($hoje, $this->usuarioId()), $hoje, $this->usuarioId());
     }
 
-    private function avisarErros(Investimento $investimento): void
+    private function avisarErrosDoInvestimento(Investimento $investimento): void
     {
         $erros = count(array_intersect_key($investimento->getErrors(), array_flip([
             'nome', 'banco', 'tipo', 'objetivo_id', 'pessoa_conta_id', 'parte_pessoa', 'resgate', 'vence_em', 'valor', 'conta_origem_id', 'data',
         ])));
-        $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+        $this->avisarErros($erros);
     }
 
     /**

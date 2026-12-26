@@ -82,11 +82,11 @@ class RecorrenciasTable extends Table
                     || (is_int($valor) && $valor > 0),
                 'message' => 'Informe um valor maior que zero.',
             ])
-            ->requirePresence('dia_vencimento', 'create', 'Informe um dia de 1 a 31.')
-            ->notEmptyString('dia_vencimento', 'Informe um dia de 1 a 31.')
+            ->requirePresence('dia_vencimento', 'create', 'Informe o dia de vencimento.')
+            ->notEmptyString('dia_vencimento', 'Informe o dia de vencimento.')
             ->add('dia_vencimento', 'diaDoMes', [
                 'rule' => fn($dia): bool => (is_int($dia) || (is_string($dia) && ctype_digit($dia))) && (int)$dia >= 1 && (int)$dia <= 31,
-                'message' => 'Informe um dia de 1 a 31.',
+                'message' => 'Informe o dia de vencimento.',
             ])
             ->allowEmptyString('categoria_id', self::CATEGORIA, fn(array $contexto): bool => !$comCategoria($contexto))
             ->allowEmptyString('conta_id', 'Escolha o cartão.', fn(array $contexto): bool => $tipo($contexto) !== TipoRecorrencia::Fatura)

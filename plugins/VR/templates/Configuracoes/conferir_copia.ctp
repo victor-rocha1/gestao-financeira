@@ -5,4 +5,4 @@
  * @var \App\View\AppView $this
  */
 ?>
-<?= $this->element('Financeiro.conferir_copia') ?>
+<?= $this->element('Financeiro.configuracoes/conferir_copia') ?>

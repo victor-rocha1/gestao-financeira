@@ -21,26 +21,25 @@
  * @var int|null $livre O dinheiro livre de agora (nulo se não deu para ler).
  * @var array<string, mixed>|null $fundo O Início, quando o Lançar abre por cima dele.
  */
-$botao = fn(array $dados): string => $this->element('botao', $dados + [
-    'variacao' => 'principal',
-    'imagem' => null,
-    'tipo' => 'button',
-    'desativado' => false,
-    'carregando' => false,
-    'atributos' => [],
-]);
 $conteudo = $contas === []
     ? $this->element('estado_vazio', [
         'titulo' => 'Cadastre uma conta antes de lançar.',
         'texto' => 'O gasto sai de uma conta ou da carteira.',
-        'acao' => $botao(['texto' => 'Cadastrar conta', 'icone' => 'plus', 'url' => '/pessoal/contas-bancarias/nova']),
+        'acao' => $this->element('botao', ['texto' => 'Cadastrar conta', 'icone' => 'plus', 'url' => '/pessoal/contas-bancarias/nova']),
     ])
-    : $this->element('Financeiro.formulario_gasto', [
+    : $this->element('Financeiro.formularios/formulario_gasto', [
         'previaDasFaturas' => '/pessoal/lancar/faturas',
         'acao' => '/pessoal/lancar',
+        // Tirar, receber ou mudar dinheiro de conta não é despesa: cada um tem o seu formulário.
+        'cabecalho' => $this->element('Financeiro.navegacao/abas', ['nome' => 'O que lançar', 'aba' => 'despesa', 'abas' => [
+            'despesa' => ['Despesa', '/pessoal/lancar'],
+            'entrada' => ['Entrada', '/pessoal/contas-bancarias/movimentar/entrada'],
+            'retirada' => ['Retirada', '/pessoal/contas-bancarias/movimentar/retirada'],
+            'transferir' => ['Transferir', '/pessoal/contas-bancarias/movimentar/transferir'],
+        ]]),
         'ocultos' => ['chave_envio' => $chave, 'voltar' => $voltar],
         'botao' => 'Salvar despesa',
-        'rodape' => $livre === null ? null : $this->element('Financeiro.livre_depois', ['rotulo' => 'Disponível depois de salvar', 'livre' => $livre, 'sinal' => -1]),
+        'rodape' => $livre === null ? null : $this->element('Financeiro.formularios/livre_depois', ['rotulo' => 'Disponível depois de salvar', 'livre' => $livre, 'sinal' => -1]),
     ]);
 
 if (empty($fundo)) {
@@ -49,7 +48,7 @@ if (empty($fundo)) {
     return;
 }
 
-echo $this->element('inicio', ['inicio' => $fundo]);
+echo $this->element('inicio/inicio', ['inicio' => $fundo]);
 echo $this->element('gaveta', [
     'id' => 'lancar',
     'titulo' => 'Lançar despesa',

@@ -51,7 +51,7 @@ $livre = max(0, $saldo - $impostos);
             </div>
             <?php endif; ?>
             <div class="abertura__acoes">
-                <?= $this->element('botao', ['texto' => $corrigindo ? 'Salvar' : 'Começar', 'tipo' => 'submit', 'variacao' => 'principal', 'icone' => null, 'imagem' => null, 'url' => null, 'desativado' => false, 'carregando' => false, 'atributos' => []]) ?>
+                <?= $this->element('botao', ['texto' => $corrigindo ? 'Salvar' : 'Começar', 'tipo' => 'submit']) ?>
             </div>
         <?= $this->Form->end() ?>
     </section>
@@ -62,7 +62,7 @@ $livre = max(0, $saldo - $impostos);
             <h2 class="abertura__titulo" id="como-titulo">Como a <?= h($empresa) ?> começa</h2>
             <p class="abertura__patrimonio saldo-inicial__livre"><?= h($moeda($livre)) ?></p>
             <p class="abertura__ajuda">Livre no caixa da empresa</p>
-            <?= $this->element('Financeiro.barra_dividida', ['partes' => [
+            <?= $this->element('Financeiro.graficos/barra_dividida', ['partes' => [
                 ['valor' => $livre, 'cor' => 'principal'],
                 ['valor' => $impostos, 'cor' => 'reservas'],
             ]]) ?>

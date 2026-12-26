@@ -112,6 +112,8 @@ class NavegacaoTest extends TestCase
         $this->assertSame(['64px', '32px'], [$barra['height'], $barra['border-radius']]);
         $this->assertSame('50px', $this->regra($celular, '.barra-inferior--encolhida .barra')['height']);
         $this->assertSame('44px', $this->regra($celular, '.barra-inferior--encolhida .barra__aba')['height']);
+        // Some ao descer, menos com o foco do teclado nela.
+        $this->assertStringContainsString('translateY(', $this->regra($celular, '.barra-inferior--escondida:not(:focus-within)')['transform']);
         $this->assertSame('44px', $this->regra($celular, '.barra__aba')['min-width']);
     }
 

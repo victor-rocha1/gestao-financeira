@@ -24,6 +24,7 @@ use Financeiro\Model\Entity\Investimento;
 use Financeiro\Model\Entity\Recorrencia;
 use Financeiro\Service\CalculadoraDinheiroLivre;
 use Financeiro\Service\LimitesDoOrcamento;
+use Financeiro\Service\ListaDeCategorias;
 use Financeiro\Service\OpcoesDaConta;
 use Financeiro\Service\OpcoesDaContaFixa;
 use Financeiro\Service\OpcoesDoCartao;
@@ -110,7 +111,7 @@ class AberturaController extends AppController
         } else {
             $quantos = count($erros);
         }
-        $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $quantos, $quantos === 1 ? 'campo' : 'campos'));
+        $this->avisarErros($quantos);
 
         return $this->mostrar($numero, $erros, $dados, $this->corrigir($numero), $item);
     }
@@ -182,7 +183,7 @@ class AberturaController extends AppController
         if ($quantos === 0) {
             return $this->depoisDeSalvar(7, $dados, null, $fica, null);
         }
-        $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $quantos, $quantos === 1 ? 'campo' : 'campos'));
+        $this->avisarErros($quantos);
         $this->set('tetos', (new OrcamentoDoMes(Date::today()))->camposDosTetos($digitados, $erros));
 
         return $this->mostrar(7, [], [], new CompraDaAberturaForm());
@@ -252,8 +253,7 @@ class AberturaController extends AppController
                 $this->Flash->erro($recusado->getMessage());
             }
         } else {
-            $quantos = count($form->getErrors());
-            $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $quantos, $quantos === 1 ? 'campo' : 'campos'));
+            $this->avisarErros(count($form->getErrors()));
         }
         $form->setData($dados);
 
@@ -399,7 +399,7 @@ class AberturaController extends AppController
                 ->orderBy(['Investimentos.id' => 'ASC'])
                 ->all()
                 ->toList(),
-            'categorias' => $this->categoriasDeGasto(),
+            'categorias' => (new ListaDeCategorias())->opcoesDeGasto(),
             'compra' => $compra,
             'adicionar' => $posicao['travada'] ? null : $this->blocoDeAdicionar($numero, $item),
             'pedidoDoTipo' => $this->request->getQuery('tipo') !== null,
@@ -439,29 +439,5 @@ class AberturaController extends AppController
             'outros' => $livre['pendentes'] + $livre['guardar'] + $livre['reservas']['total'],
             'livre' => $livre['livre'],
         ];
-    }
-
-    /**
-     * As categorias de gasto ativas para o select, agrupadas pela principal (como no Lançar).
-     *
-     * @return array<string, array<int, string>>
-     */
-    private function categoriasDeGasto(): array
-    {
-        $todas = $this->fetchTable('Financeiro.Categorias')->find()
-            ->where(['Categorias.grupo' => 'gasto', 'Categorias.arquivada_em IS' => null])
-            ->orderBy(['Categorias.ordem' => 'ASC', 'Categorias.id' => 'ASC'])
-            ->all()
-            ->toList();
-        $grupos = [];
-        foreach (array_filter($todas, fn($categoria): bool => $categoria->categoria_pai_id === null) as $principal) {
-            $filhas = array_filter($todas, fn($categoria): bool => $categoria->categoria_pai_id === $principal->id);
-            $grupos[$principal->nome] = $filhas === [] ? [$principal->id => $principal->nome] : [];
-            foreach ($filhas as $filha) {
-                $grupos[$principal->nome][$filha->id] = $filha->nome;
-            }
-        }
-
-        return $grupos;
     }
 }

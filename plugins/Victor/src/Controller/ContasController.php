@@ -169,6 +169,9 @@ class ContasController extends AppController
         $hoje = Date::today();
         $form = new MovimentoForm($hoje, $aba);
         $chave = Text::uuid();
+        // Vindo do extrato, a conta já vem escolhida.
+        $pedida = $this->request->getQuery('conta');
+        $escolhida = is_string($pedida) && ctype_digit($pedida) ? (int)$pedida : null;
 
         if ($this->request->is('post')) {
             $dados = (array)$this->request->getData();
@@ -201,11 +204,14 @@ class ContasController extends AppController
                     $this->Flash->erro($recusado->getMessage());
                 }
             } else {
-                $erros = count($form->getErrors());
-                $this->Flash->erro(sprintf('Não foi salvo. Confira %d %s.', $erros, $erros === 1 ? 'campo' : 'campos'));
+                $this->avisarErros(count($form->getErrors()));
             }
         } else {
-            $form->setData(['data' => $hoje->format('Y-m-d'), 'de_quem' => MovimentoForm::MEU]);
+            $form->setData([
+                'data' => $hoje->format('Y-m-d'),
+                'de_quem' => MovimentoForm::MEU,
+                $aba === 'transferir' ? 'origem_id' : 'conta_id' => $escolhida,
+            ]);
         }
 
         $this->set([
@@ -213,6 +219,7 @@ class ContasController extends AppController
             'secao' => 'contas-bancarias',
             'form' => $form,
             'aba' => $aba,
+            'escolhida' => $escolhida,
             'hoje' => $hoje,
             'chave' => $chave,
             'resumo' => (new SaldosDasContas())->resumo(),

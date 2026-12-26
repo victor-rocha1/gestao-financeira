@@ -177,10 +177,12 @@ class ContasControllerTest extends TestCase
 
         $bradesco = $this->cartao('Conta bradesco');
         $this->assertSame([
-            'barra-dividida__parte barra-dividida__parte--bradesco',
+            'barra-dividida__parte barra-dividida__parte--principal',
             'barra-dividida__parte barra-dividida__parte--reservas',
             'barra-dividida__parte barra-dividida__parte--mae',
         ], array_map(fn($no) => $no->getAttribute('class'), $this->nos($bradesco, '//polygon')));
+        // A chave ao lado do rótulo diz que cor é de quem, na ordem da barra.
+        $this->assertSame(['chave chave--principal', 'chave chave--reservas', 'chave chave--mae'], array_map(fn($no) => $no->getAttribute('class'), $this->nos($bradesco, "//dt/*[contains(@class,'chave')]")));
         $rotulos = $this->textos($bradesco, "//*[contains(@class,'resumo__rotulo')]");
         $valores = $this->textos($bradesco, "//*[contains(@class,'resumo__valor')]");
         $this->assertSame(
@@ -197,7 +199,7 @@ class ContasControllerTest extends TestCase
         $this->get(self::ENDERECO);
 
         $inter = $this->cartao('Conta inter');
-        $this->assertSame(['barra-dividida__parte barra-dividida__parte--inter'], array_map(fn($no) => $no->getAttribute('class'), $this->nos($inter, '//polygon')));
+        $this->assertSame(['barra-dividida__parte barra-dividida__parte--principal'], array_map(fn($no) => $no->getAttribute('class'), $this->nos($inter, '//polygon')));
         $this->assertSame(['Tudo seu. Conferida com o banco em 12 de maio.'], $this->textos($inter, "//p[contains(@class,'conta__nota')]"));
         $this->assertSame(['Banco Inter'], $this->textos($inter, "//p[contains(@class,'conta__descricao')]"));
     }
@@ -412,6 +414,9 @@ class ContasControllerTest extends TestCase
             ['Seu, na conta' => 'R$ 600,00', 'Seu, investido' => 'R$ 400,00', 'Da sua mãe' => 'R$ 300,00'],
             array_combine($this->textos($bradesco, "//*[contains(@class,'resumo__rotulo')]"), $this->textos($bradesco, "//*[contains(@class,'resumo__valor')]")),
         );
+        // O investido em amarelo, na barra e no valor, como nas outras telas.
+        $this->assertCount(1, $this->nos($this->pagina(), "//*[contains(@class,'barra-dividida__parte--investimento')]"));
+        $this->assertSame(['R$ 400,00'], $this->textos($this->pagina(), "//dd[contains(@class,'valor--aplicacao')]"));
         $this->assertSame(['Saldo total' => 'R$ 1.300,00', 'Da sua mãe' => 'R$ 300,00', 'Seu dinheiro' => 'R$ 1.000,00'], $this->topo());
         $this->assertSame([], $this->nos($this->pagina(), "//h2[@id='reservas-titulo']"), 'Sem reserva, sem o quadro.');
     }

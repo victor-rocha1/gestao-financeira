@@ -23,32 +23,18 @@ $moeda = fn(int $centavos): string => Formatador::formatarMoeda($centavos);
 $nomeDoMes = Formatador::nomeDoMes($mes);
 $endereco = '/pessoal/cartoes/' . $cartao->id;
 $cor = Banco::cor($cartao->conta?->banco);
-$botao = fn(array $dados): string => $this->element('botao', $dados + [
-    'variacao' => 'principal',
-    'icone' => null,
-    'imagem' => null,
-    'tipo' => 'button',
-    'url' => null,
-    'desativado' => false,
-    'carregando' => false,
-    'atributos' => [],
-]);
 
 $this->start('acoes');
-echo $botao(['texto' => 'Editar', 'variacao' => 'secundario', 'icone' => 'pencil-simple', 'url' => "$endereco/editar"]);
+echo $this->element('botao', ['texto' => 'Editar', 'variacao' => 'secundario', 'icone' => 'pencil-simple', 'url' => "$endereco/editar"]);
 $this->end();
 
 $categorias = '';
 foreach ($compras['categorias'] as $categoria) {
     $categorias .= $this->element('linha', [
         'titulo' => $categoria['nome'],
-        'descricao' => null,
         'icone' => $categoria['icone'] ?? 'tag',
         'cor' => $categoria['cor'],
-        'url' => null,
-        'tipo' => null,
         'valor' => $moeda($categoria['total']),
-        'atributos' => [],
     ]);
 }
 if ($categorias === '') {
@@ -64,14 +50,14 @@ foreach ($ano as $numero => $total) {
 <div class="cartao-detalhe">
     <div class="cartao-detalhe__lado">
         <section class="secao cartao-detalhe__cartao" aria-label="<?= h('Cartão ' . $cartao->conta?->nome) ?>">
-            <?= $this->element('Financeiro.arte_cartao', ['banco' => $cartao->conta?->banco, 'marca' => $cartao->conta?->banco ?? (string)$cartao->conta?->nome, 'tamanho' => 'grande']) ?>
+            <?= $this->element('Financeiro.cartoes/arte_cartao', ['banco' => $cartao->conta?->banco, 'marca' => $cartao->conta?->banco ?? (string)$cartao->conta?->nome, 'tamanho' => 'grande']) ?>
             <dl class="cartao-detalhe__dias">
                 <div class="cartao-detalhe__dia"><dt>Fecha todo dia</dt> <dd><?= $cartao->dia_fechamento ?></dd></div>
                 <div class="cartao-detalhe__dia"><dt>Vence todo dia</dt> <dd><?= $cartao->dia_vencimento ?></dd></div>
             </dl>
-            <?= $botao(['texto' => "Ver fatura de $nomeDoMes", 'url' => "$endereco/faturas/" . $mes->format('Y-m')]) ?>
+            <?= $this->element('botao', ['texto' => "Ver fatura de $nomeDoMes", 'url' => "$endereco/faturas/" . $mes->format('Y-m')]) ?>
             <?php if (!$aberta->equals($mes)) : ?>
-                <?= $botao(['texto' => 'Ver fatura aberta, de ' . Formatador::nomeDoMes($aberta), 'variacao' => 'secundario', 'url' => "$endereco/faturas/" . $aberta->format('Y-m')]) ?>
+                <?= $this->element('botao', ['texto' => 'Ver fatura aberta, de ' . Formatador::nomeDoMes($aberta), 'variacao' => 'secundario', 'url' => "$endereco/faturas/" . $aberta->format('Y-m')]) ?>
             <?php endif; ?>
         </section>
     </div>
@@ -79,33 +65,28 @@ foreach ($ano as $numero => $total) {
         <?= $this->element('secao', [
             'id' => 'limite',
             'titulo' => 'Limite de ' . $moeda($limite['limite']),
-            'conteudo' => $this->element('Financeiro.barra_dividida', ['partes' => [
+            'conteudo' => $this->element('Financeiro.graficos/barra_dividida', ['partes' => [
                 ['valor' => $limite['fechadas'], 'cor' => 'pendentes'],
                 ['valor' => $limite['aberta'], 'cor' => $cor],
-                ['valor' => $limite['proximas'], 'cor' => 'reservas'],
+                ['valor' => $limite['proximas'], 'cor' => $cor, 'previsto' => true],
                 ['valor' => max(0, $limite['disponivel']), 'cor' => 'vazia'],
             ]]) . $this->element('resumo', ['itens' => [
-                ...($limite['fechadas'] > 0 ? [['rotulo' => 'Faturas fechadas, a pagar', 'valor' => $moeda($limite['fechadas'])]] : []),
-                ['rotulo' => 'Fatura de ' . Formatador::nomeDoMes($aberta) . ', aberta', 'valor' => $moeda($limite['aberta'])],
-                ['rotulo' => 'Próximas faturas', 'valor' => $moeda($limite['proximas'])],
-                ['rotulo' => 'Disponível', 'valor' => $moeda($limite['disponivel'])],
+                ...($limite['fechadas'] > 0 ? [['rotulo' => 'Faturas fechadas, a pagar', 'valor' => $moeda($limite['fechadas']), 'chave' => 'pendentes']] : []),
+                ['rotulo' => 'Fatura de ' . Formatador::nomeDoMes($aberta) . ', aberta', 'valor' => $moeda($limite['aberta']), 'chave' => $cor],
+                ['rotulo' => 'Próximas faturas', 'valor' => $moeda($limite['proximas']), 'chave' => $cor, 'previsto' => true],
+                ['rotulo' => 'Disponível', 'valor' => $moeda($limite['disponivel']), 'chave' => 'vazia'],
             ]]),
-            'complemento' => null,
             'descricao' => $paga ? "A fatura de $nomeDoMes, de " . $moeda($ano[$mes->month]) . ', já está paga e não ocupa mais o limite.' : null,
         ]) ?>
         <?= $this->element('secao', [
             'id' => 'categorias',
             'titulo' => "Compras de $nomeDoMes por categoria",
             'conteudo' => '<div class="cartao-detalhe__categorias">' . $categorias . '</div>',
-            'complemento' => null,
-            'descricao' => null,
         ]) ?>
         <?= $this->element('secao', [
             'id' => 'ano',
             'titulo' => 'Faturas de ' . $mes->year,
-            'conteudo' => $this->element('Financeiro.grafico_barras', ['barras' => $barras, 'cor' => $cor]),
-            'complemento' => null,
-            'descricao' => null,
+            'conteudo' => $this->element('Financeiro.graficos/grafico_barras', ['barras' => $barras, 'cor' => $cor]),
         ]) ?>
     </div>
 </div>
