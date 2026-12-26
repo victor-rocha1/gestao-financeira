@@ -51,7 +51,7 @@ class CoresTest extends TestCase
         // Fora do Figma desde 26/12/2026: verde é receita, e o petróleo se confundia com o azul do "seu".
         'corte-pendentes' => '#2B3B5C',
         'corte-reservas' => '#8DB6F0',
-        'corte-mae' => '#2B3B5C',
+        'corte-mae' => '#B0386F',
         'cartao-inter' => '#E8700A',
         'cartao-bradesco' => '#C8102E',
         'cartao-bradesco-suave' => '#FBE4E7',
@@ -111,7 +111,7 @@ class CoresTest extends TestCase
         'borda' => '#2A3A58',
         'borda-controle' => '#7486A6',
         'sobre-botao' => '#0B1424',
-        'corte-mae' => '#D5DCE9',
+        'corte-mae' => '#E07AA8',
         'cartao-bradesco' => '#E5485D',
         'cartao-bradesco-suave' => '#39263B',
         'cartao-neutro' => '#8E9BB2',

@@ -135,6 +135,7 @@ class MovimentacoesControllerTest extends TestCase
         $this->assertSame(['R$ 50,00', 'R$ 200,00'], $this->textos($this->pagina(), "//*[contains(@class,'movimentacao__valor')]"));
         $this->assertSame(['R$ 200,00'], $this->textos($this->pagina(), $amarelo));
         // Sem receita, investir 150 deixa faltando 150, à vista no resumo.
+        $this->assertNotSame([], $this->nos($this->pagina(), "//span[contains(@class,'linha__icone--investimento')]/i[contains(@class,'ph-piggy-bank')]"), 'Investimento em amarelo, como nas outras telas.');
         $this->assertSame(['Receitas', 'Suas despesas', 'Investido', 'Faltou'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__rotulo')]"));
         $this->assertSame(['R$ 0,00', 'R$ 0,00', 'R$ 150,00', 'R$ 150,00'], $this->textos($this->pagina(), "//*[contains(@class,'resumo__valor')]"));
         $this->assertStringContainsString('menos o que você investiu', $this->pagina());

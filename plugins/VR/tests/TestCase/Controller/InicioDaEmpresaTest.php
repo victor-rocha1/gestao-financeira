@@ -130,6 +130,8 @@ class InicioDaEmpresaTest extends TestCase
         // Saldo 1.000 − 210 − 300 = 490; livre = 490 − 180 (a pagar) − 50 (impostos) = 260.
         $this->assertSame(['R$ 260,00'], $this->textos($html, "//p[contains(@class,'inicio__livre')]"));
         $this->assertStringContainsString('É o que sobra dos R$ 490,00 da conta', $html);
+        // As mesmas cores do Pessoal: azul o livre, marinho o que falta pagar, azul-claro o reservado.
+        $this->assertSame(['principal', 'pendentes', 'reservas'], array_map(fn($no): string => (string)preg_replace('/^.*--/', '', $no->getAttribute('class')), $this->nos($html, '//polygon')));
         $this->assertSame(
             ['R$ 1.000,00', 'R$ 210,00', 'R$ 300,00', 'R$ 490,00'],
             $this->textos($html, "//*[contains(@class,'inicio-vr__valor')]"),

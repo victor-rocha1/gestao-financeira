@@ -186,7 +186,7 @@ class ContasControllerTest extends TestCase
         $rotulos = $this->textos($bradesco, "//*[contains(@class,'resumo__rotulo')]");
         $valores = $this->textos($bradesco, "//*[contains(@class,'resumo__valor')]");
         $this->assertSame(
-            ['Seu, sem destino' => 'R$ 1.710,00', 'Seu, reservado' => 'R$ 900,00', 'Da sua mãe' => 'R$ 300,00'],
+            ['Seu' => 'R$ 1.710,00', 'Seu, reservado' => 'R$ 900,00', 'Da sua mãe' => 'R$ 300,00'],
             array_combine($rotulos, $valores),
         );
     }
@@ -411,14 +411,36 @@ class ContasControllerTest extends TestCase
         $bradesco = $this->cartao('Conta bradesco');
         $this->assertSame(['R$ 1.300,00'], $this->textos($bradesco, "//*[contains(@class,'conta__saldo')]"));
         $this->assertSame(
-            ['Seu, na conta' => 'R$ 600,00', 'Seu, investido' => 'R$ 400,00', 'Da sua mãe' => 'R$ 300,00'],
+            ['Seu' => 'R$ 1.000,00', 'Da sua mãe' => 'R$ 300,00'],
             array_combine($this->textos($bradesco, "//*[contains(@class,'resumo__rotulo')]"), $this->textos($bradesco, "//*[contains(@class,'resumo__valor')]")),
         );
-        // O investido em amarelo, na barra e no valor, como nas outras telas.
-        $this->assertCount(1, $this->nos($this->pagina(), "//*[contains(@class,'barra-dividida__parte--investimento')]"));
-        $this->assertSame(['R$ 400,00'], $this->textos($this->pagina(), "//dd[contains(@class,'valor--aplicacao')]"));
+        // Aqui o investido entra no "Seu", no mesmo azul: a barra só separa o que é de cada um.
+        $this->assertSame([
+            'barra-dividida__parte barra-dividida__parte--principal',
+            'barra-dividida__parte barra-dividida__parte--mae',
+        ], array_map(fn($no) => $no->getAttribute('class'), $this->nos($bradesco, '//polygon')));
+        $this->assertSame([], $this->nos($this->pagina(), "//dd[contains(@class,'valor--aplicacao')]"));
+        $this->assertCount(1, $this->nos($this->pagina(), "//*[contains(@class,'linha__icone--rosa')]"), 'A linha dela leva o rosa da barra.');
         $this->assertSame(['Saldo total' => 'R$ 1.300,00', 'Da sua mãe' => 'R$ 300,00', 'Seu dinheiro' => 'R$ 1.000,00'], $this->topo());
         $this->assertSame([], $this->nos($this->pagina(), "//h2[@id='reservas-titulo']"), 'Sem reserva, sem o quadro.');
+    }
+
+    public function testBancoSoComInvestidoSeuDizTudoSeu(): void
+    {
+        $this->receita('inter', 40000);
+        $this->conexao->update('contas', ['banco' => 'inter'], ['id' => $this->ids['conta_inter']]);
+        $aplicacao = $this->inserir('contas', ['perfil_id' => $this->ids['perfil_pessoal'], 'tipo' => 'investimento', 'nome' => 'Guardado de exemplo', 'banco' => 'inter']);
+        $this->lancar('aporte', 40000, [
+            ['conta_id' => $this->ids['conta_inter'], 'valor_centavos' => -40000],
+            ['conta_id' => $aplicacao, 'valor_centavos' => 40000],
+        ]);
+
+        $this->get(self::ENDERECO);
+
+        $inter = $this->cartao('Conta inter');
+        $this->assertSame(['R$ 400,00'], $this->textos($inter, "//*[contains(@class,'conta__saldo')]"));
+        $this->assertSame(['barra-dividida__parte barra-dividida__parte--principal'], array_map(fn($no) => $no->getAttribute('class'), $this->nos($inter, '//polygon')));
+        $this->assertSame(['Tudo seu.'], $this->textos($inter, "//p[contains(@class,'conta__nota')]"));
     }
 
     /**

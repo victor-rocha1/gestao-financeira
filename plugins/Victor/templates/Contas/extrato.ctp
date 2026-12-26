@@ -62,7 +62,7 @@ foreach ($extrato['donos'] as $dono) {
         'titulo' => $ehSeu ? 'Seu' : ($pessoas === 1 ? 'Da sua mãe' : 'De ' . $dono['nome']),
         'descricao' => 'Entrou ' . $moeda($dono['entrou']) . ', saiu ' . $moeda($dono['saiu']),
         'icone' => 'user',
-        'cor' => $ehSeu ? 'principal' : 'cinza',
+        'cor' => $ehSeu ? 'principal' : 'rosa',
         'valor' => $moeda($dono['saldo']),
     ]);
 }

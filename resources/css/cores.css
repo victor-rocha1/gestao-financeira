@@ -43,11 +43,11 @@
     --cor-info: #2167C8;
     --cor-info-suave: #E3EDFB;
 
-    /* Cortes das barras: marinho no que já não é seu (a pagar, da sua mãe) e azul-claro no seu
-       que está reservado. O seu é o principal, e o investido, o serie-amarelo. */
+    /* Cortes das barras: marinho no que falta pagar, rosa no que é da sua mãe e azul-claro no
+       seu que está reservado. O seu é o principal, e o investido, o serie-amarelo. */
     --cor-corte-pendentes: #2B3B5C;
     --cor-corte-reservas: #8DB6F0;
-    --cor-corte-mae: #2B3B5C;
+    --cor-corte-mae: #B0386F;
 
     /* Cartões */
     --cor-cartao-inter: #E8700A;
@@ -116,7 +116,7 @@
     --cor-borda: #2A3A58;
     --cor-borda-controle: #7486A6;
     --cor-sobre-botao: #0B1424;
-    --cor-corte-mae: #D5DCE9;
+    --cor-corte-mae: #E07AA8;
     --cor-cartao-bradesco: #E5485D;
     --cor-cartao-bradesco-suave: #39263B;
     --cor-cartao-neutro: #8E9BB2;

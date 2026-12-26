@@ -36,6 +36,7 @@ foreach ($periodo['itens'] as $item) {
         'titulo' => (string)$item['investimento']->conta?->nome,
         'descricao' => $movimento($item),
         'icone' => (TipoInvestimento::tryFrom($item['investimento']->tipo) ?? TipoInvestimento::Outro)->icone(),
+        'cor' => 'investimento',
         'url' => "$lista/{$item['investimento']->id}",
         'valor' => Formatador::formatarComSinal($item['rendeu'], true),
     ]);

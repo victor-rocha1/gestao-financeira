@@ -817,6 +817,7 @@ final class ListaDeMovimentacoes
                     'neutro' => true,
                     'aplicacao' => $lancamento->tipo === TipoLancamento::Aporte->value,
                     'icone' => 'piggy-bank',
+                    'cor' => 'investimento',
                     'grupo' => 'investimento',
                 ] + $item;
             case TipoLancamento::PagamentoFatura->value:

@@ -77,8 +77,8 @@ $this->end();
     <section class="contas__painel" aria-label="Resumo das contas">
         <?= $this->element('resumo', ['itens' => [
             ['rotulo' => 'Saldo total', 'valor' => $moeda($resumo['tudo']['total'])],
-            ['rotulo' => 'Da sua mãe', 'valor' => $moeda($resumo['tudo']['daPessoa']), 'cor' => 'mae'],
             ['rotulo' => 'Seu dinheiro', 'valor' => $moeda($resumo['tudo']['total'] - $resumo['tudo']['daPessoa']), 'cor' => 'principal'],
+            ['rotulo' => 'Da sua mãe', 'valor' => $moeda($resumo['tudo']['daPessoa']), 'cor' => 'mae'],
         ]]) ?>
         <?php if ($resumo['tudo']['investido'] !== 0) : ?>
             <p class="conta__nota"><?= h('Com ' . $moeda($resumo['tudo']['investido']) . ' seus que estão investidos'
@@ -95,7 +95,9 @@ $this->end();
                 $banco = Banco::tryFrom((string)$conta->banco);
                 $descricao = $ehBanco ? ($banco !== null ? 'Banco ' . $banco->rotulo() : 'Banco') : 'Dinheiro vivo';
                 $daPessoa = $item['daPessoa'] + $item['investidoDaPessoa'];
-                $dividida = $item['reservado'] !== 0 || $daPessoa !== 0 || $item['investido'] !== 0;
+                // Aqui o investido é seu como o resto: a divisão dele fica em Investimentos.
+                $seu = $item['seu'] + $item['investido'];
+                $dividida = $item['reservado'] !== 0 || $daPessoa !== 0;
 
                 $corpo = '<div class="conta"><div class="conta__cabeca">'
                     . ($ehBanco
@@ -105,19 +107,15 @@ $this->end();
                     . '<p class="conta__saldo">' . h($moeda($item['noBanco'])) . '</p></div></div>';
                 if ($ehBanco) {
                     $corpo .= $this->element('Financeiro.graficos/barra_dividida', ['partes' => [
-                        ['valor' => $item['seu'], 'cor' => 'principal'],
+                        ['valor' => $seu, 'cor' => 'principal'],
                         ['valor' => $item['reservado'], 'cor' => 'reservas'],
-                        ['valor' => $item['investido'], 'cor' => 'investimento'],
                         ['valor' => $daPessoa, 'cor' => 'mae'],
                     ]]);
                 }
                 if ($dividida) {
-                    $partes = [['rotulo' => $item['reservado'] !== 0 ? 'Seu, sem destino' : 'Seu, na conta', 'valor' => $moeda($item['seu']), 'chave' => 'principal']];
+                    $partes = [['rotulo' => 'Seu', 'valor' => $moeda($seu), 'chave' => 'principal']];
                     if ($item['reservado'] !== 0) {
                         $partes[] = ['rotulo' => 'Seu, reservado', 'valor' => $moeda($item['reservado']), 'chave' => 'reservas'];
-                    }
-                    if ($item['investido'] !== 0) {
-                        $partes[] = ['rotulo' => 'Seu, investido', 'valor' => $moeda($item['investido']), 'cor' => 'aplicacao', 'chave' => 'investimento'];
                     }
                     if ($daPessoa !== 0) {
                         $partes[] = ['rotulo' => 'Da sua mãe', 'valor' => $moeda($daPessoa), 'cor' => 'mae', 'chave' => 'mae'];
@@ -125,9 +123,9 @@ $this->end();
                     $corpo .= $this->element('resumo', ['itens' => $partes]);
                 } elseif ($ehBanco) {
                     $nota = match (true) {
-                        $item['saldo'] > 0 => 'Tudo seu.',
-                        $item['saldo'] === 0 => 'Sem dinheiro nesta conta.',
-                        default => 'Saldo negativo.',
+                        $item['saldo'] < 0 => 'Saldo negativo.',
+                        $item['noBanco'] === 0 => 'Sem dinheiro nesta conta.',
+                        default => 'Tudo seu.',
                     };
                     if ($conta->conferida_em instanceof Date) {
                         $nota .= ' Conferida com o banco em ' . Formatador::formatarData($conta->conferida_em) . '.';
@@ -186,7 +184,7 @@ $this->end();
                         'titulo' => 'Dela, guardado com você',
                         'descricao' => ($onde['conta']->tipo === TipoConta::Investimento->value ? 'Na aplicação ' : 'Na ') . $onde['conta']->nome,
                         'icone' => 'user',
-                        'cor' => 'cinza',
+                        'cor' => 'rosa',
                         'valor' => $moeda($onde['valor']),
                     ]);
                 }
